@@ -1,6 +1,6 @@
 {
 	"name": "svelte-fluid",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "WebGL fluid simulation as a Svelte 5 component. Multi-instance, resize-stable, deterministic seeding. Port of GPU stable fluids (Stam 1999/2003, Harris GPU Gems Ch. 38 2004).",
 	"license": "MIT",
 	"author": "Tommy Zhao (https://github.com/tommyyzhao)",
