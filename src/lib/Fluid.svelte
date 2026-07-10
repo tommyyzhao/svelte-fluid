@@ -97,6 +97,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { FluidEngine } from './engine/FluidEngine.js';
 	import { WebGLUnavailableError } from './engine/gl-utils.js';
+	import { DISABLED_PERFORMANCE_STATE } from './engine/performance-governor.js';
 	import { randomSeed } from './engine/rng.js';
 	import type { FluidHandle } from './engine/types.js';
 
@@ -112,6 +113,7 @@
 		initialDensityDissipation,
 		initialDensityDissipationDuration,
 		velocityDissipation,
+		advectionScheme,
 		maxTimeStep,
 		substeps,
 		viscosity,
@@ -120,6 +122,9 @@
 		wallFrictionWidth,
 		pressure,
 		pressureIterations,
+		autoPerformance,
+		autoPerformanceMinPressureIterations,
+		autoPerformanceMinSubsteps,
 		curl,
 		vorticityAdaptive,
 		splatRadius,
@@ -282,6 +287,7 @@
 			initialDensityDissipation,
 			initialDensityDissipationDuration,
 			velocityDissipation,
+			advectionScheme,
 			maxTimeStep,
 			substeps,
 			viscosity,
@@ -290,6 +296,9 @@
 			wallFrictionWidth,
 			pressure,
 			pressureIterations,
+			autoPerformance,
+			autoPerformanceMinPressureIterations,
+			autoPerformanceMinSubsteps,
 			curl,
 			vorticityAdaptive,
 			splatRadius,
@@ -497,7 +506,8 @@
 		randomSplats: (count) => engine?.randomSplats(count),
 		pause: () => engine?.pause(),
 		resume: () => engine?.resume(),
-		get isPaused() { return engine?.isPaused ?? true; }
+		get isPaused() { return engine?.isPaused ?? true; },
+		getPerformanceState: () => engine?.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
 	};
 
 	onMount(() => {
@@ -588,7 +598,8 @@
 
 	/**
 	 * Hot prop updates. Buckets A/B/C are handled inside `engine.setConfig`.
-	 * Bucket D fields (seed / pointerInput / initialSplatCount*) are
+	 * Bucket D fields (seed / initialSplatCount* / presetSplats /
+	 * requireHardwareAcceleration / advectionScheme) are
 	 * applied only at construction time and ignored here.
 	 */
 	$effect(() => {
