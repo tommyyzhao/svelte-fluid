@@ -6,7 +6,7 @@ Add `FlowSource.pulse` and `FlowSource.dyeCycle` (types `FlowPulse`, `FlowDyeCyc
 
 Visible change: `<TeslaValve />` is now the pulsed flame-salt jet (copper, potassium and sodium emission, cold isothermal walls, glass cover) on white walls in a 3:1 letterbox. What changes for existing users:
 
-- `pointerInput` and `splatOnHover` now default to off. Pass them to turn them back on.
+- `pointerInput` and `splatOnHover` are on by default, as on the other flow presets. Pass `false` to either to opt out.
 - `class`, `style`, `width` and `height` now apply to the outer frame, which fills its parent, not to the inner `<Fluid>` container.
 - GPU cost is higher than before (sim 128, dye 384, pressure 60, bloom and glass); `autoPerformance` sheds pressure iterations on slower GPUs.
 

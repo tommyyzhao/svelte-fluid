@@ -42,9 +42,8 @@
 		style,
 		seed,
 		lazy,
-		// Off by default: the emission overlay hides hover dye (ADR 0132).
-		pointerInput = false,
-		splatOnHover = false,
+		pointerInput = true,
+		splatOnHover = true,
 		'aria-label': ariaLabel,
 		backColor
 	}: TeslaValveProps = $props();
