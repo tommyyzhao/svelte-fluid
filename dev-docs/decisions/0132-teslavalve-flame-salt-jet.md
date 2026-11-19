@@ -17,7 +17,7 @@ The home-page TeslaValve card showed a route-side flame-salt jet (a rAF clock re
    - `flowCanDriveSolver` treats a `dyeCycle` source as active.
 2. **`TESLA_VALVE_CONFIG` is the card-budget flame-salt jet.** Values derive from the lab `flame-jet` tuning: drives at the 256 grid are x2 of the 128-grid ratio, then x0.5 for the budget, net 56 for the pressure-gradient force and 240 for the inlet. Sim 128, dye 384, one substep, `maxTimeStep` 1/120, pressure 60, viscosity iterations 20, MacCormack advection, glass, bloom 256 x 6, AgX, `autoPerformance` with a floor of 24 iterations.
 3. **White walls and the 3:1 letterbox live in `TeslaValve.svelte`**, described by a registry `frame` (`{ aspect: 3, wallColor: '#fff' }`). Outside the container the engine paints `backColor`, the same as the empty channel, so white walls need an SVG under a transparent canvas; the nozzle only sits on the pipe mouth at 3:1. The from-scratch scaffold snippet reproduces the frame and shares the channel path between the SVG and `<Fluid>`.
-4. **Pointer defaults.** `pointerInput` and `splatOnHover` default to off, as on the shipped card: the emission overlay hides hover dye and the pulsed no-slip scene is not meant to be poked. The registry config carries both as `false` so snippets are truthful.
+4. **Pointer defaults.** `pointerInput` and `splatOnHover` default to on, as on `GasFlare`, `Venturi` and `Karman`; callers pass `false` to opt out. The earlier "the emission overlay hides hover dye" rationale was wrong — hover dye still reads through the overlay, and a preset that ignores the pointer reads as broken.
 
 ## Alternatives rejected
 
@@ -27,7 +27,7 @@ The home-page TeslaValve card showed a route-side flame-salt jet (a rAF clock re
 
 ## Consequences
 
-- **Look change in 1.x** (minor bump at the owner's request): new scene, white walls, 3:1 letterbox, pointer defaults off, and `class`/`style`/`width`/`height` now land on the frame, not the inner `<Fluid>` container. The changeset gives the migration.
+- **Look change in 1.x** (minor bump at the owner's request): new scene, white walls, 3:1 letterbox, and `class`/`style`/`width`/`height` now land on the frame, not the inner `<Fluid>` container. `pointerInput` and `splatOnHover` stay on as on the other flow presets. The changeset gives the migration.
 - ADR 0106's budget (sim 128 / dye 512 / pressure 26, 2 ms p95) is superseded for TeslaValve. Earlier TeslaValve rows in the GPU-budget notes are not comparable.
 - `maxTimeStep: 1/120` with one substep means the sim runs below real time at 60 Hz (dt is clamped to `maxTimeStep x substeps`). The registry "one solver step per 60 Hz frame" test exempts TeslaValve explicitly. Same as the shipped card.
 - Presets now include one with tone mapping and MacCormack; the two tests that asserted none do now name TeslaValve as the exception.
