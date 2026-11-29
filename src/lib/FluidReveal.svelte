@@ -24,8 +24,8 @@
 	import type { FluidRevealProps, FluidHandle, RGB } from './engine/types.js';
 	import { onMount } from 'svelte';
 	import Fluid from './Fluid.svelte';
-	import { DISABLED_PERFORMANCE_STATE } from './engine/performance-governor.js';
-	import { prefersReducedMotion, watchReducedMotion } from './engine/reduced-motion.js';
+	import { forwardFluidHandle } from './engine/performance-governor.js';
+	import { watchReducedMotion } from './engine/reduced-motion.js';
 
 	let {
 		// Deprecated aliases (sensitivity/curve/autoReveal*/coverColor/accentColor/
@@ -79,7 +79,8 @@
 	const resolvedAutoAnimate = $derived(autoAnimate ?? autoReveal);
 	const resolvedAutoAnimateSpeed = $derived(autoAnimateSpeed ?? autoRevealSpeed);
 	// Reduced motion: drop the cover canvas so the content is shown still, in full.
-	let reduced = $state(prefersReducedMotion());
+	// Start false so SSR and client hydration match; watchReducedMotion updates on mount.
+	let reduced = $state(false);
 
 	// ---- Pointer-driven reveal splats ----
 	// The display shader blends coverColor → accentColor based on dye
@@ -127,7 +128,8 @@
 	let userInteracted = false;
 
 	function startAutoReveal() {
-		const startTime = performance.now();
+		let elapsed = 0;
+		let previousReadyFrame: number | undefined;
 		function tick(now: number) {
 			if (userInteracted) {
 				autoRevealRaf = undefined;
@@ -135,10 +137,13 @@
 			}
 			// inner may not be bound on the first tick, or the engine paused offscreen — keep retrying
 			if (!inner || inner.handle.isPaused) {
+				previousReadyFrame = undefined;
 				autoRevealRaf = requestAnimationFrame(tick);
 				return;
 			}
-			const t = (now - startTime) * 0.001 * resolvedAutoAnimateSpeed;
+			if (previousReadyFrame !== undefined) elapsed += now - previousReadyFrame;
+			previousReadyFrame = now;
+			const t = elapsed * 0.001 * resolvedAutoAnimateSpeed;
 			const x = 0.5 + 0.25 * Math.cos(0.7 * t) * Math.sin(0.9 * t);
 			const y = 0.5 + 0.15 * Math.sin(1.1 * t);
 			const dx = 800 * (x - autoRevealPrevX);
@@ -210,23 +215,14 @@
 	});
 
 	/** Imperative API forwarded to the inner Fluid. */
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() {
-			return inner?.handle.isPaused ?? true;
-		},
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
 
 <div
 	class={`svelte-fluid-reveal ${className ?? ''}`.trim()}
 	{style}
-	style:width={width ? `${width}px` : undefined}
-	style:height={height ? `${height}px` : undefined}
+	style:width={width != null ? `${width}px` : undefined}
+	style:height={height != null ? `${height}px` : undefined}
 >
 	<div class="svelte-fluid-reveal__content">
 		{@render children?.()}

@@ -12,7 +12,7 @@
 export const DYE_SPLAT_DOSE = 0.06;
 export const DYE_HEIGHT_CEILING = 0.24;
 
-export const baseVertexShader = `
+export const baseVertexShader: string = `
     precision highp float;
 
     attribute vec2 aPosition;
@@ -33,7 +33,7 @@ export const baseVertexShader = `
     }
 `;
 
-export const blurVertexShader = `
+export const blurVertexShader: string = `
     precision highp float;
 
     attribute vec2 aPosition;
@@ -51,7 +51,7 @@ export const blurVertexShader = `
     }
 `;
 
-export const blurShader = `
+export const blurShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -68,7 +68,7 @@ export const blurShader = `
     }
 `;
 
-export const copyShader = `
+export const copyShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -85,7 +85,7 @@ export const copyShader = `
  * uChannels) over an 8x8 source tile. Texel-centre samples are exact under
  * LINEAR filtering, and CLAMP_TO_EDGE repeats edge texels, which cannot raise a max.
  */
-export const settleMaxShader = `
+export const settleMaxShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -145,7 +145,7 @@ export const settleMaxShader = `
     }
 `;
 
-export const clearShader = `
+export const clearShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -158,38 +158,10 @@ export const clearShader = `
     }
 `;
 
-export const colorShader = `
-    precision mediump float;
-
-    uniform vec4 color;
-
-    void main () {
-        gl_FragColor = color;
-    }
-`;
-
-export const checkerboardShader = `
-    precision highp float;
-    precision highp sampler2D;
-
-    varying vec2 vUv;
-    uniform sampler2D uTexture;
-    uniform float aspectRatio;
-
-    #define SCALE 25.0
-
-    void main () {
-        vec2 uv = floor(vUv * SCALE * vec2(aspectRatio, 1.0));
-        float v = mod(uv.x + uv.y, 2.0);
-        v = v * 0.1 + 0.8;
-        gl_FragColor = vec4(vec3(v), 1.0);
-    }
-`;
-
 /** Passive layer thickness in canvas-height units, stored independently in dye.a.
  * No calibrated free-surface or wave coupling; XY uses the same units.
  */
-export const DYE_GEOMETRY_GLSL = `
+export const DYE_GEOMETRY_GLSL: string = `
     uniform sampler2D uHeightTexture;
     uniform vec2 uHeightTexel;
     uniform float uHeightAspect;
@@ -224,7 +196,7 @@ export const DYE_GEOMETRY_GLSL = `
 `;
 
 /** Exact IEC 61966-2-1 transfer; GLSL ES 1.00 compatible. */
-export const SRGB_TRANSFER_GLSL = `
+export const SRGB_TRANSFER_GLSL: string = `
     vec3 srgbToLinear (vec3 c) {
         c = max(c, vec3(0.0));
         return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -246,7 +218,7 @@ export const SRGB_TRANSFER_GLSL = `
  * Khronos PBR Neutral highlight compression (exact constants) without its toe
  * offset; AgX default look (bwrensch polynomial fit).
  */
-export const TONE_MAP_GLSL = `
+export const TONE_MAP_GLSL: string = `
     // The Khronos toe subtracts up to 0.04 linear (a PBR Fresnel-F0
     // compensation). Authored dye is display-referred, so below the shoulder
     // colours must pass through unchanged (ADR-0081).
@@ -295,7 +267,7 @@ export const TONE_MAP_GLSL = `
     }
 `;
 
-export const displayShaderSource = `
+export const displayShaderSource: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -879,7 +851,7 @@ ${DYE_GEOMETRY_GLSL}
     }
 `;
 
-export const glassShaderSource = `
+export const glassShaderSource: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1195,7 +1167,7 @@ export const glassShaderSource = `
     }
 `;
 
-export const bloomPrefilterShader = `
+export const bloomPrefilterShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -1217,7 +1189,7 @@ export const bloomPrefilterShader = `
     }
 `;
 
-export const bloomBlurShader = `
+export const bloomBlurShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -1245,7 +1217,7 @@ export const bloomBlurShader = `
     }
 `;
 
-export const bloomFinalShader = `
+export const bloomFinalShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -1267,7 +1239,7 @@ export const bloomFinalShader = `
     }
 `;
 
-export const sunraysMaskShader = `
+export const sunraysMaskShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1282,7 +1254,7 @@ export const sunraysMaskShader = `
     }
 `;
 
-export const sunraysShader = `
+export const sunraysShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1317,7 +1289,7 @@ export const sunraysShader = `
     }
 `;
 
-export const splatShader = `
+export const splatShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1343,7 +1315,7 @@ export const splatShader = `
     }
 `;
 
-export const flowSourceShader = `
+export const flowSourceShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1426,7 +1398,7 @@ export const flowSourceShader = `
     }
 `;
 
-export const flowOutletShader = `
+export const flowOutletShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1467,7 +1439,7 @@ export const flowOutletShader = `
 `;
 
 // Store mean + scaled occupancy: sparse low velocities must not underflow with the weights.
-export const flowOutletReduceShader = `
+export const flowOutletReduceShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -1504,7 +1476,7 @@ export const flowOutletReduceShader = `
     }
 `;
 
-export const flowOutletRelaxShader = `
+export const flowOutletRelaxShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -1541,7 +1513,7 @@ export const flowOutletRelaxShader = `
     }
 `;
 
-export const flowForceShader = `
+export const flowForceShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1573,7 +1545,7 @@ export const flowForceShader = `
 `;
 
 // Calibrated rig noise (ADR 0124), not a turbulence model.
-export const flowDisturbanceShader = `
+export const flowDisturbanceShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1616,7 +1588,7 @@ export const flowDisturbanceShader = `
     }
 `;
 
-export const prescribedFieldShader = `
+export const prescribedFieldShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -1756,9 +1728,9 @@ const thermalBoundaryGLSL = `
 `;
 
 // Keep full-float scalar copies out of the legacy mediump copy path.
-export const thermalCopyShader = copyShader.replaceAll('mediump', 'highp');
+export const thermalCopyShader: string = copyShader.replaceAll('mediump', 'highp');
 
-export const thermalAdvectionShader = `
+export const thermalAdvectionShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -1931,7 +1903,7 @@ ${inlineMaskGLSL}
     }
 `;
 
-export const scalarDiffusionShader = `
+export const scalarDiffusionShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -1959,7 +1931,7 @@ ${thermalBoundaryGLSL}
     }
 `;
 
-export const scalarDiffusionExtractShader = `
+export const scalarDiffusionExtractShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -1970,7 +1942,7 @@ export const scalarDiffusionExtractShader = `
     }
 `;
 
-export const scalarDiffusionMergeShader = `
+export const scalarDiffusionMergeShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -1984,7 +1956,7 @@ export const scalarDiffusionMergeShader = `
     }
 `;
 
-export const scalarRadiationShader = `
+export const scalarRadiationShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -2011,7 +1983,7 @@ export const scalarRadiationShader = `
     }
 `;
 
-export const emissionShader = `
+export const emissionShader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -2030,7 +2002,7 @@ export const emissionShader = `
     }
 `;
 
-export const advectionShader = `
+export const advectionShader: string = `
     precision highp float;
     precision highp sampler2D;
     uniform float uHeightCeiling;
@@ -2111,7 +2083,7 @@ ${inlineMaskGLSL}
  * Only runs WITH hardware linear filtering (the engine forces semi-Lagrangian
  * otherwise), so uVelocity sampling relies on hardware bilinear directly.
  */
-export const advectionMacCormackShader = `
+export const advectionMacCormackShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -2212,7 +2184,7 @@ ${inlineMaskGLSL}
     }
 `;
 
-export const divergenceShader = `
+export const divergenceShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -2269,7 +2241,7 @@ export const divergenceShader = `
     }
 `;
 
-export const curlShader = `
+export const curlShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -2298,7 +2270,7 @@ export const curlShader = `
 export const VORTICITY_ADAPTIVE_LO = 0.02;
 export const VORTICITY_ADAPTIVE_HI = 0.08;
 
-export const vorticityShader = `
+export const vorticityShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -2343,7 +2315,7 @@ export const vorticityShader = `
 	    }
 	`;
 
-export const viscosityShader = `
+export const viscosityShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -2403,7 +2375,7 @@ ${inlineMaskGLSL}
     }
 `;
 
-export const viscosityJacobi2Shader = `
+export const viscosityJacobi2Shader: string = `
     precision highp float;
     precision highp sampler2D;
     varying vec2 vUv;
@@ -2446,7 +2418,7 @@ ${inlineMaskGLSL}
     }
 `;
 
-export const wallFrictionShader = `
+export const wallFrictionShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -2504,7 +2476,7 @@ export const wallFrictionShader = `
  * face-aperture texture (1b); the C4 fetch keeps the substituted neighbor
  * consistent with the scaled center.
  */
-export const pressureShader = `
+export const pressureShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -2564,7 +2536,7 @@ export const pressureShader = `
  * pass behavior exactly. `uScaleInner` carries the warm-start fold for the
  * first pair (see pressureShader).
  */
-export const pressureJacobi2Shader = `
+export const pressureJacobi2Shader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -2632,7 +2604,7 @@ export const pressureJacobi2Shader = `
     }
 `;
 
-export const gradientSubtractShader = `
+export const gradientSubtractShader: string = `
     precision mediump float;
     precision mediump sampler2D;
 
@@ -2688,7 +2660,7 @@ ${inlineMaskGLSL}
  *   2 — roundedRect:  1 inside, 0 outside. Inigo Quilez rounded-box SDF.
  *   3 — annulus:      1 in ring, 0 inside inner / outside outer. Aspect-corrected.
  */
-export const applyMaskShader = `
+export const applyMaskShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -2806,17 +2778,17 @@ const staggeredCommon = `
     }
 `;
 
-export const staggeredDivergenceShader = staggeredCommon + `
+export const staggeredDivergenceShader: string = staggeredCommon + `
     void main() {
         vec2 q=floor(vUv*uSize);
         float d=faceU(uFaces,q+vec2(1,0))-faceU(uFaces,q)+faceV(uFaces,q+vec2(0,1))-faceV(uFaces,q);
         gl_FragColor=vec4(d*fluid(q),0,0,1);
     }
 `;
-export const staggeredPressureShader = staggeredCommon + `
+export const staggeredPressureShader: string = staggeredCommon + `
     void main() { gl_FragColor=vec4(jacobi(floor(vUv*uSize)),0,0,1); }
 `;
-export const staggeredPressureJacobi2Shader = staggeredCommon + `
+export const staggeredPressureJacobi2Shader: string = staggeredCommon + `
     void main() {
         vec2 q=floor(vUv*uSize);
         vec4 a=openings(q), inside=interior(q);
@@ -2824,7 +2796,7 @@ export const staggeredPressureJacobi2Shader = staggeredCommon + `
         gl_FragColor=vec4(fluid(q)*(sum-texture2D(uDivergence,vUv).r)/max(dot(a,2.0-inside),1.0),0,0,1);
     }
 `;
-export const staggeredGradientShader = staggeredCommon + `
+export const staggeredGradientShader: string = staggeredCommon + `
     void main() {
         vec2 i=floor(vUv*(uSize+1.0));
         vec2 qu=vec2(i.x>uSize.x-0.5?0.0:i.x+1.0,i.y);
@@ -2834,7 +2806,7 @@ export const staggeredGradientShader = staggeredCommon + `
         gl_FragColor=vec4((texture2D(uFaces,vUv).rg-vec2(gx,gy))*texture2D(uApertures,vUv).rg,0,1);
     }
 `;
-export const staggeredForceShader = staggeredCommon + `
+export const staggeredForceShader: string = staggeredCommon + `
     uniform vec2 uImpulse;
     void main() { gl_FragColor=vec4((texture2D(uFaces,vUv).rg+uImpulse)*texture2D(uApertures,vUv).rg,0,1); }
 `;
@@ -2851,7 +2823,7 @@ const staggeredSampling = `
     }
     vec2 sampleVelocity(vec2 position) { return vec2(sampleComponent(uFaces,position,0),sampleComponent(uFaces,position,1)); }
 `;
-export const staggeredAdvectionShader = staggeredCommon + staggeredSampling + `
+export const staggeredAdvectionShader: string = staggeredCommon + staggeredSampling + `
     uniform sampler2D uPhiHat;
     uniform float dt;
     uniform float uCorrection;
@@ -2886,7 +2858,7 @@ export const staggeredAdvectionShader = staggeredCommon + staggeredSampling + `
         gl_FragColor=vec4(vec2(advect(pu,0),advect(pv,1))*texture2D(uApertures,vUv).rg,0,1);
     }
 `;
-export const staggeredViscosityShader = staggeredCommon + staggeredSampling + `
+export const staggeredViscosityShader: string = staggeredCommon + staggeredSampling + `
     uniform sampler2D uRhs;
     uniform float uAlpha;
     float aperture(vec2 q,int c) { return c==0?apertureU(q):apertureV(q); }
@@ -2918,7 +2890,7 @@ export const staggeredViscosityShader = staggeredCommon + staggeredSampling + `
  * where accuracy matters, instead of ~0.25 texel at absolute coordinate 512.
  * |offset.x| > 5000 marks "no seed" (sentinel 1e4, see jump-flood.ts).
  */
-export const jumpFloodSeedShader = `
+export const jumpFloodSeedShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -2951,7 +2923,7 @@ export const jumpFloodSeedShader = `
     }
 `;
 
-export const jumpFloodStepShader = `
+export const jumpFloodStepShader: string = `
     precision highp float;
     precision highp sampler2D;
 
@@ -2982,7 +2954,7 @@ export const jumpFloodStepShader = `
     }
 `;
 
-export const jumpFloodDistanceShader = `
+export const jumpFloodDistanceShader: string = `
     precision highp float;
     precision highp sampler2D;
 

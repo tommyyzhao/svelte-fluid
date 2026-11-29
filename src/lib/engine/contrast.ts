@@ -3,7 +3,7 @@
  * derives the display-shader uniforms here and tests mirror the shader on CPU.
  * Colours are sRGB in 0–1 unless a name says otherwise.
  */
-import type { RGB } from './types.js';
+import type { RGB } from './engine-types.js';
 
 export function srgbToLinear(c: number): number {
 	return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;

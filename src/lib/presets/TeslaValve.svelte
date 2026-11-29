@@ -27,7 +27,7 @@
 
 <script lang="ts">
 	import Fluid from '../Fluid.svelte';
-	import { DISABLED_PERFORMANCE_STATE } from '../engine/performance-governor.js';
+	import { forwardFluidHandle } from '../engine/performance-governor.js';
 	import type { TeslaValveProps, FluidHandle } from '../engine/types.js';
 	import { TESLA_VALVE_CONFIG } from './registry.js';
 	// Separate import: registry.test.ts greps for the line above.
@@ -52,14 +52,7 @@
 	const wall = $derived(backColor ?? TESLA_VALVE_CONFIG.backColor!);
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
 
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() { return inner?.handle.isPaused ?? true; },
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
 
 <div
@@ -92,6 +85,7 @@
 
 <style>
 	[data-teslavalve-frame] {
+		width: 100%;
 		height: 100%;
 		display: grid;
 		place-items: center;

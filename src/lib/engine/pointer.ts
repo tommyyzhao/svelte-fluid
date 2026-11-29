@@ -8,7 +8,7 @@
  */
 
 import { MAX_STROKE_SAMPLES_PER_FRAME, MAX_TOUCH_POINTERS } from './input-bounds.js';
-import type { RGB } from './types.js';
+import type { RGB } from './engine-types.js';
 
 export interface Pointer {
 	id: number;

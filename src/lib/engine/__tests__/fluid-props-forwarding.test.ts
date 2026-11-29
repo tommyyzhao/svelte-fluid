@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 // Import the sources as raw strings (Vite `?raw`) so this stays a pure
 // source-level parse with no Node fs dependency.
-import typesSrc from '../types.ts?raw';
+import typesSrc from '../engine-types.ts?raw';
 import fluidSrc from '../../Fluid.svelte?raw';
 
 /*

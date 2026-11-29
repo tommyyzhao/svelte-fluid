@@ -8,7 +8,7 @@
 	import type { SurfaceTone } from './engine/surface/look.js';
 	import type { LiquidToggleProps } from './engine/types.js';
 
-	let { checked = $bindable(false), tone = 'auto', disabled = false, onchange, onclick, children, class: className = '', ...rest }: LiquidToggleProps = $props();
+	let { checked = $bindable(false), tone = 'auto', disabled = false, onchange, onclick, onpointerdown, onkeydown, children, class: className = '', ...rest }: LiquidToggleProps = $props();
 	let track: HTMLSpanElement;
 	let input: HTMLInputElement;
 	let canvas: HTMLCanvasElement;
@@ -56,11 +56,11 @@
 
 <label class="liquid-toggle {className}" class:live class:disabled style:--liquid-fill={look.fill} style:--liquid-fill-low={look.fillLow} style:--liquid-text={look.text} style:--liquid-ring={look.ring} style:--liquid-pad="{SURFACE_PAD}px">
 	<input bind:this={input} type="checkbox" role="switch" bind:checked {disabled}
+		{...rest}
 		onclick={(e) => notifyHost(onclick, 'onclick', e)}
 		onchange={() => { binding?.update(); notifyHost(onchange, 'onchange', input.checked); }}
-		onpointerdown={press}
-		onkeydown={(e) => { if (e.code === 'Space' && !e.repeat && !disabled) { const r = measure().rect; binding?.press(r.x + r.width / 2, r.y + r.height / 2); } }}
-		{...rest} />
+		onpointerdown={(e) => { press(e); notifyHost(onpointerdown, 'onpointerdown', e); }}
+		onkeydown={(e) => { if (e.code === 'Space' && !e.repeat && !disabled) { const r = measure().rect; binding?.press(r.x + r.width / 2, r.y + r.height / 2); } notifyHost(onkeydown, 'onkeydown', e); }} />
 	<span class="track" bind:this={track} aria-hidden="true">
 		<canvas bind:this={canvas}></canvas>
 		<span class="end" class:selected={!checked}><span bind:this={off}>Off</span></span>

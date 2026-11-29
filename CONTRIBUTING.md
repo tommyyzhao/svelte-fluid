@@ -18,8 +18,7 @@ These are non-negotiable. They exist because previous violations
 caused real bugs.
 
 1. **bun-first.** No npm, pnpm or yarn for dev. Helper one-shots use `bun -e`.
-   Existing tracked scripts (`prepack` runs `node scripts/check-public-declarations.mjs`;
-   `scripts/tesla-3d/*.py`) are the exceptions, not the pattern to copy.
+   `prepack` running `node scripts/check-public-declarations.mjs` is the only exception.
    See [ADR 0001](dev-docs/decisions/0001-bun-and-uv-only-tooling.md).
 2. **Svelte 5 runes only.** Use `$props`, `$state`, `$derived`,
    `$effect`, `$bindable`, `untrack`. Never `export let`, never `$:`,
@@ -46,7 +45,7 @@ bun install            # populates node_modules + bun.lock
 bun run dev            # demo playground at http://localhost:5173
 ```
 
-The demo at `src/routes/+page.svelte` mounts ~38 instances across 8
+The demo at `src/routes/+page.svelte` mounts 29 instances (1 hero + 28 lazy) across its
 sections. Use it to verify any change interactively.
 
 ## Repository layout
@@ -56,7 +55,9 @@ svelte-fluid/
 ├── src/
 │   ├── lib/                       ← the publishable library (becomes dist/)
 │   │   ├── Fluid.svelte           ← thin Svelte 5 wrapper
-│   │   ├── index.ts               ← public re-exports
+│   │   ├── index.ts               ← public Svelte + engine re-exports
+│   │   ├── engine.ts              ← standalone Svelte-free engine entry
+│   │   ├── experimental.ts        ← experimental LiquidEngine / stepped entry
 │   │   └── engine/                ← framework-agnostic engine
 │   │       ├── FluidEngine.ts     ← the class
 │   │       ├── shaders.ts         ← GLSL source strings
@@ -65,7 +66,8 @@ svelte-fluid/
 │   │       ├── rng.ts             ← mulberry32 + color helpers
 │   │       ├── pointer.ts         ← Pointer type + update helpers
 │   │       ├── internal-types.ts  ← ResolvedConfig, FBO, ExtInfo (internal)
-│   │       └── types.ts           ← FluidConfig, FluidHandle, ... (public)
+│   │       ├── engine-types.ts    ← FluidConfig, FluidHandle, ... (Svelte-free)
+│   │       └── types.ts           ← component props + engine-types re-export
 │   ├── routes/                    ← SvelteKit demo app
 │   │   ├── +layout.svelte
 │   │   ├── +page.svelte
@@ -90,7 +92,7 @@ svelte-fluid/
 
 ### Add a new config field
 
-1. Add the field to `FluidConfig` in `src/lib/engine/types.ts` (camelCase).
+1. Add the field to `FluidConfig` in `src/lib/engine/engine-types.ts` (camelCase).
 2. Add the field to `ResolvedConfig` in `src/lib/engine/internal-types.ts` (SCREAMING_CASE).
 3. Add a default value in `DEFAULTS` in `FluidEngine.ts`.
 4. Add a line in `resolveConfig` mapping the camelCase prop to the
@@ -203,8 +205,8 @@ checks in a real browser:
 
 - [ ] All demo instances render fluid correctly
 - [ ] Drag inside each instance — pointer input is isolated
-- [ ] Resize the browser window — every instance reinits with the
-  same initial splat pattern
+- [ ] Resize the browser window — every instance resizes smoothly in place
+  without blanking or leaking memory
 - [ ] Control panel sliders work for the playground instance
 - [ ] DevTools console has no WebGL warnings or errors
 - [ ] DevTools Memory snapshot doesn't grow after multiple resizes

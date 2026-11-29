@@ -35,8 +35,10 @@
 		"NOTICE",
 		"!dist/**/*.test.*",
 		"!dist/**/*.spec.*",
+		"!dist/**/__tests__/**",
 		"!dist/**/__benches__/**",
-		"!dist/**/__screenshots__/**"
+		"!dist/**/__screenshots__/**",
+		"!dist/engine/staggered.*"
 	],
 	"sideEffects": false,
 	"svelte": "./dist/index.js",
@@ -51,6 +53,11 @@
 			"svelte": "./dist/index.js",
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
+		},
+		"./engine": {
+			"types": "./dist/engine.d.ts",
+			"import": "./dist/engine.js",
+			"default": "./dist/engine.js"
 		},
 		"./experimental": {
 			"types": "./dist/experimental.d.ts",

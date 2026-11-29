@@ -43,6 +43,7 @@ const exportsOf = (entry: string) => {
 };
 const publicExports: Record<string, Set<string>> = {
 	'svelte-fluid': exportsOf('index.ts'),
+	'svelte-fluid/engine': exportsOf('engine.ts'),
 	'svelte-fluid/experimental': exportsOf('experimental.ts')
 };
 

@@ -9,11 +9,12 @@ import landingPage from './+page.svelte?raw';
 import readme from '../../README.md?raw';
 
 describe('generated API reference', () => {
+	const engineFilename = decodeURIComponent(new URL('../lib/engine/engine-types.ts', import.meta.url).pathname);
 	const filename = decodeURIComponent(new URL('../lib/engine/types.ts', import.meta.url).pathname);
-	const program = ts.createProgram([filename], { strict: true, skipLibCheck: true });
+	const program = ts.createProgram([engineFilename, filename], { strict: true, skipLibCheck: true });
 	const checker = program.getTypeChecker();
-	const source = program.getSourceFile(filename)!;
-	const types = new Map(source.statements.filter(ts.isInterfaceDeclaration).map((node) => [node.name.text, checker.getTypeAtLocation(node)]));
+	const sources = [program.getSourceFile(engineFilename)!, program.getSourceFile(filename)!];
+	const types = new Map(sources.flatMap((sf) => sf.statements.filter(ts.isInterfaceDeclaration).map((node) => [node.name.text, checker.getTypeAtLocation(node)] as const)));
 	const out = buildSkillMd();
 
 	it('every table prop exists in its corresponding public type, including inheritance', () => {
@@ -47,13 +48,15 @@ describe('generated API reference', () => {
 	});
 
 	it('covers every config and own component prop with its source type', () => {
-		for (const node of source.statements.filter(ts.isInterfaceDeclaration)) {
-			if (node.name.text !== 'FluidConfig' && !node.name.text.endsWith('Props')) continue;
-			// Presets are Pick type aliases; their narrow surface is described separately.
-			for (const prop of node.members.filter(ts.isPropertySignature)) {
-				const type = prop.type!.getText(source).replace(/\s+/g, ' ').replace(/\|/g, '\\|');
-				expect(out, `${node.name.text}.${prop.name.getText(source)}`).toContain(`| \`${prop.name.getText(source)}\``);
-				expect(out).toContain(`| \`${type}\` |`);
+		for (const sf of sources) {
+			for (const node of sf.statements.filter(ts.isInterfaceDeclaration)) {
+				if (node.name.text !== 'FluidConfig' && !node.name.text.endsWith('Props')) continue;
+				// Presets are Pick type aliases; their narrow surface is described separately.
+				for (const prop of node.members.filter(ts.isPropertySignature)) {
+					const type = prop.type!.getText(sf).replace(/\s+/g, ' ').replace(/\|/g, '\\|');
+					expect(out, `${node.name.text}.${prop.name.getText(sf)}`).toContain(`| \`${prop.name.getText(sf)}\``);
+					expect(out).toContain(`| \`${type}\` |`);
+				}
 			}
 		}
 	});

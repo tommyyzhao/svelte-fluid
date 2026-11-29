@@ -139,6 +139,7 @@ export class PigmentEngine implements GlHostInstance {
 		try {
 			this.host.run(this, (gl) => this.initGl(gl));
 		} catch (error) {
+			if (this.fbo) this.host.run(this, (gl) => { gl.deleteFramebuffer(this.fbo); this.fbo = null; });
 			releaseGlHost(this);
 			this.host = null;
 			throw error;
@@ -564,8 +565,11 @@ export class PigmentEngine implements GlHostInstance {
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			// Canvas rows run top-down; texture v runs bottom-up.
 			gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-			gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+			try {
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+			} finally {
+				gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+			}
 			const reuse = this.resistFbo && this.resistFbo.width === w && this.resistFbo.height === h ? this.resistFbo : null;
 			if (!reuse) this.freeResist(gl);
 			else this.resist = null;

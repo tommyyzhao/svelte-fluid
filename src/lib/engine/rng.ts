@@ -3,7 +3,7 @@
  * Derivative work of WebGL-Fluid-Simulation by Pavel Dobryakov (c) 2017, MIT.
  */
 
-import type { RGB } from './types.js';
+import type { RGB } from './engine-types.js';
 
 /** A pure 32-bit float pseudo-random number generator. */
 export type Rng = () => number;
