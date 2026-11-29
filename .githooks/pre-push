@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Opt-in pre-push gate (installed via `bun run hooks:install`).
+# Bypass once with `git push --no-verify`.
+if [ -n "${CI:-}" ] || [ "${SKIP_PRE_PUSH:-}" = "1" ]; then
+	exit 0
+fi
+
+HEAD_SHA="$(git rev-parse HEAD)"
+GIT_DIR="$(git rev-parse --git-dir)"
+STAMP_FILE="${GIT_DIR}/local-verify-stamp.json"
+
+# Fast-path: if `bun run verify` already certified this exact clean commit, pass instantly.
+if [ -f "$STAMP_FILE" ] && [ -z "$(git status --porcelain)" ]; then
+	STAMPED_SHA="$(bun -e 'import { readFileSync } from "node:fs"; try { console.log(JSON.parse(readFileSync(process.argv[1], "utf8")).sha || ""); } catch {}' "$STAMP_FILE")"
+	if [ "$STAMPED_SHA" = "$HEAD_SHA" ]; then
+		echo "pre-push: ${HEAD_SHA:0:7} already certified by local verification."
+		exit 0
+	fi
+fi
+
+# Determine changed files against upstream (or main) to choose full vs fast verification.
+BASE_REF="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo 'origin/main')"
+CHANGED="$(git diff --name-only "${BASE_REF}...HEAD" 2>/dev/null || git diff --name-only HEAD~1..HEAD 2>/dev/null || true)"
+
+if echo "$CHANGED" | grep -Eq '^(src/lib/|vitest\.config\.ts|package\.json)'; then
+	echo "pre-push: library/config changes detected; running local hardware verification (bun run verify)..."
+	bun run verify
+else
+	echo "pre-push: running fast local verification (bun run verify:fast)..."
+	bun run verify:fast
+fi
