@@ -14,11 +14,14 @@ bun run dev              # dev server at localhost:5173
 bun run test             # vitest (full node suite)
 bun run check            # svelte-check (0 errors expected)
 bun run prepack          # svelte-package + publint (must pass before publish)
-bun run build            # full demo site build
+bun run build            # full demo site build + prepack
+bun run verify:fast      # parallel node test + check + site build + prepack (~8s)
+bun run verify           # verify:fast + full parallel hardware-GPU browser suite
+bun run test:browser:fast # parallel hardware-GPU browser suite (accepts file filters)
 ```
 
-Always run `bun run test && bun run check` after any code change.
-Run `bun run prepack` before committing to verify publint.
+Always run `bun run verify:fast` (or `bun run test && bun run check`) after any code change.
+Run `bun run verify` locally before pushing engine/component/shader changes (GitHub CI runs fast checks only; heavy hardware WebGL2 compute runs locally).
 
 ## Architecture invariants — never break these
 

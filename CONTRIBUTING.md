@@ -171,20 +171,24 @@ include provenance.
 
 ## Verification checklist
 
-Before opening a PR, run:
+Before pushing or opening a PR, run the local verification suite:
 
 ```sh
-bun run test        # vitest, expect all passing
-bun run test:browser # real WebGL tests in headless Playwright Chromium
-bun run check       # svelte-check, expect 0 errors 0 warnings
-bun run prepack     # svelte-package + publint
-bun run build       # builds the demo
+bun run verify:fast       # parallel node tests + svelte-check + site build + prepack (~8s)
+bun run verify            # verify:fast + full parallel hardware-GPU WebGL2 browser suite
+bun run test:browser:fast # parallel browser suite only (pass file substrings to filter)
+bun run hooks:install     # optional pre-push hook (instant pass when HEAD is already stamped)
 ```
 
-CI runs the browser suite in an independent Chromium job on pull requests and
-pushes to `main`. The job installs the Playwright-managed Chromium revision from
-the lockfile, caches its browser binary, and uploads the Vitest log plus any
-Playwright result directories when it fails. It requires no repository secrets.
+Pass `--report` (`bun run verify -- --report`) on a clean pushed commit to publish a
+`local/webgl2-browser` GitHub commit status alongside CI.
+
+GitHub Actions CI (`ci.yml`) runs the fast parallel check suite (`verify:fast` + browser
+config check) on every PR and push to `main` so feedback completes in under a minute.
+Heavy real-WebGL2 verification runs locally on hardware GPU (`bun run verify`), while
+cloud SwiftShader browser shards remain available on demand via `workflow_dispatch` or
+adding the `run-browser-ci` label to a PR. `release.yml` stays on `ubuntu-latest` so
+npm Trusted Publishing (`--provenance`) keeps its verified Sigstore attestation.
 
 If your change can move pixels (shaders, display pass, lighting, surfaces,
 presets), also do a before/after visual review. Tests prove invariants, not

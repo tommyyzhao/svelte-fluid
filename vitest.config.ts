@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, defineProject } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 
@@ -9,6 +11,7 @@ if (browser !== 'chromium' && browser !== 'firefox' && browser !== 'webkit') {
 	throw new Error('VITEST_BROWSER_NAME must be chromium, firefox, or webkit');
 }
 const chromePath = browser === 'chromium' ? process.env.VITEST_CHROME_PATH : undefined;
+const browserPort = process.env.VITEST_BROWSER_PORT ? Number(process.env.VITEST_BROWSER_PORT) : undefined;
 
 const browserProject = defineProject({
 	extends: true,
@@ -56,6 +59,7 @@ const browserProject = defineProject({
 		browser: {
 			enabled: true,
 			headless: true,
+			...(browserPort ? { api: browserPort } : {}),
 			// vitest 4 takes a provider factory (not the string 'playwright')
 			// and per-browser `instances` instead of a top-level `name`.
 			// VITEST_CHROME_PATH selects a hardware-capable installed Chrome.
@@ -131,9 +135,18 @@ const nodeProject = defineProject({
 });
 
 export default defineConfig({
-	// Keep worktree runs from writing through a shared node_modules symlink.
-	cacheDir: '.svelte-kit/vitest-cache',
-	plugins: [sveltekit()],
+	// Keep worktree and parallel worker runs from colliding on a shared Vite cache.
+	cacheDir: process.env.VITEST_CACHE_DIR || '.svelte-kit/vitest-cache',
+	// Browser workers use vite-plugin-svelte directly so parallel Vitest processes
+	// never race overwriting `.svelte-kit/tsconfig.json` during startup.
+	plugins: [process.env.VITEST_BROWSER ? svelte() : sveltekit()],
+	resolve: {
+		alias: {
+			$lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+			'svelte-fluid': fileURLToPath(new URL('./src/lib/index.ts', import.meta.url)),
+			'svelte-fluid/engine': fileURLToPath(new URL('./src/lib/engine.ts', import.meta.url))
+		}
+	},
 	test: {
 		projects: [nodeProject, ...(process.env.VITEST_BROWSER ? [browserProject] : [])]
 	}
