@@ -3,9 +3,8 @@ import { DEFAULT_SITE } from '../agent-docs.js';
 
 export const prerender = true;
 
-// The /examples/* feature demos ship in the static build but are intentionally
-// unlisted for now — keep crawlers out until we choose to feature them.
-const DISALLOW = ['/examples'];
+// /examples/* demos and /test/* harnesses stay out of search indexes.
+const DISALLOW = ['/examples', '/test'];
 
 export function GET() {
 	const body = [

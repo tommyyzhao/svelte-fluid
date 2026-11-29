@@ -4,7 +4,7 @@
  * every shaded glyph pixel keeps WCAG contrast against the page.
  */
 import { contrastRatio, relativeLuminance, srgbToLinear } from '../contrast.js';
-import type { RGB } from '../types.js';
+import type { RGB } from '../engine-types.js';
 
 export type EnamelTone = 'light' | 'dark';
 

@@ -2,9 +2,9 @@
 
 Evidence reviewed: 2026-10-24. This is a bounded evidence inventory, not a claim
 that unlisted environments have never been tested historically.
-The [README compatibility targets](../../README.md#browser-compatibility) remain
-unchanged: WebGL 1/2, Chrome 120+, Firefox 121+, Safari 17+, iOS Safari 16+,
-and Chrome Android. Targets are not equivalent to verified release coverage.
+The [README compatibility targets](../../README.md#browser-compatibility) are
+any browser with WebGL 2, or WebGL 1 with renderable half-float textures.
+Targets are not equivalent to verified release coverage.
 
 ## Evidence matrix
 
@@ -22,9 +22,7 @@ and Chrome Android. Targets are not equivalent to verified release coverage.
 | Not verified in this slice | Physical iOS Safari 16+; Chrome Android | README targets; no matching current receipt reviewed here | Mobile hardware, touch behavior, lifecycle, and minimum-version coverage remain unverified here. |
 | Not verified in this slice | Chrome 120 minimum; WebGL 1; missing-linear-filtering fallback; fallback coverage beyond tested controls | README targets; bounded receipts below | Chrome 155 passes do not prove Chrome 120 or WebGL 1; tested native-control fallbacks do not establish every library fallback. |
 
-The historical [1.0 RC preparation](1.0-rc.md#owner-gates-and-release-path)
-explicitly records Node/check/prepack only, not the GPU/browser gate; it is not
-current browser pass evidence.
+Note: earlier 1.0 RC checks verified Node, typecheck, and packaging only, not the GPU/browser gate.
 
 ### Narrow measured receipts
 

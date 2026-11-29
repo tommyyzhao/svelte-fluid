@@ -5,7 +5,7 @@
  */
 import { SRGB_TRANSFER_GLSL } from '../shaders.js';
 
-export const SURFACE_VS = /* glsl */ `#version 300 es
+export const SURFACE_VS: string = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 aPosition;
 out vec2 vUv;
 void main () {
@@ -23,7 +23,7 @@ float sdRoundRect (vec2 p, vec2 b, float r) {
 `;
 
 /** Coverage mask of the control: 1 inside the rounded rect, one device px AA. JFA input. */
-export const SURFACE_MASK_FS = /* glsl */ `#version 300 es
+export const SURFACE_MASK_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 ${SHAPES}
 uniform vec4 uRect;   // centre, half extents (device px)
@@ -40,7 +40,7 @@ void main () {
  * State: r = h, g = h_prev (dynamic deviation), b = displayed height
  * (h + lens equilibrium), all CSS px.
  */
-export const SURFACE_STEP_FS = /* glsl */ `#version 300 es
+export const SURFACE_STEP_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 ${SHAPES}
@@ -124,7 +124,7 @@ void main () {
  * own second derivative: focusing then follows the wave scale, and 2–4-cell
  * residue (which the caustic depth amplifies ~9×) cannot mottle the floor.
  */
-export const SURFACE_CURVATURE_FS = /* glsl */ `#version 300 es
+export const SURFACE_CURVATURE_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uState;
 uniform float uCell;
@@ -151,7 +151,7 @@ void main () {
 `;
 
 /** Bilinear resample of the old field onto a new grid (resize keeps the liquid). */
-export const SURFACE_RESAMPLE_FS = /* glsl */ `#version 300 es
+export const SURFACE_RESAMPLE_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uState;
 uniform float uCell;     // new cell, CSS px
@@ -177,7 +177,7 @@ void main () {
  * studio with hard-edged area lights, caustics are the area ratio of the
  * refracted grid (Jacobian of x + D·k·∇h).
  */
-export const SURFACE_COMPOSITE_FS = /* glsl */ `#version 300 es
+export const SURFACE_COMPOSITE_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 ${SRGB_TRANSFER_GLSL}

@@ -25,7 +25,7 @@ export function heightVisibilityScale(c: {
 	if (c.REVEAL || (!c.DISTORTION && c.GLASS && c.CONTAINER_SHAPE) || c.TONE_MAPPING !== 'none' || c.BLOOM || c.SUNRAYS || c.MIN_CONTRAST > 1) return -1;
 	return c.SPECULAR * HEIGHT_SPECULAR_DISPLAY_BOUND;
 }
-import type { FlowConfig } from './types.js';
+import type { FlowConfig } from './engine-types.js';
 
 /** Below this max |value| (display units) a field cannot change a displayed 8-bit pixel. */
 export const SETTLE_EPSILON = 0.5 / 255;

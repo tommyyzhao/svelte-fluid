@@ -1,11 +1,25 @@
 // Strict-consumer check: compile a tiny TS consumer against dist/ with only the
-// DOM lib (no GL augmentation), then scan every declaration file in dist/ that
-// the compiler loaded for GL / internal type names.
+// DOM lib (no GL augmentation), plus a Svelte-free consumer against dist/engine.js,
+// then scan every declaration file in dist/ for GL / internal (or Svelte) type leaks.
 import ts from 'typescript';
 import path from 'node:path';
 
 const root = process.cwd();
 const file = path.join(root, '__public_declaration_consumer__.ts');
+const engineFile = path.join(root, '__engine_only_consumer__.ts');
+const engineSource = `
+import { FluidEngine, isWebGLAvailable, WebGLUnavailableError,
+	type FluidEngineOptions, type FluidConfig, type FluidHandle, type FlowConfig,
+	type ContainerShape, type Obstruction, type ContextProbeAttributes,
+	type WebGLUnavailableReason } from './dist/engine.js';
+export const engine: typeof FluidEngine = FluidEngine;
+export const opts: FluidEngineOptions | undefined = undefined;
+export const cfg: FluidConfig = { curl: 20 };
+export const handle: FluidHandle | undefined = undefined;
+export const check: (a?: ContextProbeAttributes) => boolean = isWebGLAvailable;
+export const err: typeof WebGLUnavailableError = WebGLUnavailableError;
+export type Types = [FlowConfig, ContainerShape, Obstruction, WebGLUnavailableReason];
+`;
 const source = `
 import { Fluid, FluidBackground, FluidReveal, FluidDistortion, FluidStick, FluidText, FluidEngine,
 	isWebGLAvailable, WebGLUnavailableError,
@@ -56,9 +70,14 @@ const options = {
 };
 const host = ts.createCompilerHost(options);
 const read = host.getSourceFile.bind(host);
-host.getSourceFile = (name, ...rest) =>
-	path.resolve(name) === file ? ts.createSourceFile(name, source, rest[0]) : read(name, ...rest);
-const program = ts.createProgram([file], options, host);
+host.getSourceFile = (name, ...rest) => {
+	const resolved = path.resolve(name);
+	if (resolved === file) return ts.createSourceFile(name, source, rest[0]);
+	if (resolved === engineFile) return ts.createSourceFile(name, engineSource, rest[0]);
+	return read(name, ...rest);
+};
+const program = ts.createProgram([file, engineFile], options, host);
+const engineProgram = ts.createProgram([engineFile], options, host);
 const diagnostics = ts.getPreEmitDiagnostics(program);
 let failed = false;
 if (diagnostics.length) {
@@ -70,6 +89,14 @@ if (diagnostics.length) {
 			getNewLine: () => '\n'
 		})
 	);
+}
+
+// Standalone engine entry must never pull any `svelte` declaration file.
+for (const sf of engineProgram.getSourceFiles()) {
+	if (sf.fileName.includes(`${path.sep}svelte${path.sep}`)) {
+		failed = true;
+		console.error(`dist/engine.d.ts transitively pulls Svelte declarations: ${path.relative(root, sf.fileName)}`);
+	}
 }
 
 // The library's own, GL-free names that merely start with "WebGL".

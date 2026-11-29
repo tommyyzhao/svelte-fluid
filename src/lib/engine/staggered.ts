@@ -1,4 +1,4 @@
-import type { FlowBoundary } from './types.js';
+import type { FlowBoundary } from './engine-types.js';
 
 /** @internal MAC geometry, bottom-up. R=right, G=top; padding holds left/bottom. */
 export function staggeredGeometry(

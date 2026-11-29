@@ -11,24 +11,31 @@
  */
 
 import { PRESETS } from '$lib/presets/registry.js';
-import { presetUsageSnippet, presetScaffoldSnippet } from '$lib/presets/snippet.js';
+import { presetUsageSnippet, presetScaffoldSnippet } from './components/presetSnippet.js';
 import ts from 'typescript';
+import engineTypesSource from '$lib/engine/engine-types.ts?raw';
 import typesSource from '$lib/engine/types.ts?raw';
 
 // Site/build-only metadata. Public types stay the single source; nothing ships in dist.
-const declarations = ts.createSourceFile('types.ts', typesSource, ts.ScriptTarget.Latest, true);
-const interfaces = new Map(declarations.statements.filter(ts.isInterfaceDeclaration).map((node) => [node.name.text, node]));
+const sourceFiles = [
+	ts.createSourceFile('engine-types.ts', engineTypesSource, ts.ScriptTarget.Latest, true),
+	ts.createSourceFile('types.ts', typesSource, ts.ScriptTarget.Latest, true)
+];
+const interfaces = new Map(
+	sourceFiles.flatMap((sf) => sf.statements.filter(ts.isInterfaceDeclaration).map((node) => [node.name.text, { node, sf }] as const))
+);
 
 function propTable(typeName: string, names?: string[]): string[] {
-	const declaration = interfaces.get(typeName);
-	if (!declaration) throw new Error(`Unknown props type: ${typeName}`);
+	const entry = interfaces.get(typeName);
+	if (!entry) throw new Error(`Unknown props type: ${typeName}`);
+	const { node: declaration, sf } = entry;
 	return [
 		'| Prop | Type | Meaning / defaults |',
 		'| --- | --- | --- |',
-		...declaration.members.filter(ts.isPropertySignature).filter((member) => !names || names.includes(member.name.getText(declarations))).map((member) => {
-			const name = member.name.getText(declarations);
-			const type = member.type?.getText(declarations).replace(/\s+/g, ' ').replace(/\|/g, '\\|') ?? 'unknown';
-			const comment = ts.getJSDocCommentsAndTags(member).map((doc) => doc.getText(declarations)).join(' ')
+		...declaration.members.filter(ts.isPropertySignature).filter((member) => !names || names.includes(member.name.getText(sf))).map((member) => {
+			const name = member.name.getText(sf);
+			const type = member.type?.getText(sf).replace(/\s+/g, ' ').replace(/\|/g, '\\|') ?? 'unknown';
+			const comment = ts.getJSDocCommentsAndTags(member).map((doc) => doc.getText(sf)).join(' ')
 				.replace(/\/\*\*|\*\//g, '').replace(/^\s*\* ?/gm, '')
 				.replace(/\{@link ([^}]+)\}/g, '`$1`').replace(/See ADR[^.]*\./g, '')
 				.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
@@ -72,7 +79,7 @@ function componentPropReference(): string[] {
 		...COMPONENTS.filter((c) => !FLUID_COMPONENTS.includes(c.name)).flatMap((c) => [
 			`### ${c.name}Props`, '', ...propTable(`${c.name}Props`),
 			c.name === 'LiquidSegmented'
-				? 'Only these props are accepted. `legend` names the group; `name` must be unique. `value` is bindable.'
+				? 'Also accepts native `HTMLFieldsetAttributes` (`class`, `style`, `id`, etc.). `legend` names the group; `name` must be unique; `value` is bindable and `onchange(value)` fires on selection.'
 				: 'Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.', ''
 		])
 	];
@@ -88,9 +95,13 @@ function structuredTypeReference(): string[] {
 		'### Discriminated shapes, sources and forces', '',
 		'`ContextProbeAttributes` (from `gl-support`) is the parameter type of `isWebGLAvailable()`. Optional fields use `?`. Required discriminants and fields must match a single variant. `ContainerShape.svgPath` needs `d` or `text`; `StickyMask` and `Obstruction` also use path/text, not an image URL. `fit` exists on Obstruction, NOT ContainerShape or StickyMask. `viewBox` is a four-number tuple, not a string.', '',
 		...aliases.flatMap((name) => {
-			const declaration = declarations.statements.find((node): node is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(node) && node.name.text === name);
-			if (!declaration) throw new Error(`Unknown value type: ${name}`);
-			const definition = declaration.type.getText(declarations).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
+			let found: { node: ts.TypeAliasDeclaration; sf: ts.SourceFile } | undefined;
+			for (const sf of sourceFiles) {
+				const node = sf.statements.find((n): n is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(n) && n.name.text === name);
+				if (node) { found = { node, sf }; break; }
+			}
+			if (!found) throw new Error(`Unknown value type: ${name}`);
+			const definition = found.node.type.getText(found.sf).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
 			return [`- \`${name}\`: \`${definition}\``, ''];
 		}),
 		'FlowSourceBase fields (shared by point/line/rect):', '', ...propTable('FlowSourceBase'),
@@ -126,7 +137,7 @@ const COMPONENTS: Array<{ name: string; summary: string }> = [
 	{ name: 'FluidText', summary: 'Fluid confined inside text letterforms — wraps Fluid with an svgPath text-mode container and auto aspect-ratio via measureText().' },
 	{ name: 'InkPaper', summary: 'Interface primitive. A div whose background is paper taking watercolour from pointer/touch/pen strokes; children render above (`data-ink-resist` keeps a box dry, `data-ink-wick` blooms pigment on focus/hover). Props: paper, pigments, brush, seed.' },
 	{ name: 'LiquidButton', summary: 'Interface primitive. Native <button> with a lit liquid surface that ripples on press. Props: tone, plus every button attribute.' },
-	{ name: 'LiquidSegmented', summary: 'Interface primitive. Native radio group (fieldset/legend) whose selected option sits on a liquid lens. Props: options, bind:value, name, legend, tone, disabled.' },
+	{ name: 'LiquidSegmented', summary: 'Interface primitive. Native radio group (fieldset/legend) whose selected option sits on a liquid lens. Props: options, bind:value, name, legend, tone, disabled, onchange, plus fieldset attributes.' },
 	{ name: 'LiquidDropZone', summary: 'Interface primitive. Native file picker (label + hidden input) and drop target with a meniscus along its edge. Props: accept, multiple, label, onfiles, announce, tone, disabled, name.' },
 	{ name: 'LiquidCaustics', summary: 'Interface primitive. Wrapper that lays caustic light over live content where the user acts; text stays crisp and 4.5:1. Props: tone, intensity.' },
 	{ name: 'LiquidToggle', summary: 'Interface primitive. Native checkbox role="switch" with a sliding height-field liquid lens. Props: bind:checked, onchange, tone, disabled; label as children.' },
@@ -214,7 +225,7 @@ export function buildSkillMd(site = DEFAULT_SITE): string {
 		'',
 		'## Mental model (engine background)',
 		'',
-		'- A thin Svelte 5 component (`<Fluid>`) hands a `<canvas>` to a framework-agnostic `FluidEngine` (WebGL2/WebGL1). The engine never imports Svelte.',
+		'- A thin Svelte 5 component (`<Fluid>`) hands a `<canvas>` to a framework-agnostic `FluidEngine` (WebGL2/WebGL1). The engine never imports Svelte — non-Svelte / vanilla JS apps should import `FluidEngine` from `svelte-fluid/engine` so bundlers never load `.svelte` files.',
 		'- Each fluid instance owns its fields and input. The first eight eligible Fluid canvases own contexts; later WebGL2 canvases share the host context/program cache with the interface primitives. WebGL1 and hardware-required instances own contexts. Use `lazy` on dense pages to release offscreen resources.',
 		'- The interface primitives (`InkPaper`, `Liquid*`, `LiquidToggle`, `EnamelText`) are not `<Fluid>` wrappers: they render native elements with a decorative WebGL2 surface and share ONE WebGL2 context per page, so they do not count against the context cap. Without WebGL2 they fall back to plain native controls. They take no FluidConfig props.',
 		'- The sim is a real incompressible fluid solver: advection → (viscosity) → divergence → pressure (Jacobi) → gradient subtract, then dye advection, vorticity confinement (`curl`), bloom/sunrays/shading display.',
@@ -315,7 +326,7 @@ export function buildSkillMd(site = DEFAULT_SITE): string {
 		"const shape = { type: 'svgPath', text: 'A', font: 'bold 96px sans-serif' };",
 		'```',
 		'',
-		'Prefer built-in `lazy` / `autoPause` to custom visibility observers. If measuring DOM yourself, guard undefined refs and do browser-only work in onMount; return observer/listener cleanup. For reactive typed arrays use `$state<NonNullable<FluidConfig[\'obstructions\']>>([])` or a JSDoc annotation on the variable. Obstruction is not a root export; reference it through `FluidConfig[\'obstructions\']`. The other named public types used in the examples are root exports.',
+		'Prefer built-in `lazy` / `autoPause` to custom visibility observers. If measuring DOM yourself, guard undefined refs and do browser-only work in onMount; return observer/listener cleanup. For reactive typed arrays use `$state<Obstruction[]>([])` or `$state<NonNullable<FluidConfig[\'obstructions\']>>([])`. `Obstruction` and the other named public types used in the examples are exported from both `svelte-fluid` and `svelte-fluid/engine`.',
 		'',
 		'## Imperative API (FluidHandle via bind:this)',
 		'',

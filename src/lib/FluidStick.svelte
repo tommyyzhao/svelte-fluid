@@ -19,7 +19,7 @@
 	import type { FluidStickProps, FluidHandle, StickyMask } from './engine/types.js';
 	import { onMount } from 'svelte';
 	import Fluid from './Fluid.svelte';
-	import { DISABLED_PERFORMANCE_STATE } from './engine/performance-governor.js';
+	import { forwardFluidHandle } from './engine/performance-governor.js';
 	import { prefersReducedMotion, watchReducedMotion } from './engine/reduced-motion.js';
 
 	let {
@@ -100,11 +100,8 @@
 	}
 
 	function startAutoAnimate() {
-		// Defer the clock start: first few frames may be no-ops while
-		// the engine is being created (ResizeObserver + lazy loading).
-		// Splats silently no-op until the engine exists, then the clock
-		// starts on the first frame where inner is available.
-		let animStartTime: number | undefined;
+		let elapsed = 0;
+		let previousReadyFrame: number | undefined;
 
 		function tick(now: number) {
 			if (userInteracted) {
@@ -113,11 +110,12 @@
 			}
 			// Wait for the engine, and while it is paused offscreen
 			if (!inner || inner.handle.isPaused) {
+				previousReadyFrame = undefined;
 				autoAnimateRaf = requestAnimationFrame(tick);
 				return;
 			}
-			if (!animStartTime) animStartTime = now;
-			const elapsed = (now - animStartTime) * 0.001;
+			if (previousReadyFrame !== undefined) elapsed += (now - previousReadyFrame) * 0.001;
+			previousReadyFrame = now;
 			if (autoAnimateDuration > 0 && elapsed > autoAnimateDuration) {
 				autoAnimateRaf = undefined;
 				return;
@@ -153,14 +151,7 @@
 
 	onMount(() => watchReducedMotion((v) => (reduced = v)));
 
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() { return inner?.handle.isPaused ?? true; },
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->

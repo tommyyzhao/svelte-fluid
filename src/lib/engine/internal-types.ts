@@ -4,7 +4,7 @@
  * `src/lib/index.ts` or any root-exported declaration.
  */
 
-import type { ContainerShape, FlowConfig, Obstruction, RGB, StickyMask, ToneMapping } from './types.js';
+import type { ContainerShape, FlowConfig, Obstruction, RGB, StickyMask, ToneMapping } from './engine-types.js';
 
 /**
  * Internal, fully resolved configuration. Uses the original SCREAMING_CASE
