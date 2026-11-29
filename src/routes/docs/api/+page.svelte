@@ -539,21 +539,6 @@ interface FlowGridField {LB}
 	Source <code>rate</code> is per second; <code>velocity</code> is simulation texels per second.
 </p>
 
-<h3>Pulsed sources and dye cycles (opt-in)</h3>
-
-<p>
-	<code>FlowSource.pulse</code> scales the source <code>velocity</code> by
-	<code>floor + (1 − floor) · max(0, cos(2π t / period))<sup>sharpness</sup></code>; peak gain is
-	always 1, <code>floor</code> defaults to 0 and <code>sharpness</code> to 12.
-	<code>FlowSource.dyeCycle</code> replaces <code>dye</code> with a linear, wrapping cycle through
-	<code>colors</code> (at least two) every <code>period</code> seconds. Both are clocked by solver
-	time <code>t</code>, so they pause with the solver and repeat exactly under
-	<code>deterministicMode</code>. Dye and scalars stay constant under a pulse. Invalid values throw a
-	<code>RangeError</code> at configuration time. They are hot values: changing them needs no rebuild.
-</p>
-
-<pre><code>interface FlowPulse {LB} period: number; floor?: number; sharpness?: number {RB}
-interface FlowDyeCycle {LB} colors: ReadonlyArray&lt;RGB&gt;; period: number {RB}</code></pre>
 <p>
 	<code>diffusivity</code> defaults to 0 and uses the same model-relative, resolution-scaled
 	coefficient convention as <code>viscosity</code>, not calibrated SI units. For a model-relative
@@ -590,6 +575,22 @@ interface FlowDyeCycle {LB} colors: ReadonlyArray&lt;RGB&gt;; period: number {RB
 	presence/dimension changes own their optional resources. RGB salts share one excitation law;
 	this constant-density reduced thermal-emission model is not calibrated combustion CFD.
 </p>
+
+<h3>Pulsed sources and dye cycles (opt-in)</h3>
+
+<p>
+	<code>FlowSource.pulse</code> scales the source <code>velocity</code> by
+	<code>floor + (1 − floor) · max(0, cos(2π t / period))<sup>sharpness</sup></code>; peak gain is
+	always 1, <code>floor</code> defaults to 0 and <code>sharpness</code> to 12.
+	<code>FlowSource.dyeCycle</code> replaces <code>dye</code> with a linear, wrapping cycle through
+	<code>colors</code> (at least two) every <code>period</code> seconds. Both are clocked by solver
+	time <code>t</code>, so they pause with the solver and repeat exactly under
+	<code>deterministicMode</code>. Dye and scalars stay constant under a pulse. Invalid values throw a
+	<code>RangeError</code> at configuration time. They are hot values: changing them needs no rebuild.
+</p>
+
+<pre><code>interface FlowPulse {LB} period: number; floor?: number; sharpness?: number {RB}
+interface FlowDyeCycle {LB} colors: ReadonlyArray&lt;RGB&gt;; period: number {RB}</code></pre>
 
 <hr />
 
@@ -631,7 +632,7 @@ interface FlowDyeCycle {LB} colors: ReadonlyArray&lt;RGB&gt;; period: number {RB
 	fields. Changing <code>rate</code>, <code>sigma</code> or <code>sources</code> is a hot update
 	with no allocation. Fractional emission carries over when <code>rate</code> changes. Resizing keeps
 	particle positions. Context restore reseeds the particles deterministically. When the ring is full,
-	the oldest particles are recycled, and tracers do not stick to walls. WebGL2 RGBA32F and
+	the oldest particles are recycled; wall sticking and sampling gaps remain. WebGL2 RGBA32F and
 	RGBA16F additive blending are required; without them, tracers are disabled with a one-time warning
 	and grid-dye absorption still applies.
 </p>
@@ -670,12 +671,13 @@ interface FlowDyeCycle {LB} colors: ReadonlyArray&lt;RGB&gt;; period: number {RB
 <h2>FluidEngine (Advanced)</h2>
 
 <p>
-	For advanced users who need framework-agnostic fluid simulation, the <code>FluidEngine</code>
-	class is exported from the package root. It is the WebGL engine that powers the
-	<code>&lt;Fluid&gt;</code> component, but it has no Svelte dependency.
+	For framework-agnostic fluid simulation (vanilla JS, React, Vue, or any bundler without a Svelte
+	loader), import <code>FluidEngine</code> from <code>svelte-fluid/engine</code> — a pure TypeScript
+	subpath that never pulls in <code>.svelte</code> files. It is also re-exported from the package
+	root for Svelte apps.
 </p>
 
-<pre><code>import {LB} FluidEngine {RB} from 'svelte-fluid';</code></pre>
+<pre><code>import {LB} FluidEngine {RB} from 'svelte-fluid/engine';</code></pre>
 
 <p>
 	The engine is constructed with a <code>canvas</code> element and a <code>config</code> object
@@ -686,7 +688,7 @@ interface FlowDyeCycle {LB} colors: ReadonlyArray&lt;RGB&gt;; period: number {RB
 </p>
 
 <ul>
-	<li><code>setConfig(config)</code> — update configuration at runtime (respects the 4-bucket system)</li>
+	<li><code>setConfig(config)</code> — update configuration at runtime (respects the <a href="{base}/docs/configuration#hot-update-buckets">4-bucket system</a>)</li>
 	<li><code>dispose()</code> — free all GPU resources (textures, framebuffers, programs). The WebGL context is left intact for potential reuse.</li>
 </ul>
 

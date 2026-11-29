@@ -22,7 +22,7 @@
 	import Fluid from './Fluid.svelte';
 	import { createDistortionPresetSplats } from './engine/distortion-splats.js';
 	import { notifyHost } from './engine/notify-host.js';
-	import { DISABLED_PERFORMANCE_STATE } from './engine/performance-governor.js';
+	import { forwardFluidHandle } from './engine/performance-governor.js';
 	import { randomSeed } from './engine/rng.js';
 	import { prefersReducedMotion, watchReducedMotion } from './engine/reduced-motion.js';
 
@@ -217,23 +217,14 @@
 	});
 
 	/** Imperative API forwarded to the inner Fluid. */
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() {
-			return inner?.handle.isPaused ?? true;
-		},
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
 
 <div
 	class={`svelte-fluid-distortion ${className ?? ''}`.trim()}
 	{style}
-	style:width={width ? `${width}px` : undefined}
-	style:height={height ? `${height}px` : undefined}
+	style:width={width != null ? `${width}px` : undefined}
+	style:height={height != null ? `${height}px` : undefined}
 	bind:clientWidth={containerW}
 	bind:clientHeight={containerH}
 >

@@ -3,7 +3,7 @@ import { PRESETS } from '../../presets/registry.js';
 import { DEFAULTS, resolveConfig } from '../FluidEngine.js';
 import engineSrc from '../FluidEngine.ts?raw';
 import shadersSrc from '../shaders.ts?raw';
-import typesSrc from '../types.ts?raw';
+import typesSrc from '../engine-types.ts?raw';
 
 // Epic 0001 Phase 2 — opt-in velocity-only MacCormack advection. These node-tier
 // assertions are source-level (GL construction needs a browser) and guard the two

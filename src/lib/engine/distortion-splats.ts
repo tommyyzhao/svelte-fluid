@@ -1,5 +1,5 @@
 import { mulberry32 } from './rng.js';
-import type { PresetSplat } from './types.js';
+import type { PresetSplat } from './engine-types.js';
 
 /**
  * Opening impulses for FluidDistortion. Seeded so the same `seed` reproduces

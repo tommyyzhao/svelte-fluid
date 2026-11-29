@@ -50,14 +50,17 @@ export function attachSurface(
 	onLive: (live: boolean) => void
 ): SurfaceBinding | null {
 	let engine: SurfaceEngine;
+	let binding: SurfaceBinding | null = null;
+	let failed = false;
 	try {
 		engine = new SurfaceEngine({
 			canvas,
 			seed: seed++,
 			config: measure(),
 			onFrameError: () => {
+				failed = true;
 				onLive(false);
-				binding.destroy();
+				binding?.destroy();
 			},
 			onContextLost: () => onLive(false),
 			onContextRestored: () => onLive(true)
@@ -89,10 +92,8 @@ export function attachSurface(
 	const intersect = new IntersectionObserver(([entry]) => engine.setVisible(entry.isIntersecting));
 	intersect.observe(box);
 	const unwatch = watchReducedMotion((reducedMotion) => engine.setConfig({ reducedMotion }));
-	sync();
-	onLive(true);
 	let destroyed = false;
-	const binding: SurfaceBinding = {
+	binding = {
 		update(patch) {
 			if (destroyed) return;
 			engine.setConfig({ ...measure(), ...patch });
@@ -111,6 +112,12 @@ export function attachSurface(
 			engine.dispose();
 		}
 	};
+	sync();
+	if (failed || destroyed) {
+		binding.destroy();
+		return null;
+	}
+	onLive(true);
 	return binding;
 }
 

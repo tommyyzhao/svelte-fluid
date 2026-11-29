@@ -2,7 +2,7 @@
  * svelte-fluid — seedable PRNG and color generation
  */
 
-import type { RGB } from './types.js';
+import type { RGB } from './engine-types.js';
 
 /** A pure 32-bit float pseudo-random number generator. */
 export type Rng = () => number;

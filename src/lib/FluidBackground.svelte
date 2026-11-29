@@ -31,7 +31,7 @@
 	import { onMount } from 'svelte';
 	import Fluid from './Fluid.svelte';
 	import { cssColorToRgb } from './engine/css-color.js';
-	import { DISABLED_PERFORMANCE_STATE } from './engine/performance-governor.js';
+	import { forwardFluidHandle } from './engine/performance-governor.js';
 
 	let {
 		exclude: excludeSelector,
@@ -114,7 +114,10 @@
 		};
 	}
 
+	let mounted = false;
+
 	onMount(() => {
+		mounted = true;
 		sync();
 		if (contentEl) textColor = cssColorToRgb(getComputedStyle(contentEl).color, backColor);
 
@@ -135,6 +138,7 @@
 		if (contentEl) mo.observe(contentEl, { childList: true, subtree: true });
 
 		return () => {
+			mounted = false;
 			window.removeEventListener('resize', kick);
 			window.removeEventListener('scroll', kick);
 			mo.disconnect();
@@ -142,17 +146,15 @@
 		};
 	});
 
+	$effect(() => {
+		void excludeSelector;
+		void excludeRadius;
+		void excludePad;
+		if (mounted) sync();
+	});
+
 	/** Imperative API forwarded to the inner Fluid. */
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() {
-			return inner?.handle.isPaused ?? true;
-		},
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
 
 <div class={`svelte-fluid-bg ${className ?? ''}`.trim()} {style}>
