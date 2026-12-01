@@ -202,7 +202,7 @@ ${SCRIPT_CLOSE}
 	<strong>Contrast:</strong> Off by default. With <code>minContrast={'{'}4.5{'}'}</code> every fluid pixel is lightened or darkened (hue kept) until it meets AA against the text colour; pixels that already pass are untouched. Glass presets are excluded because reflections composite after this pass. The text colour is read once on mount; pass <code>contrastColor</code> for theme switches or per-section colours.
 </div>
 
-<p>Defaults to <code>pointerTarget='window'</code> and <code>splatOnHover=true</code>. All <a href="{base}/docs/configuration">FluidConfig</a> props are accepted.</p>
+<p>Defaults to <code>pointerTarget='window'</code> and <code>splatOnHover=true</code>. Also accepts <code>maxPixelRatio</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
 
 <!-- ============================================================ -->
 <h2 id="fluidreveal">&lt;FluidReveal&gt;</h2>
@@ -230,7 +230,7 @@ ${SCRIPT_CLOSE}
 		<tr><td><code>revealSensitivity</code></td><td><code>number</code></td><td><code>0.1</code></td><td>How easily areas reveal. Higher = less dye needed.</td></tr>
 		<tr><td><code>revealCurve</code></td><td><code>number</code></td><td><code>0.5</code></td><td>Power exponent for reveal alpha. Higher = crisper edge.</td></tr>
 		<tr><td><code>revealCoverColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 1, g: 1, b: 1 {'}'}</code></td><td>Solid color of the cover layer (0–1 linear).</td></tr>
-		<tr><td><code>revealAccentColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 0.2, g: 0.35, b: 0.7 {'}'}</code></td><td>Fringe accent color at reveal edges (0–1 linear).</td></tr>
+		<tr><td><code>revealAccentColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 0.05, g: 0.16, b: 0.32 {'}'}</code></td><td>Fringe accent color at reveal edges (0–1 linear).</td></tr>
 		<tr><td><code>revealFringeColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 0.6, g: 0.7, b: 0.85 {'}'}</code></td><td>Outer fringe color between cover and accent (0–1 linear).</td></tr>
 		<tr><td><code>fadeBack</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Whether revealed areas gradually fade back to covered.</td></tr>
 		<tr><td><code>densityDissipation</code></td><td><code>number</code></td><td>—</td><td>Explicit dissipation value. 1.0 = permanent, 0.99 = slow fade. Overrides <code>fadeBack</code>.</td></tr>
@@ -239,7 +239,7 @@ ${SCRIPT_CLOSE}
 	</tbody>
 </table>
 
-<p>Also accepts <code>width</code>, <code>height</code>, <code>class</code>, <code>style</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
+<p>Also accepts <code>width</code>, <code>height</code>, <code>class</code>, <code>style</code>, <code>maxPixelRatio</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
 
 <p>Older prop names still work as <code>@deprecated</code> aliases and will be removed in 2.0.</p>
 
@@ -248,7 +248,7 @@ ${SCRIPT_CLOSE}
 </div>
 
 <div class="callout">
-	<strong>Contrast:</strong> Revealed content is your own DOM, so its contrast is the text colour you choose against the page behind it. Fully revealed pixels (cover alpha under 0.1) keep at least 80% of that contrast (measured, 5th percentile). The cover and its fringe are a deliberate partial state and are <em>not</em> AA-guaranteed: do not put essential text only reachable through a half-revealed cover. Reduced-motion users get the content with no cover. Pick <code>coverColor</code> and text colour as a pair with at least 4.5:1.
+	<strong>Contrast:</strong> Revealed content is your own DOM, so its contrast is the text colour you choose against the page behind it. Fully revealed pixels (cover alpha under 0.1) keep at least 80% of that contrast (measured, 5th percentile). The cover and its fringe are a deliberate partial state and are <em>not</em> AA-guaranteed: do not put essential text only reachable through a half-revealed cover. Reduced-motion users get the content with no cover. Pick <code>revealCoverColor</code> and text colour as a pair with at least 4.5:1.
 </div>
 
 <!-- ============================================================ -->
@@ -280,7 +280,7 @@ ${SCRIPT_CLOSE}
 	</tbody>
 </table>
 
-<p>Also accepts <code>width</code>, <code>height</code>, <code>class</code>, <code>style</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
+<p>Also accepts <code>width</code>, <code>height</code>, <code>class</code>, <code>style</code>, <code>maxPixelRatio</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
 
 <p>Older prop names still work as <code>@deprecated</code> aliases and will be removed in 2.0.</p>
 
@@ -321,7 +321,7 @@ ${SCRIPT_CLOSE}
 	</tbody>
 </table>
 
-<p>Also accepts <code>width</code>, <code>height</code>, <code>class</code>, <code>style</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
+<p>Also accepts <code>width</code>, <code>height</code>, <code>class</code>, <code>style</code>, <code>maxPixelRatio</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
 
 <p>Older prop names still work as <code>@deprecated</code> aliases and will be removed in 2.0.</p>
 
@@ -361,7 +361,7 @@ ${SCRIPT_CLOSE}
 	<strong>Contrast:</strong> The canvas is transparent, so dim dye was indistinguishable from the page (measured 1.0:1 on every preset). A thin ~1.5 CSS px outline supplies at least 4.5:1 contrast against the page by default (WCAG halo technique); interior dye stays bit-identical. The existing jump-flood SDF keeps the band anti-aliased at native DPR. WebGL1 builds the same outline from the coverage mask. Page colour is measured on mount (any CSS colour syntax, alpha composited); consumer responsibility: page backgrounds that are images or gradients need an explicit <code>contrastColor</code>.
 </div>
 
-<p>Also accepts <code>class</code>, <code>style</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props. Defaults to <code>transparent=true</code>.</p>
+<p>Also accepts <code>class</code>, <code>style</code>, <code>maxPixelRatio</code>, <code>lazy</code>, <code>autoPause</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props. Defaults to <code>transparent=true</code>.</p>
 
 <h2 id="interface-primitives">Interface primitives</h2>
 
@@ -527,7 +527,7 @@ ${SCRIPT_CLOSE}
 <div class="callout">
 	<strong>Input:</strong> pointer moves and focus send a ripple that spreads and fades over about a second. At rest nothing is drawn or scheduled. The overlay ignores pointer events, so the content stays fully interactive, selectable and zoomable.<br>
 	<strong>Reduced motion:</strong> no ripples and nothing drawn; the content alone.<br>
-	<strong>Contrast:</strong> dark tone adds light, light tone adds soft shade. Every visible native text run (including links and labels) limits the peak against its solid ancestor backgrounds, preserving passing 4.5:1 text. Authored failing text stays unchanged, with no AA claim; the whole overlay is disabled. Gradients/images, filters, blending, opacity, shadows, styled first-letter/first-line paint, generated/embedded/shadow content, animated styling <code>display: contents</code>, out-of-flow/shifted descendants, negative margins, grid and list-item layouts also show plain content. An opaque root ancestor background is required; browser Canvas colours are not guessed. The static-solid contract is bounded to 128 text runs, 512 elements, 1024 nodes and 64 ancestors; overflow disables the overlay. Class/style, content, font, pointer/focus and resize changes remeasure; arbitrary CSSOM edits and external overlapping layers are not supported.<br>
+	<strong>Contrast:</strong> dark tone adds light, light tone adds soft shade. Every visible native text run (including links and labels) limits the peak against its solid ancestor backgrounds, preserving passing 4.5:1 text. Authored failing text stays unchanged, with no AA claim; the whole overlay is disabled. Gradients/images, filters, blending, opacity, shadows, styled first-letter/first-line paint, generated/embedded/shadow content, animated styling, <code>display: contents</code>, out-of-flow/shifted descendants, negative margins, grid and list-item layouts also show plain content. An opaque root ancestor background is required; browser Canvas colours are not guessed. The static-solid contract is bounded to 128 text runs, 512 elements, 1024 nodes and 64 ancestors; overflow disables the overlay. Class/style, content, font, pointer/focus and resize changes remeasure; arbitrary CSSOM edits and external overlapping layers are not supported.<br>
 	<strong>No WebGL2 / forced colours:</strong> the content alone. Shares one WebGL2 context per page with the other interface primitives, so many on one page do not hit the context cap.
 </div>
 
@@ -558,8 +558,8 @@ ${SCRIPT_CLOSE}
 <div class="callout">
 	<strong>Input:</strong> a native <code>&lt;input type="checkbox" role="switch"&gt;</code> inside its visible label. Space, click, tap and pen toggle immediately. Checked inputs submit their native name/value; form reset restores the initial state. The 96&times;48 CSS px track is the hit area, without an additional border or button shell. Keyboard focus draws a 2 px ring.<br>
 	<strong>Reduced motion:</strong> the lens snaps to the checked endpoint; Off/On remains visible.<br>
-	<strong>Contrast:</strong> the Off/On label boxes use the existing 4.5:1 surface budget; the DOM label uses the inherited page colour. The focus ring uses the existing tone palette (3:1 on its reference page).<br>
-	<strong>No WebGL2:</strong> the native checkbox still works; CSS shows the selected endpoint. <strong>Forced colours:</strong> a plain visible native checkbox and label, without canvas. The liquid uses the existing shared surface renderer, not a new solver.
+	<strong>Contrast:</strong> the Off/On label boxes meet the 4.5:1 contrast budget; the DOM label uses the inherited page colour. The focus ring uses the active tone palette (3:1 on its reference page).<br>
+	<strong>No WebGL2:</strong> the native checkbox still works; CSS shows the selected endpoint. <strong>Forced colours:</strong> a plain visible native checkbox and label, without canvas. Shares the single WebGL2 surface context with the other interface primitives.
 </div>
 
 <!-- ============================================================ -->

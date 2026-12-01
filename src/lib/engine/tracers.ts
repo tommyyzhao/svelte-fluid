@@ -1,6 +1,6 @@
 import { createFBO, disposeFBO, type ProgramWrap } from './gl-utils.js';
 import type { DoubleFBO, FBO } from './internal-types.js';
-import type { FlowConfig, RGB } from './types.js';
+import type { FlowConfig, RGB } from './engine-types.js';
 
 export const TRACERS = {
 	capacity: 262144,

@@ -1,4 +1,4 @@
-import type { FlowDyeCycle, FlowPulse, FlowSource, RGB } from './types.js';
+import type { FlowDyeCycle, FlowPulse, FlowSource, RGB } from './engine-types.js';
 
 /** Velocity gain of a pulsed source at solver time `t` (seconds). Peak is always 1. */
 export function flowPulseGain(p: FlowPulse, t: number): number {

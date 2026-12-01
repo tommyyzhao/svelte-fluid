@@ -7,7 +7,7 @@
  */
 import { SRGB_TRANSFER_GLSL, TONE_MAP_GLSL } from '../shaders.js';
 
-export const ENAMEL_VS = /* glsl */ `#version 300 es
+export const ENAMEL_VS: string = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 aPosition;
 void main () {
 	gl_Position = vec4(aPosition, 0.0, 1.0);
@@ -21,7 +21,7 @@ void main () {
  * the previous result along y. Smoothing the rest surface softens the medial
  * ridge of thin strokes; the silhouette comes from coverage and never blurs.
  */
-export const ENAMEL_REST_FS = /* glsl */ `#version 300 es
+export const ENAMEL_REST_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D uSource;   // FROM_SDF: SDF (device px); else the x-blurred rest
@@ -59,7 +59,7 @@ void main () {
  * Coarse rest and geometry: a 4×4 sample average of fine rest × coverage
  * over each cell's footprint. Cells under 8% glyph coverage are solid (-1).
  */
-export const ENAMEL_COARSE_FS = /* glsl */ `#version 300 es
+export const ENAMEL_COARSE_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uRestFine;
 uniform sampler2D uCoverage;
@@ -84,7 +84,7 @@ void main () {
 `;
 
 /** Height reset: deposited material equals rest (solid cells hold none). */
-export const ENAMEL_RESET_FS = /* glsl */ `#version 300 es
+export const ENAMEL_RESET_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uRest;
 out vec4 outHeight;
@@ -100,7 +100,7 @@ void main () {
  * evaluate the identical ordered expression for the flux A→B, so A loses
  * exactly what B gains: mass is conserved to float rounding.
  */
-export const ENAMEL_TRANSFER_FS = /* glsl */ `#version 300 es
+export const ENAMEL_TRANSFER_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D uHeight;
@@ -140,7 +140,7 @@ void main () {
 `;
 
 /** make_surface: deviation from rest per cell (0 on solid cells), the composite's only dynamic input. */
-export const ENAMEL_SURFACE_FS = /* glsl */ `#version 300 es
+export const ENAMEL_SURFACE_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uHeight;
 uniform sampler2D uRest;
@@ -163,7 +163,7 @@ void main () {
  * Gaussian across a level set of the smoothed rest surface (≥ 0.6 CSS px
  * wide): a smooth, anti-aliased line that follows curves without facets.
  */
-export const ENAMEL_COMPOSITE_FS = /* glsl */ `#version 300 es
+export const ENAMEL_COMPOSITE_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 ${SRGB_TRANSFER_GLSL}

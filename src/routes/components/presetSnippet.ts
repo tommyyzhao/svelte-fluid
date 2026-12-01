@@ -7,7 +7,7 @@
  * (ADR-0040), so snippets never drift from what `<Preset />` actually renders.
  */
 
-import { PRESET_BY_ID, type PresetConfig } from './registry.js';
+import { PRESET_BY_ID, type PresetConfig } from '$lib/presets/registry.js';
 
 /**
  * The recommended way to use a preset: import the wrapper and render it.
@@ -113,7 +113,7 @@ export function presetScaffoldSnippet(id: string, height = 420): string {
 			'',
 			...(assets.length ? [...assets, ''] : []),
 			`<div style="width: 100%; height: ${height}px">`,
-			`\t<div style="height: 100%; display: grid; place-items: center; container-type: size; background: ${frame.wallColor}">`,
+			`\t<div style="width: 100%; height: 100%; display: grid; place-items: center; container-type: size; background: ${frame.wallColor}">`,
 			`\t\t<div style="position: relative; width: min(100cqw, calc(100cqh * ${frame.aspect})); aspect-ratio: ${frame.aspect}">`,
 			`\t\t\t<svg viewBox={containerShape.viewBox.join(' ')} style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">`,
 			`\t\t\t\t<path d={containerShape.d} fill="rgb(${back.r} ${back.g} ${back.b})" fill-rule="evenodd" />`,

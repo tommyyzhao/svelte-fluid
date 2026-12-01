@@ -86,6 +86,7 @@ export function getWebGLContext(
 	let supportLinearFiltering: unknown;
 	if (isWebGL2) {
 		gl.getExtension('EXT_color_buffer_float');
+		gl.getExtension('EXT_color_buffer_half_float');
 		supportLinearFiltering = gl.getExtension('OES_texture_float_linear');
 	} else {
 		halfFloat = gl.getExtension('OES_texture_half_float');
@@ -94,9 +95,15 @@ export function getWebGLContext(
 
 	gl.clearColor(0.0, 0.0, 0.0, 1.0);
 
+	if (!isWebGL2 && !halfFloat) {
+		throw new WebGLUnavailableError(
+			'no-float-textures',
+			'svelte-fluid: OES_texture_half_float is not supported'
+		);
+	}
 	const halfFloatTexType = isWebGL2
 		? (gl as WebGL2RenderingContext).HALF_FLOAT
-		: (halfFloat as OES_texture_half_float).HALF_FLOAT_OES;
+		: halfFloat!.HALF_FLOAT_OES;
 
 	let formatRGBA: SupportedFormat | null;
 	let formatRG: SupportedFormat | null;
@@ -589,12 +596,6 @@ export function wrap(value: number, min: number, max: number): number {
 	const range = max - min;
 	if (range === 0) return min;
 	return ((value - min) % range) + min;
-}
-
-/** DPR-aware coordinate scaling. */
-export function scaleByPixelRatio(input: number): number {
-	const pixelRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-	return Math.floor(input * pixelRatio);
 }
 
 /** Tiny string hash used by `Material.setKeywords` to dedupe variants. */

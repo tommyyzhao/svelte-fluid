@@ -16,7 +16,7 @@ import { notifyHost } from '../notify-host.js';
 import { canvasPixelSize } from '../resolution.js';
 import { baseVertexShader } from '../shaders.js';
 import type { FBO } from '../internal-types.js';
-import type { RGB } from '../types.js';
+import type { RGB } from '../engine-types.js';
 import { KEY_DIRECTION, LOOKS, bodyLinear, glyphBand, minContrastFor } from './look.js';
 import type { EnamelTone } from './look.js';
 import { ENAMEL, enamelGrid, exchangeFraction, phaseOrder, restProfile } from './profile.js';
@@ -233,8 +233,8 @@ export class EnamelEngine implements GlHostInstance {
 		if (this.disposed) return;
 		this.disposed = true;
 		this.stop();
-		this.freeResources();
 		this.dither?.dispose();
+		this.freeResources();
 		releaseGlHost(this);
 		this.host = null;
 	}
@@ -265,10 +265,14 @@ export class EnamelEngine implements GlHostInstance {
 		const host = this.host;
 		if (!host) return;
 		if (!host.gl.getExtension('EXT_color_buffer_float')) throw new Error('svelte-fluid: EnamelText needs EXT_color_buffer_float');
-		this.dither = createDitheringTexture(host.gl, () => this.invalidate());
-		this.jfa = new JumpFlood(host.gl, host.ext, (name, fragment) => host.program(name, baseVertexShader, fragment), host.blit.bind(host));
-		// Compile up front so a driver rejection surfaces here, not mid-frame.
-		for (const [name, fs, defines] of this.programs()) host.program(name, ENAMEL_VS, fs, defines);
+		host.run(this, (gl) => {
+			this.dither = createDitheringTexture(gl, () => this.invalidate(), (upload) => {
+				this.host?.run(this, () => upload());
+			});
+			this.jfa = new JumpFlood(gl, host.ext, (name, fragment) => host.program(name, baseVertexShader, fragment), host.blit.bind(host));
+			// Compile up front so a driver rejection surfaces here, not mid-frame.
+			for (const [name, fs, defines] of this.programs()) host.program(name, ENAMEL_VS, fs, defines);
+		});
 	}
 
 	private programs(): [string, string, string[]?][] {
@@ -331,10 +335,11 @@ export class EnamelEngine implements GlHostInstance {
 	};
 
 	private present(): Promise<void> {
-		const first = !this.presented;
-		this.presented = true;
-		return this.host!.present(this).then(() => {
-			if (first && !this.disposed && !this.lost && !this.failed) notifyHost(this.options.onPresent, 'onPresent');
+		return this.host!.present(this, () => {
+			if (!this.presented && !this.disposed && !this.lost && !this.failed) {
+				this.presented = true;
+				notifyHost(this.options.onPresent, 'onPresent');
+			}
 		});
 	}
 

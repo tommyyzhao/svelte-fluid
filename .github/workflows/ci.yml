@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      browser_tests:
+        description: 'Run headless Chromium WebGL browser suite on GitHub runners (SwiftShader)'
+        type: boolean
+        default: true
 
 # Cancel in-flight runs for the same branch when a new push lands.
 concurrency:
@@ -13,11 +20,12 @@ concurrency:
 
 jobs:
   check:
-    name: Type-check, package, and lint
+    name: Type-check, test, package, and build
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled'
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
 
     steps:
       - name: Checkout
@@ -31,29 +39,24 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Test
-        run: bun run test
+      - name: Verify (unit tests, type-check, package, publint, site build)
+        run: bun run verify:fast && bun scripts/check-browser-config.ts
 
-      - name: Type check
-        run: bun run check
-
-      - name: Package and lint (publint)
-        run: bun run prepack
-
-      - name: Build demo site
-        run: bun run build
-
+  # Heavy WebGL2 verification runs locally on hardware GPU (`bun run verify`).
+  # Cloud SwiftShader shards stay opt-in via workflow_dispatch or the `run-browser-ci` PR label.
   browser:
-    name: Browser tests (Chromium, shard ${{ matrix.shard }}/3)
+    name: Browser tests (Chromium SwiftShader, shard ${{ matrix.shard }}/4)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.browser_tests) ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-browser-ci'))
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     runs-on: ubuntu-latest
-    # File-level shards bound SwiftShader runtime variance without parallel GL contention.
-    timeout-minutes: 25
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -81,7 +84,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p browser-test-results
-          bun run test:browser -- --shard=${{ matrix.shard }}/3 2>&1 | tee browser-test-results/vitest-browser.log
+          bun run test:browser -- --shard=${{ matrix.shard }}/4 2>&1 | tee browser-test-results/vitest-browser.log
 
       - name: Upload browser failure artifacts
         if: failure()

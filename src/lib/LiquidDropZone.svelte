@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { notifyHost } from './engine/notify-host.js';
 	import { SURFACE_PAD, attachSurface, deliverFiles, pickFiles, rectIn, resolveTone } from './engine/surface/attach.js';
 	import type { SurfaceBinding } from './engine/surface/attach.js';
 	import { LOOKS } from './engine/surface/look.js';
@@ -24,6 +25,10 @@
 		disabled = false,
 		name,
 		class: className = '',
+		ondragenter,
+		ondragover,
+		ondragleave,
+		ondrop,
 		...rest
 	}: LiquidDropZoneProps = $props();
 
@@ -130,21 +135,29 @@
 	style:--liquid-ring={look.ring}
 	style:--liquid-pad="{SURFACE_PAD}px"
 	ondragenter={(e) => {
-		if (disabled || !hasFiles(e)) return;
-		e.preventDefault();
-		over = true;
+		if (!disabled && hasFiles(e)) {
+			e.preventDefault();
+			over = true;
+		}
+		notifyHost(ondragenter, 'ondragenter', e);
 	}}
 	ondragover={(e) => {
-		if (disabled || !hasFiles(e)) return;
-		// Accepting the drag is what makes this element a drop target.
-		e.preventDefault();
-		e.dataTransfer!.dropEffect = 'copy';
-		over = true;
+		if (!disabled && hasFiles(e)) {
+			// Accepting the drag is what makes this element a drop target.
+			e.preventDefault();
+			e.dataTransfer!.dropEffect = 'copy';
+			over = true;
+		}
+		notifyHost(ondragover, 'ondragover', e);
 	}}
 	ondragleave={(e) => {
 		if (!zone.contains(e.relatedTarget as Node | null)) over = false;
+		notifyHost(ondragleave, 'ondragleave', e);
 	}}
-	ondrop={drop}
+	ondrop={(e) => {
+		drop(e);
+		notifyHost(ondrop, 'ondrop', e);
+	}}
 >
 	<canvas bind:this={canvas} aria-hidden="true"></canvas>
 	<input

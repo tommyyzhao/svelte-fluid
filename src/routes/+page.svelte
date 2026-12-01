@@ -24,7 +24,7 @@
 		} from '$lib/index.js';
 	import { base } from '$app/paths';
 	import { PRESETS as REGISTRY_PRESETS, PRESET_BY_ID } from '$lib/presets/registry.js';
-	import { presetUsageSnippet, presetScaffoldSnippet } from '$lib/presets/snippet.js';
+	import { presetUsageSnippet, presetScaffoldSnippet } from './components/presetSnippet.js';
 	import { parsePresetParam, presetToEditorState } from './components/presetTransfer.js';
 	import Card from './components/Card.svelte';
 	import {
@@ -73,11 +73,17 @@
 
 	$effect(() => {
 		// Paint the document behind the centered column too (the layout
-		// default is a fixed near-black).
+		// default is a fixed near-black). Clear on unmount so client-side
+		// navigation to dark routes (/docs, /for-agents) restores their palette.
 		if (typeof document === 'undefined') return;
 		document.documentElement.style.background = theme.paper;
 		document.body.style.background = theme.paper;
 		document.body.style.color = theme.ink;
+		return () => {
+			document.documentElement.style.background = '';
+			document.body.style.background = '';
+			document.body.style.color = '';
+		};
 	});
 
 	const installCmd = 'npm install svelte-fluid';
@@ -443,7 +449,7 @@
 	const SHAPE_GLASS_PROPS =
 		'\tglass\n\tglassRefraction={0.45}\n\tglassReflectivity={0.12}\n\tglassChromatic={0.25}\n\tglassThickness={0.05}\n';
 	const SHAPE_PHYSICS_PROPS =
-		'\tcurl={28}\n\tdensityDissipation={0.35}\n\tvelocityDissipation={0.1}\n\tsplatRadius={0.32}\n\tsplatForce={4500}\n\tbloomIntensity={0.5}\n\tsunrays={false}\n\tinitialSplatCount={10}\n\tautoSplatRate={0.45}\n\tautoSplatSwirl={350}\n\tsplatOnHover\n';
+		'\tcurl={28}\n\tdensityDissipation={0.35}\n\tvelocityDissipation={0.1}\n\tsplatRadius={0.32}\n\tsplatForce={4500}\n\tbloomIntensity={0.5}\n\tsunrays={false}\n\tinitialSplatCount={10}\n\tautoSplatRate={0.45}\n\tautoSplatBandHeight={1.6}\n\tautoSplatSwirl={350}\n\tsplatOnHover\n';
 	const SNIPPETS = {
 		roundedRect:
 			'<Fluid\n' +
@@ -454,7 +460,7 @@
 		svgPath:
 			'<Fluid\n' +
 			SHAPE_GLASS_PROPS +
-			"\tcontainerShape={{ type: 'svgPath', d: lightningPath, viewBox: [0, 0, 100, 100] }}\n" +
+			`\tcontainerShape={{ type: 'svgPath', d: '${lightning}', viewBox: [0, 0, 100, 100] }}\n` +
 			SHAPE_PHYSICS_PROPS +
 			'/>',
 		crystalOrb:
@@ -948,22 +954,22 @@
 					<p>Six featured visual wrappers from the 14 exported presets.</p>
 				</header>
 				<div class="grid grid-3">
-					<Card title="LavaLamp" blurb="Slow warm blobs." snippet="<LavaLamp />" fullSnippet={presetScaffoldSnippet('LavaLamp')}>
+					<Card title="LavaLamp" blurb="Slow warm blobs." snippet="<LavaLamp />" fullSnippet={presetScaffoldSnippet('LavaLamp')} onCustomize={() => openRegistryPreset('LavaLamp')}>
 						<LavaLamp seed={11} lazy backColor={cardColor} aria-label="LavaLamp preset" />
 					</Card>
-					<Card title="Plasma" blurb="Plasma-inspired chromatic fluid." snippet="<Plasma />" fullSnippet={presetScaffoldSnippet('Plasma')}>
+					<Card title="Plasma" blurb="Plasma-inspired chromatic fluid." snippet="<Plasma />" fullSnippet={presetScaffoldSnippet('Plasma')} onCustomize={() => openRegistryPreset('Plasma')}>
 						<Plasma seed={22} lazy backColor={cardColor} aria-label="Plasma preset" />
 					</Card>
-					<Card title="InkInWater" blurb="Saturated dye dispersing." snippet="<InkInWater />" fullSnippet={presetScaffoldSnippet('InkInWater')}>
+					<Card title="InkInWater" blurb="Saturated dye dispersing." snippet="<InkInWater />" fullSnippet={presetScaffoldSnippet('InkInWater')} onCustomize={() => openRegistryPreset('InkInWater')}>
 						<InkInWater seed={33} lazy backColor={cardColor} aria-label="InkInWater preset" />
 					</Card>
-					<Card title="FrozenSwirl" blurb="Crystalline vortex." snippet="<FrozenSwirl />" fullSnippet={presetScaffoldSnippet('FrozenSwirl')}>
+					<Card title="FrozenSwirl" blurb="Crystalline vortex." snippet="<FrozenSwirl />" fullSnippet={presetScaffoldSnippet('FrozenSwirl')} onCustomize={() => openRegistryPreset('FrozenSwirl')}>
 						<FrozenSwirl seed={44} lazy backColor={cardColor} aria-label="FrozenSwirl preset" />
 					</Card>
-					<Card title="Aurora" blurb="Drifting polar ribbons." snippet="<Aurora />" fullSnippet={presetScaffoldSnippet('Aurora')}>
+					<Card title="Aurora" blurb="Drifting polar ribbons." snippet="<Aurora />" fullSnippet={presetScaffoldSnippet('Aurora')} onCustomize={() => openRegistryPreset('Aurora')}>
 						<Aurora seed={55} lazy backColor={cardColor} aria-label="Aurora preset" />
 					</Card>
-					<Card title="Toroidal" blurb="Annular storm." snippet="<Toroidal />" fullSnippet={presetScaffoldSnippet('Toroidal')}>
+					<Card title="Toroidal" blurb="Annular storm." snippet="<Toroidal />" fullSnippet={presetScaffoldSnippet('Toroidal')} onCustomize={() => openRegistryPreset('Toroidal')}>
 						<Toroidal seed={66} lazy backColor={cardColor} aria-label="Toroidal preset" />
 					</Card>
 				</div>
@@ -1019,7 +1025,7 @@
 			<header class="section-head">
 				<h2>Shapes</h2>
 				<p>
-					Six container primitives — as exported shape wrappers where one exists, or raw
+					Five container shapes — as exported shape wrappers where one exists, or raw
 					<code>containerShape</code> configs otherwise.
 				</p>
 			</header>
@@ -1509,7 +1515,7 @@
 				{/each}
 			</div>
 
-			<div class="preset-chips" role="tablist" aria-label="Quick-start presets">
+			<div class="preset-chips" role="group" aria-label="Quick-start presets">
 				{#each presetNames as name (name)}
 					<button
 						type="button"
@@ -1552,12 +1558,16 @@
 					<div class="card-fluid playground-canvas">
 						{#if presetView}
 							{#key presetView}
-								<Fluid
-									{...PRESET_BY_ID[presetView].config}
-									lazy
-									seed={4242}
-									aria-label={`${PRESET_BY_ID[presetView].name} preset`}
-								/>
+								{#if presetView === 'TeslaValve'}
+									<TeslaValve lazy seed={4242} aria-label="TeslaValve preset" />
+								{:else}
+									<Fluid
+										{...PRESET_BY_ID[presetView].config}
+										lazy
+										seed={4242}
+										aria-label={`${PRESET_BY_ID[presetView].name} preset`}
+									/>
+								{/if}
 							{/key}
 						{:else if mode === 'reveal'}
 							{#key revealKey}
@@ -2344,8 +2354,10 @@
 		background-size: 5px 5px;
 		background-repeat: no-repeat;
 	}
-	.theme-switcher select:focus {
-		outline: none;
+	.theme-switcher select:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+		border-radius: 4px;
 	}
 	.nav-links a {
 		color: var(--ink-soft);
@@ -2504,6 +2516,10 @@
 	.quickstart-note code {
 		font-family: var(--mono);
 		font-size: 12px;
+	}
+	.quickstart-note a {
+		color: var(--accent);
+		text-underline-offset: 2px;
 	}
 
 	/* ---- Section primitives ---- */
@@ -2759,7 +2775,15 @@
 		cursor: pointer;
 	}
 	.toggle-row input[type='checkbox'] {
-		display: none;
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.toggle-row:has(input[type='checkbox']:focus-visible) .toggle-pill {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.toggle-pill {
 		width: 32px;

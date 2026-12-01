@@ -18,7 +18,7 @@
 
 <script lang="ts">
 	import Fluid from '../Fluid.svelte';
-	import { DISABLED_PERFORMANCE_STATE } from '../engine/performance-governor.js';
+	import { forwardFluidHandle } from '../engine/performance-governor.js';
 	import type { LavaLampProps, FluidHandle } from '../engine/types.js';
 	import { LAVA_LAMP_CONFIG } from './registry.js';
 
@@ -39,14 +39,7 @@
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
 
 	/** Imperative API forwarded to the inner Fluid. */
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() { return inner?.handle.isPaused ?? true; },
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
 
 <Fluid

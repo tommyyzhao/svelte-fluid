@@ -8,7 +8,7 @@
 import { createDitheringTexture } from '../dithering.js';
 import type { DitheringTexture } from '../dithering.js';
 import { subscribeFrame } from '../frame-scheduler.js';
-import { createFBO, disposeFBO } from '../gl-utils.js';
+import { createFBO, disposeFBO, supportRenderTextureFormat, WebGLUnavailableError } from '../gl-utils.js';
 import { acquireGlHost, releaseGlHost } from '../gl-host.js';
 import type { GlHost, GlHostInstance } from '../gl-host.js';
 import { JumpFlood } from '../jump-flood.js';
@@ -340,8 +340,15 @@ export class SurfaceEngine implements GlHostInstance {
 	private build(): void {
 		const host = this.host;
 		if (!host) return;
-		this.dither = createDitheringTexture(host.gl, () => this.invalidate());
-		this.jfa = new JumpFlood(host.gl, host.ext, (name, fragment) => host.program(name, baseVertexShader, fragment), host.blit.bind(host));
+		if (!host.gl.getExtension('EXT_color_buffer_float') || !supportRenderTextureFormat(host.gl, host.gl.RGBA32F, host.gl.RGBA, host.gl.FLOAT)) {
+			throw new WebGLUnavailableError('no-float-textures', 'svelte-fluid: liquid surface needs float render targets');
+		}
+		host.run(this, (gl) => {
+			this.dither = createDitheringTexture(gl, () => this.invalidate(), (upload) => {
+				this.host?.run(this, () => upload());
+			});
+			this.jfa = new JumpFlood(gl, host.ext, (name, fragment) => host.program(name, baseVertexShader, fragment), host.blit.bind(host));
+		});
 		this.cols = 0;
 		this.sdfDirty = true;
 		this.stepPending = true;

@@ -3,6 +3,20 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.changeset/**'
+      - '.githooks/**'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/release.yml'
+      - 'dev-docs/**'
+      - 'scripts/**'
+      - 'src/**/*.test.ts'
+      - 'src/**/*.browser.test.ts'
+      - 'AGENTS.md'
+      - 'CHANGELOG.md'
+      - 'CLAUDE.md'
+      - 'CONTRIBUTING.md'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +33,7 @@ jobs:
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
 
     steps:
       - name: Checkout
@@ -37,7 +51,7 @@ jobs:
         env:
           # Custom apex domain (svelte-fluid.dev) serves at the root — no base path.
           BASE_PATH: ''
-        run: bun run build
+        run: bun run build:site
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

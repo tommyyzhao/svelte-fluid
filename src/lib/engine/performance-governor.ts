@@ -1,4 +1,4 @@
-import type { PerformanceAction, PerformanceState, PerformanceTier } from './types.js';
+import type { FluidHandle, PerformanceAction, PerformanceState, PerformanceTier } from './engine-types.js';
 
 export interface PerformanceGovernorThresholds {
 	targetFrameMs: number;
@@ -55,6 +55,20 @@ export const DISABLED_PERFORMANCE_STATE: PerformanceState = Object.freeze({
 	minSubsteps: 1,
 	lastAction: 'none'
 });
+
+/** Forward a wrapper/preset component's `handle` to its inner `<Fluid>`. */
+export function forwardFluidHandle(get: () => FluidHandle | undefined): FluidHandle {
+	return {
+		splat: (x, y, dx, dy, color) => get()?.splat(x, y, dx, dy, color),
+		randomSplats: (count) => get()?.randomSplats(count),
+		pause: () => get()?.pause(),
+		resume: () => get()?.resume(),
+		get isPaused() {
+			return get()?.isPaused ?? true;
+		},
+		getPerformanceState: () => get()?.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
+	};
+}
 
 function sanitizeInteger(value: number, min: number): number {
 	if (!Number.isFinite(value)) return min;

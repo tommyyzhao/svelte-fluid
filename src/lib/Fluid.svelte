@@ -205,6 +205,7 @@
 	let savedLoseExt: WEBGL_lose_context | undefined;
 	let savedLoseGl: WebGLRenderingContext | WebGL2RenderingContext | undefined;
 	let pendingRestore = false;
+	let restoreAbort: AbortController | undefined;
 
 	/**
 	 * Stable seed: generated once per mount, reused across every
@@ -432,18 +433,29 @@
 		// If the context was lost by a previous lazy teardown, restore it
 		// before creating a new engine. restoreContext() is async — wait
 		// for webglcontextrestored before proceeding.
-			if (savedLoseExt) {
-				pendingRestore = true;
-				const ext = savedLoseExt;
-				savedLoseExt = undefined;
-				savedLoseGl = undefined;
+		if (savedLoseExt) {
+			pendingRestore = true;
+			const ext = savedLoseExt;
+			const loseGl = savedLoseGl;
+			savedLoseExt = undefined;
+			savedLoseGl = undefined;
+			restoreAbort?.abort();
+			restoreAbort = new AbortController();
 			canvasEl.addEventListener(
 				'webglcontextrestored',
 				() => {
 					pendingRestore = false;
+					restoreAbort = undefined;
+					if (!isVisible && canvasEl && loseGl && !loseGl.isContextLost()) {
+						savedLoseExt = ext;
+						savedLoseGl = loseGl;
+						canvasEl.addEventListener('webglcontextlost', (e) => e.preventDefault(), { once: true });
+						ext.loseContext();
+						return;
+					}
 					reconcile();
 				},
-				{ once: true }
+				{ once: true, signal: restoreAbort.signal }
 			);
 			ext.restoreContext();
 			return;
@@ -647,6 +659,8 @@
 			}
 			if (resizeFrame) cancelAnimationFrame(resizeFrame);
 			resizeFrame = 0;
+			restoreAbort?.abort();
+			restoreAbort = undefined;
 			pendingRestore = false;
 			teardown();
 		};
