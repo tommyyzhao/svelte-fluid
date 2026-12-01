@@ -7,8 +7,8 @@ import {
 	presetConfigSnippet,
 	presetScaffoldSnippet,
 	presetUsageSnippet
-} from './snippet.js';
-import { PRESETS } from './registry.js';
+} from './presetSnippet.js';
+import { PRESETS } from '$lib/presets/registry.js';
 
 describe('presetUsageSnippet', () => {
 	it('imports the wrapper and renders the tag', () => {

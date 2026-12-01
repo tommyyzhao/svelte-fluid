@@ -7,7 +7,7 @@
  */
 
 /** Shared quad (gl-host): position at location 0. */
-export const VERT = `#version 300 es
+export const VERT: string = `#version 300 es
 layout(location = 0) in vec2 aPosition;
 out vec2 vUv;
 void main() {
@@ -76,7 +76,7 @@ float paperHeight(vec2 css, float seed) {
  * Paper texture: r = height, gb = slope (encoded), a = capillary permeability.
  * Sampled in CSS px from the top-left so the grain stays put under resize.
  */
-export const PAPER = `${HEAD}${NOISE}
+export const PAPER: string = `${HEAD}${NOISE}
 uniform vec2 cssPerTexel;
 uniform float cssHeight;
 uniform float seed;
@@ -96,7 +96,7 @@ void main() {
 export const MAX_SPLATS = 32;
 
 /** Adds brush water, pigment and drag impulse. MRT: velocity, water, suspended. */
-export const SPLAT = `${HEAD}${RESIST}
+export const SPLAT: string = `${HEAD}${RESIST}
 uniform sampler2D uVel, uWater, uSusp, uPaper;
 uniform vec4 uA[${MAX_SPLATS}]; // x, y (uv), radius (uv y), water
 uniform vec4 uB[${MAX_SPLATS}]; // pigment per channel
@@ -128,7 +128,7 @@ void main() {
 	oSusp = susp;
 }`;
 
-export const ADVECT_VEL = `${HEAD}${RESIST}
+export const ADVECT_VEL: string = `${HEAD}${RESIST}
 uniform sampler2D uVel, uWater;
 uniform float uDamp;
 out vec2 o;
@@ -140,7 +140,7 @@ void main() {
 	o = a * smoothstep(0.03, 0.2, w) * (1.0 - resistAt(vUv));
 }`;
 
-export const CURL = `${HEAD}
+export const CURL: string = `${HEAD}
 uniform sampler2D uVel;
 out float o;
 void main() {
@@ -151,7 +151,7 @@ void main() {
 	o = 0.5 * (R - L - T + B);
 }`;
 
-export const VORTICITY = `${HEAD}
+export const VORTICITY: string = `${HEAD}
 uniform sampler2D uVel, uCurl;
 uniform float uStrength;
 out vec2 o;
@@ -167,7 +167,7 @@ void main() {
 	o = texture(uVel, vUv).xy + f;
 }`;
 
-export const DIVERGENCE = `${HEAD}
+export const DIVERGENCE: string = `${HEAD}
 uniform sampler2D uVel;
 out float o;
 void main() {
@@ -178,7 +178,7 @@ void main() {
 	o = 0.5 * (R - L + T - B);
 }`;
 
-export const JACOBI = `${HEAD}
+export const JACOBI: string = `${HEAD}
 uniform sampler2D uP, uDiv;
 uniform float uScale;
 out float o;
@@ -191,7 +191,7 @@ void main() {
 }`;
 
 /** Two iterations; clamp inner positions to reproduce the intermediate texture's edge. */
-export const JACOBI2 = `${HEAD}
+export const JACOBI2: string = `${HEAD}
 uniform sampler2D uP, uDiv;
 uniform float uScale;
 out float o;
@@ -216,7 +216,7 @@ void main() {
  * pushes water from the thick centre of a wash toward its thin, drying rim.
  * The pigment it carries is what darkens watercolour edges.
  */
-export const GRADIENT = `${HEAD}
+export const GRADIENT: string = `${HEAD}
 uniform sampler2D uP, uVel, uWater;
 uniform float uEta;
 out vec2 o;
@@ -241,7 +241,7 @@ void main() {
  *    dries. Rewetting lifts a fraction of non-staining deposits back into
  *    suspension.
  */
-export const TRANSPORT = `${HEAD}${RESIST}
+export const TRANSPORT: string = `${HEAD}${RESIST}
 uniform sampler2D uVel, uWater, uSusp, uDep, uPaper;
 uniform float uDiffuse, uHold, uPin, uEvap, uEdgeEvap, uWetDry;
 uniform vec4 uSettle, uGran, uLift;
@@ -311,7 +311,7 @@ void main() {
  * Resize resample in CSS space, anchored top-left (DOM content is): texels
  * that were outside the old surface come back empty, nothing stretches.
  */
-export const RESAMPLE = `${HEAD}
+export const RESAMPLE: string = `${HEAD}
 uniform sampler2D uSrc;
 uniform vec2 uScale, uOffset;
 out vec4 o;
@@ -327,7 +327,7 @@ void main() {
  * into one deposit: for low-scattering watercolour the stacked and mixed
  * reflectances coincide (absorbances add), so nothing is lost.
  */
-export const DISPLAY = `${HEAD}${RESIST}
+export const DISPLAY: string = `${HEAD}${RESIST}
 uniform sampler2D uSusp, uDep, uWater, uPaperHi;
 uniform vec4 uK[12];
 uniform vec4 uS;

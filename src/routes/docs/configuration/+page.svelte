@@ -234,7 +234,7 @@
 			<td><code>true</code></td>
 			<td>Diffuse relief from independently deposited thickness, not pigment brightness.
 				Equal splats, including black pigment, have equal geometry. This passive thin
-				layer is not a calibrated free-surface solve; Recompiles the display program.</td>
+				layer is not a calibrated free-surface solve; recompiles the display program.</td>
 		</tr>
 		<tr>
 			<td><code>specular</code></td>
@@ -297,7 +297,7 @@
 		<tr>
 			<td><code>contrastColor</code></td>
 			<td><code>RGB | null</code></td>
-			<td><code>null</code> (<code>backColor</code>)</td>
+			<td><code>null</code></td>
 			<td>Reference colour (0-255) for <code>minContrast</code>: the page behind transparent canvases, the text colour over opaque ones. No default: without it the correction is off (a guessed page colour would paint the canvas grey).</td>
 		</tr>
 		<tr><td><code>contrastMode</code></td><td><code>'floor' | 'outline'</code></td><td><code>'floor'</code></td><td>Outline draws a 1.5 CSS px halo around svgPath masks, preserving interior dye (SDF on WebGL2, coverage mask on WebGL1). FluidText uses outline. Other shapes use floor.</td></tr>
@@ -703,7 +703,7 @@
 
 <!-- ================================================================ -->
 <h2>Distortion</h2>
-<p>Velocity field warps an underlying image like liquid glass. Mutually exclusive with <code>reveal</code>.</p>
+<p>Fluid field warps an underlying image like liquid glass. Mutually exclusive with <code>reveal</code>.</p>
 
 <table>
 	<thead>
@@ -937,7 +937,7 @@
 </p>
 
 <!-- ================================================================ -->
-<h2>Hot-update buckets</h2>
+<h2 id="hot-update-buckets">Hot-update buckets</h2>
 <p>
 	Non-finite top-level numeric config values (<code>NaN</code>, <code>±Infinity</code>) are ignored and the
 	previous value is kept.
@@ -968,9 +968,10 @@
 <p>
 	Triggers a display shader recompile (~1 ms). Applies to feature toggles that change which
 	GLSL code paths are active: <code>shading</code>, <code>bloom</code>, <code>sunrays</code>,
-	<code>reveal</code>, <code>distortion</code>, <code>toneMapping</code>, <code>specular</code> or
-	<code>refraction</code> crossing 0, and field visualization inside <code>flow</code>. Positive
-	<code>specular</code>/<code>refraction</code> changes are hot scalars.
+	<code>reveal</code>, <code>distortion</code>, <code>distortionField</code>, <code>toneMapping</code>,
+	<code>minContrast</code>/<code>contrastMode</code>, <code>obstructionColor</code> presence,
+	<code>specular</code> or <code>refraction</code> crossing 0, and field visualization inside
+	<code>flow</code>. Positive <code>specular</code>/<code>refraction</code> changes are hot scalars.
 </p>
 
 <h3>Rebuilds render targets</h3>
@@ -987,6 +988,6 @@
 <p>
 	Ignored by <code>setConfig()</code> after construction. These values are consumed once when the
 	engine is created: <code>seed</code>, <code>initialSplatCountMin</code>,
-	<code>initialSplatCountMax</code>, <code>initialSplatCount</code>, <code>presetSplats</code>, and
+	<code>initialSplatCountMax</code>, <code>initialSplatCount</code>, <code>presetSplats</code>,
 	<code>requireHardwareAcceleration</code>, <code>maxPixelRatio</code>, and <code>advectionScheme</code>.
 </p>

@@ -211,6 +211,14 @@ describe('getWebGLContext failure classification', () => {
 			'no-webgl'
 		);
 	});
+
+	it('throws no-float-textures (not TypeError) on WebGL1 without OES_texture_half_float', () => {
+		const webgl1Canvas = {
+			getContext: (type: string) =>
+				type === 'webgl' ? { getExtension: () => null, clearColor: () => {} } : null
+		} as unknown as HTMLCanvasElement;
+		expect(reasonOf(() => getWebGLContext(webgl1Canvas))).toBe('no-float-textures');
+	});
 });
 
 describe('WebGLUnavailableError', () => {

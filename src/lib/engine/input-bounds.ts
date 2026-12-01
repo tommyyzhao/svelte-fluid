@@ -1,4 +1,4 @@
-import type { FluidConfig, RGB } from './types.js';
+import type { FluidConfig, RGB } from './engine-types.js';
 
 /**
  * Random splats retained across frames. One randomSplats() call cannot exceed

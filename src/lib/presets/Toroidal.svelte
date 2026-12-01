@@ -17,9 +17,10 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import Fluid from '../Fluid.svelte';
-	import { DISABLED_PERFORMANCE_STATE } from '../engine/performance-governor.js';
+	import { forwardFluidHandle } from '../engine/performance-governor.js';
+	import { mulberry32, randomSeed } from '../engine/rng.js';
 	import type { ToroidalProps, FluidHandle } from '../engine/types.js';
 	import { TOROIDAL_CONFIG } from './registry.js';
 
@@ -42,23 +43,17 @@
 	// Re-injected each interval; same ring splats the config seeds initially.
 	const PRESET_SPLATS = TOROIDAL_CONFIG.presetSplats ?? [];
 
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() { return inner?.handle.isPaused ?? true; },
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 
-	// Re-inject the 8 ring splats every 2 s with positional jitter
-	// so the pattern doesn't look perfectly mechanical.
+	// Re-inject the 8 ring splats every 2 s with seeded positional jitter
+	// so the pattern stays organic while pausing cleanly offscreen / under reduced motion.
 	onMount(() => {
+		const rng = mulberry32((untrack(() => seed) ?? randomSeed()) >>> 0);
 		const id = setInterval(() => {
-			if (!inner) return;
+			if (!inner || inner.handle.isPaused) return;
 			for (const s of PRESET_SPLATS) {
-				const jx = (Math.random() - 0.5) * 0.04;
-				const jy = (Math.random() - 0.5) * 0.04;
+				const jx = (rng() - 0.5) * 0.04;
+				const jy = (rng() - 0.5) * 0.04;
 				inner.handle.splat(s.x + jx, s.y + jy, s.dx, s.dy, s.color);
 			}
 		}, 2000);

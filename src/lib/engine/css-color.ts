@@ -4,7 +4,7 @@
  * understands (`oklch()`, `lab()`, `color()`, `rgb(r g b / a)`, named, ...) and
  * does the alpha compositing, so no colour string is ever parsed by hand.
  */
-import type { RGB } from './types.js';
+import type { RGB } from './engine-types.js';
 import { overlayCap, type Srgb, type SurfaceTone } from './surface/look.js';
 
 let ctx: CanvasRenderingContext2D | null | undefined;

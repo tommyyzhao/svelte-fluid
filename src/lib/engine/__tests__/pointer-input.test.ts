@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_STROKE_SAMPLES_PER_FRAME, MAX_TOUCH_POINTERS } from '../input-bounds.js';
+import engineSrc from '../FluidEngine.ts?raw';
 import {
 	PointerSlots,
 	boundCoalesced,
@@ -102,5 +103,13 @@ describe('pressureScale / clampToCanvas', () => {
 		expect(clampToCanvas(-1e9, 100)).toBe(-50);
 		expect(clampToCanvas(1e9, 100)).toBe(150);
 		expect(clampToCanvas(40, 100)).toBe(40);
+	});
+
+	it('scales canvas pointer offsets by actual drawing-buffer ratio rather than raw DPR', () => {
+		const start = engineSrc.indexOf('private getCanvasOffset(');
+		const body = engineSrc.slice(start, start + 500);
+		expect(body).toContain('this.canvas.width / rect.width');
+		expect(body).toContain('this.canvas.height / rect.height');
+		expect(body).not.toContain('scaleByPixelRatio');
 	});
 });

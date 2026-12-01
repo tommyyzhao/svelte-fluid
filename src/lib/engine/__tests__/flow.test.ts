@@ -5,7 +5,7 @@ import { flowForceShader, flowDisturbanceShader } from '../shaders.js';
 import type { FlowForce } from '../types.js';
 import engineSrc from '../FluidEngine.ts?raw';
 import shadersSrc from '../shaders.ts?raw';
-import typesSrc from '../types.ts?raw';
+import typesSrc from '../engine-types.ts?raw';
 
 it('does not expose the ignored sampled-source compatibility hint', () => {
 	const sourceBase = typesSrc.split('interface FlowSourceBase {')[1].split('\n}')[0];

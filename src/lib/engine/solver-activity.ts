@@ -1,4 +1,4 @@
-import type { FlowConfig } from './types.js';
+import type { FlowConfig } from './engine-types.js';
 
 /**
  * Conservative: true when a declaration can create/replace velocity or

@@ -11,7 +11,7 @@
 	import { base } from '$app/paths';
 	import { slide } from 'svelte/transition';
 	import { PRESET_BY_ID } from '$lib/presets/registry.js';
-	import { presetUsageSnippet, presetScaffoldSnippet } from '$lib/presets/snippet.js';
+	import { presetUsageSnippet, presetScaffoldSnippet } from './presetSnippet.js';
 
 	let { id }: { id: string } = $props();
 
@@ -112,18 +112,18 @@
 		font: inherit;
 		font-size: 0.85rem;
 		padding: 0.35rem 0.7rem;
-		border: 1px solid var(--border, #d0d0d0);
+		border: 1px solid var(--border, #2a3142);
 		border-radius: 0.4rem;
-		background: var(--card, #fff);
-		color: inherit;
+		background: var(--card, #141824);
+		color: var(--fg, #e8ecf4);
 		cursor: pointer;
 		text-decoration: none;
 		transition: background 0.15s, border-color 0.15s;
 	}
 	.preset-ref-btn:hover,
 	.preset-ref-btn.active {
-		border-color: var(--accent, #6060ff);
-		background: color-mix(in srgb, var(--accent, #6060ff) 8%, transparent);
+		border-color: var(--accent, #5b8af5);
+		background: color-mix(in srgb, var(--accent, #5b8af5) 14%, transparent);
 	}
 	.preset-ref-code {
 		margin-bottom: 0.75rem;
@@ -140,7 +140,7 @@
 		font: inherit;
 		font-size: 0.75rem;
 		padding: 0.15rem 0.5rem;
-		border: 1px solid var(--border, #d0d0d0);
+		border: 1px solid var(--border, #2a3142);
 		border-radius: 0.3rem;
 		background: transparent;
 		color: inherit;

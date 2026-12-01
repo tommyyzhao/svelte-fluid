@@ -661,9 +661,9 @@ export const TESLA_VALVE_CONFIG: PresetConfig = {
 	autoPerformance: true,
 	autoPerformanceMinPressureIterations: 24,
 	transparent: true,
-	// Off by default: the emission overlay hides hover dye (ADR 0132). Mirrors the wrapper defaults so snippets are truthful.
-	pointerInput: false,
-	splatOnHover: false,
+	// Interactable like the other flow presets (ADR 0132). Mirrors the wrapper defaults so snippets are truthful.
+	pointerInput: true,
+	splatOnHover: true,
 	backColor: { r: 0, g: 0, b: 0 }
 };
 

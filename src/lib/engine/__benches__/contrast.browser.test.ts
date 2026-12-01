@@ -18,6 +18,7 @@ import { generateColor, mulberry32 } from '../rng.js';
 import type { FluidConfig, RGB } from '../types.js';
 import { softwareGL } from './renderer.js';
 
+const WRITE_SHOTS = Boolean(import.meta.env.SVELTE_FLUID_CONTRAST_TAG);
 const TAG = String(import.meta.env.SVELTE_FLUID_CONTRAST_TAG || 'run');
 const DIR = `/tmp/lane-contrast/${TAG}`;
 const FRAMES = 150;
@@ -84,7 +85,11 @@ async function frame(config: FluidConfig, w = W, h = H, steps = FRAMES, webgl1 =
 	const engine = new FluidEngine({ canvas, autoStart: false, config: { pointerInput: false, seed: 42, ...config, ...RESOLUTION } });
 	const harness = engine as unknown as Harness;
 	try {
-		await advance(engine, steps);
+		if (softwareGL) await advance(engine, steps);
+		else {
+			testSignal.throwIfAborted();
+			engine.advance(steps, DT);
+		}
 		harness.renderCore(null);
 		const gl = harness.gl;
 		const px = new Uint8Array(w * h * 4);
@@ -108,6 +113,7 @@ function over(px: Uint8Array, i: number, page: RGB): [number, number, number] {
 }
 
 async function saveComposite(name: string, px: Uint8Array, w: number, h: number, page: RGB, dir = DIR) {
+	if (!WRITE_SHOTS) return;
 	const out = new Uint8ClampedArray(w * h * 4);
 	for (let i = 0; i < w * h * 4; i += 4) {
 		const c = over(px, i, page);
@@ -174,12 +180,14 @@ describe('contrast floor leaves passing pixels alone (0.8.0 look)', () => {
 		const fixed = await frame({ ...base, minContrast: 3, contrastColor: BLACK });
 		const lp = relativeLuminance(0, 0, 0);
 		let passing = 0;
+		let maxDelta = 0;
 		for (let i = 0; i < raw.length; i += 4) {
 			const c = over(raw, i, BLACK);
 			if (raw[i + 3] === 0 || contrastRatio(relativeLuminance(c[0], c[1], c[2]), lp) < 3.2) continue;
 			passing++;
-			for (let k = 0; k < 4; k++) expect(Math.abs(fixed[i + k] - raw[i + k])).toBeLessThanOrEqual(2);
+			for (let k = 0; k < 4; k++) maxDelta = Math.max(maxDelta, Math.abs(fixed[i + k] - raw[i + k]));
 		}
+		expect(maxDelta).toBeLessThanOrEqual(2);
 		expect(passing).toBeGreaterThan(100);
 	});
 });
@@ -187,6 +195,21 @@ describe('contrast floor leaves passing pixels alone (0.8.0 look)', () => {
 /** Pixel indices (x4) whose four neighbours are also in `set`. */
 function eroded(set: Set<number>): number[] {
 	return [...set].filter((i) => set.has(i - 4) && set.has(i + 4) && set.has(i - W * 4) && set.has(i + W * 4));
+}
+
+/** Exact bit-identity check over an index list without allocating a Vitest expectation per channel. */
+function expectPixelsEqual(actual: Uint8Array, expected: Uint8Array, indices: number[]): void {
+	let mismatches = 0;
+	let first = '';
+	for (const i of indices) {
+		for (let k = 0; k < 4; k++) {
+			if (actual[i + k] !== expected[i + k]) {
+				mismatches++;
+				if (!first) first = `offset ${i + k}: got ${actual[i + k]}, expected ${expected[i + k]}`;
+			}
+		}
+	}
+	expect(mismatches, first).toBe(0);
 }
 
 const lumOf = (c: number[]) => relativeLuminance(c[0], c[1], c[2]);
@@ -213,7 +236,7 @@ describe('text halo without jump flood (WebGL1 coverage-mask path)', () => {
 		for (const page of [WHITE, BLACK]) {
 			const plain = await frame({ ...cfg, minContrast: 1 }, W, H, FRAMES, true);
 			const px = await frame({ ...cfg, minContrast: 3, contrastColor: page }, W, H, FRAMES, true);
-			for (const i of eroded(inside)) for (let k = 0; k < 4; k++) expect(px[i + k]).toBe(plain[i + k]);
+			expectPixelsEqual(px, plain, eroded(inside));
 			// A halo band exists and clears 3:1 at its core.
 			const lp = lumOf([page.r / 255, page.g / 255, page.b / 255]);
 			let band = 0;
@@ -243,11 +266,13 @@ describe('floor needs a reference and spares passing pixels', () => {
 		const raw = await frame(base);
 		const fixed = await frame({ ...base, minContrast: 3, contrastColor: ref });
 		let checked = 0;
+		let maxDelta = 0;
 		for (let i = 0; i < raw.length; i += 4) {
 			if (contrastRatio(lumOf(over(raw, i, BLACK)), lr) < 3.2) continue;
 			checked++;
-			for (let k = 0; k < 3; k++) expect(Math.abs(fixed[i + k] - raw[i + k])).toBeLessThanOrEqual(2);
+			for (let k = 0; k < 3; k++) maxDelta = Math.max(maxDelta, Math.abs(fixed[i + k] - raw[i + k]));
 		}
+		expect(maxDelta).toBeLessThanOrEqual(2);
 		expect(checked).toBeGreaterThan(100);
 		// Undyed black is already 3.12:1 against #6e6e6e: it must stay exactly black.
 		const empty = { ...base, initialSplatCount: 0, presetSplats: [], autoSplatRate: 0 };
@@ -268,7 +293,7 @@ describe('FluidText halo: obstructions and opaque canvas', () => {
 		expect(hole.size).toBeGreaterThan(500);
 		const plain = await frame({ ...withObs, minContrast: 1 });
 		const px = await frame({ ...withObs, minContrast: 3, contrastColor: WHITE });
-		for (const i of [...eroded(live), ...eroded(hole)]) for (let k = 0; k < 4; k++) expect(px[i + k]).toBe(plain[i + k]);
+		expectPixelsEqual(px, plain, [...eroded(live), ...eroded(hole)]);
 	});
 	it('opaque canvas: halo replaces the composite, interiors identical', async () => {
 		const grey: RGB = { r: 128, g: 128, b: 128 };
@@ -277,15 +302,17 @@ describe('FluidText halo: obstructions and opaque canvas', () => {
 		const inside = new Set(await glyphInterior(opaque));
 		const plain = await frame({ ...opaque, minContrast: 1 });
 		const px = await frame({ ...opaque, minContrast: 3 });
-		for (const i of eroded(inside)) for (let k = 0; k < 4; k++) expect(px[i + k]).toBe(plain[i + k]);
+		expectPixelsEqual(px, plain, eroded(inside));
 		let changed = 0;
+		let nonOpaque = 0;
 		let best = 0;
 		for (let i = 0; i < px.length; i += 4) {
 			if (inside.has(i) || (px[i] === plain[i] && px[i + 1] === plain[i + 1] && px[i + 2] === plain[i + 2])) continue;
 			changed++;
-			expect(px[i + 3]).toBe(255);
+			if (px[i + 3] !== 255) nonOpaque++;
 			best = Math.max(best, contrastRatio(lumOf(over(px, i, grey)), lp));
 		}
+		expect(nonOpaque).toBe(0);
 		expect(changed).toBeGreaterThan(500);
 		expect(best).toBeGreaterThanOrEqual(3);
 		await saveComposite('text-opaque-grey', px, W, H, grey);
@@ -374,13 +401,19 @@ describe('CSS page measurement', () => {
 });
 
 describe('FluidText outline halo vs page (ADR-0086)', () => {
+	// Every case shares the identical 'FLUID' text mask with no obstructions.
+	let sharedInterior: { interior: number[]; inside: Set<number>; erodedInterior: number[] } | null = null;
 	for (const [name, base] of textCases) {
 		it(name, async () => {
 			// Preset physics, but the text container replaces the preset geometry.
 			const cfg = fluidTextConfig({ ...base, glass: false, obstructions: undefined });
-			const interior = await glyphInterior(cfg);
+			if (!sharedInterior) {
+				const interior = await glyphInterior(cfg);
+				const inside = new Set(interior);
+				sharedInterior = { interior, inside, erodedInterior: eroded(inside) };
+			}
+			const { interior, inside, erodedInterior } = sharedInterior;
 			expect(interior.length).toBeGreaterThan(2000);
-			const inside = new Set(interior);
 			const pages: Record<string, RGB> = {
 				black: BLACK,
 				white: WHITE,
@@ -395,7 +428,7 @@ describe('FluidText outline halo vs page (ADR-0086)', () => {
 				const band = await frame({ ...cfg, initialSplatCount: 0, presetSplats: [], autoSplatRate: 0, bloom: false, minContrast: 3, contrastColor: page, contrastMode: 'outline' }, W, H, 1);
 				if (FIX) {
 					// Interior pixels (eroded one pixel: the edge ramp is the halo's own AA) equal the minContrast=1 render exactly.
-					for (const i of interior) if (inside.has(i - 4) && inside.has(i + 4) && inside.has(i - W * 4) && inside.has(i + W * 4)) for (let k = 0; k < 4; k++) expect(px[i + k]).toBe(plain[i + k]);
+					expectPixelsEqual(px, plain, erodedInterior);
 					// Opaque halo band (outside the glyph interior) clears 3:1 vs the page.
 					const ratios: number[] = [];
 					for (let i = 0; i < px.length; i += 4) {
@@ -544,9 +577,11 @@ async function revealFrame(cover?: RGB): Promise<Uint8Array> {
 		// A pointer sweep: same 5x pixel-delta force FluidReveal applies.
 		for (let k = 0; k < 40; k++) {
 			engine.splat(0.15 + k * 0.017, 0.5 + 0.15 * Math.sin(k / 6), 5 * 12, 5 * 3, { r: 1, g: 1, b: 1 });
-			await advance(engine, 1);
+			if (softwareGL) await advance(engine, 1);
+			else engine.advance(1, DT);
 		}
-		await advance(engine, 20);
+		if (softwareGL) await advance(engine, 20);
+		else engine.advance(20, DT);
 		harness.renderCore(null);
 		const gl = harness.gl;
 		const px = new Uint8Array(W * H * 4);
@@ -634,9 +669,11 @@ async function bgFrame(config: FluidConfig, extra: FluidConfig = {}): Promise<Ui
 		// Pointer-like strokes (random splats at the engine's default intensity).
 		for (let k = 0; k < 30; k++) {
 			engine.splat(0.1 + 0.027 * k, 0.5 + 0.3 * Math.sin(k / 4), 600, 100 * Math.cos(k / 3), generateColor(mulberry32(k + 1)));
-			await advance(engine, 2);
+			if (softwareGL) await advance(engine, 2);
+			else engine.advance(2, DT);
 		}
-		await advance(engine, 60);
+		if (softwareGL) await advance(engine, 60);
+		else engine.advance(60, DT);
 		harness.renderCore(null);
 		const gl = harness.gl;
 		const px = new Uint8Array(w * h * 4);
