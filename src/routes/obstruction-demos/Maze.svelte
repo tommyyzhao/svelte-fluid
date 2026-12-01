@@ -47,7 +47,7 @@
 
 <script lang="ts">
 	import Fluid from '$lib/Fluid.svelte';
-	import { DISABLED_PERFORMANCE_STATE } from '$lib/engine/performance-governor.js';
+	import { forwardFluidHandle } from '$lib/engine/performance-governor.js';
 	import type { FlowConfig, FluidHandle, PresetSplat } from '$lib/engine/types.js';
 
 	let {
@@ -125,16 +125,7 @@
 		visualization: { colorBy: 'scalar', scalar: 'ink', transfer: 'water', scale: 0.78 }
 	};
 
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() {
-			return inner?.handle.isPaused ?? true;
-		},
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 
 </script>
 

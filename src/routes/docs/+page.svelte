@@ -131,7 +131,7 @@ yarn add svelte-fluid</code></pre>
 		</tr>
 		<tr>
 			<td><code><a href="{base}/docs/components#fluiddistortion">&lt;FluidDistortion&gt;</a></code></td>
-			<td>Fluid velocity warps an underlying image like liquid glass.</td>
+			<td>Fluid field warps an underlying image like liquid glass.</td>
 		</tr>
 		<tr>
 			<td><code><a href="{base}/docs/components#fluidstick">&lt;FluidStick&gt;</a></code></td>

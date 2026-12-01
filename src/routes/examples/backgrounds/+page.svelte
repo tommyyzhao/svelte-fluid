@@ -25,8 +25,8 @@
 			body: 'Reactive props via runes, zero runtime dependencies, and a clean imperative API surface.'
 		},
 		{
-			title: '9 Presets',
-			body: 'LavaLamp, Plasma, InkInWater, FrozenSwirl, Aurora — drop-in components with curated defaults.'
+			title: '14 Presets',
+			body: 'LavaLamp, Plasma, InkInWater, FrozenSwirl, Aurora, TeslaValve and more — drop-in components with curated defaults.'
 		},
 		{
 			title: 'Background Mode',

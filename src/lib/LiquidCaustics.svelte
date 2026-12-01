@@ -71,12 +71,12 @@
 		for (let el = root.parentElement; el; el = el.parentElement) observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'], attributeOldValue: true });
 		const events = ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'focusin', 'focusout'] as const;
 		for (const event of events) root.addEventListener(event, invalidate, true);
-		document.fonts.addEventListener('loadingdone', invalidate);
+		document.fonts?.addEventListener('loadingdone', invalidate);
 		return () => {
 			observer.disconnect();
 			cancelAnimationFrame(pending);
 			for (const event of events) root.removeEventListener(event, invalidate, true);
-			document.fonts.removeEventListener('loadingdone', invalidate);
+			document.fonts?.removeEventListener('loadingdone', invalidate);
 			invalidate = () => {};
 			binding?.destroy();
 		};

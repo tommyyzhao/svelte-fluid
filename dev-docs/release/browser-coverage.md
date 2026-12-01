@@ -2,16 +2,16 @@
 
 Evidence reviewed: 2026-10-24. This is a bounded evidence inventory, not a claim
 that unlisted environments have never been tested historically.
-The [README compatibility targets](../../README.md#browser-compatibility) remain
-unchanged: WebGL 1/2, Chrome 120+, Firefox 121+, Safari 17+, iOS Safari 16+,
-and Chrome Android. Targets are not equivalent to verified release coverage.
+The [README compatibility targets](../../README.md#browser-compatibility) are
+any browser with WebGL 2, or WebGL 1 with renderable half-float textures.
+Targets are not equivalent to verified release coverage.
 
 ## Evidence matrix
 
 | Status | Environment / version | Source | Verified scope or limitation |
 | --- | --- | --- | --- |
 | Configuration-only | Headless Playwright Chromium (default), Firefox, or WebKit; version selected by installation | [vitest.config.ts](../../vitest.config.ts), [nine-case config check](../../scripts/check-browser-config.ts) | `VITEST_BROWSER_NAME` selects the engine; `VITEST_CHROME_PATH` applies only to Chromium. Configuration is not a run receipt. |
-| Configuration-only | Ubuntu `ubuntu-latest`, installed Playwright Chromium; no fixed browser version | [CI](../../.github/workflows/ci.yml), [release workflow](../../.github/workflows/release.yml), browser jobs | Three file-level shards are configured in each workflow. No successful run is established by these files alone. |
+| Configuration-only | Ubuntu `ubuntu-latest`, installed Playwright Chromium; no fixed browser version | [CI](../../.github/workflows/ci.yml), [release workflow](../../.github/workflows/release.yml) | Four opt-in file-level SwiftShader shards run in CI via `workflow_dispatch` or the `run-browser-ci` PR label; default PR/push CI runs fast non-browser verification while hardware WebGL2 verification runs locally via `bun run verify`. No successful run is established by these files alone. |
 | Measured narrow scope | Physical Apple M2; ANGLE Metal Apple M2; Chrome 155.0.8059.86; 2026-10-24 | Tracer warm-up candidate A below | 13/13 tracer tests passed; historical narrow candidate, not full-suite coverage. |
 | Measured narrow scope | Physical Apple M2; directly emitted ANGLE Metal Apple M2; Chrome 155.0.8059.86; 2026-10-24 | Combined candidate B below | 111/111: tracers 13, thermal-wall 11, thermal 18, absorption 7, disturbance 6, outlet 8, shared-context 41, lifecycle 7. |
 | Measured narrow scope | Same physical host and Chrome 155.0.8059.86; exact renderer not emitted; 2026-10-24 | Separate context-restore run, candidate B | 2/2: opening replay/config snapshot/FBO cleanup and glass transitions; no backend inference from the combined run. |
@@ -22,9 +22,7 @@ and Chrome Android. Targets are not equivalent to verified release coverage.
 | Not verified in this slice | Physical iOS Safari 16+; Chrome Android | README targets; no matching current receipt reviewed here | Mobile hardware, touch behavior, lifecycle, and minimum-version coverage remain unverified here. |
 | Not verified in this slice | Chrome 120 minimum; WebGL 1; missing-linear-filtering fallback; fallback coverage beyond tested controls | README targets; bounded receipts below | Chrome 155 passes do not prove Chrome 120 or WebGL 1; tested native-control fallbacks do not establish every library fallback. |
 
-The historical [1.0 RC preparation](1.0-rc.md#owner-gates-and-release-path)
-explicitly records Node/check/prepack only, not the GPU/browser gate; it is not
-current browser pass evidence.
+Note: earlier 1.0 RC checks verified Node, typecheck, and packaging only, not the GPU/browser gate.
 
 ### Narrow measured receipts
 

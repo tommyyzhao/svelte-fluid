@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_PERFORMANCE_GOVERNOR_THRESHOLDS,
+	DISABLED_PERFORMANCE_STATE,
+	forwardFluidHandle,
 	nextContinuousOverloadMs,
 	nextFrameTimeEmaMs,
 	performanceGovernorStep,
@@ -410,5 +412,50 @@ describe('FluidEngine governor integration guards', () => {
 	it('breaks an overload streak across imperative pause', () => {
 		const body = methodBody(engineSrc, 'pause(): void');
 		expect(body).toContain('this.resetPerformanceGovernor()');
+	});
+});
+
+describe('forwardFluidHandle', () => {
+	it('delegates to live handle and falls back safely when unmounted', () => {
+		let paused = false;
+		const calls: string[] = [];
+		const inner = {
+			splat: () => {
+				calls.push('splat');
+			},
+			randomSplats: (n: number) => {
+				calls.push(`random:${n}`);
+			},
+			pause: () => {
+				paused = true;
+			},
+			resume: () => {
+				paused = false;
+			},
+			get isPaused() {
+				return paused;
+			},
+			getPerformanceState: () => ({
+				...DISABLED_PERFORMANCE_STATE,
+				enabled: true,
+				tier: 'pressure' as const,
+				lastAction: 'shed-pressure' as const
+			})
+		};
+		let mounted = false;
+		const forwarded = forwardFluidHandle(() => (mounted ? inner : undefined));
+		expect(forwarded.isPaused).toBe(true);
+		expect(forwarded.getPerformanceState().enabled).toBe(false);
+		forwarded.splat(0.5, 0.5, 1, 1, { r: 1, g: 1, b: 1 });
+		expect(calls).toEqual([]);
+		mounted = true;
+		forwarded.splat(0.5, 0.5, 1, 1, { r: 1, g: 1, b: 1 });
+		forwarded.randomSplats(3);
+		forwarded.pause();
+		expect(forwarded.isPaused).toBe(true);
+		forwarded.resume();
+		expect(forwarded.isPaused).toBe(false);
+		expect(forwarded.getPerformanceState().tier).toBe('pressure');
+		expect(calls).toEqual(['splat', 'random:3']);
 	});
 });

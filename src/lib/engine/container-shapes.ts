@@ -6,7 +6,7 @@
  * and the display shader's CONTAINER_MASK block, kept in sync by tests.
  */
 
-import type { ContainerShape, Obstruction, StickyMask } from './types.js';
+import type { ContainerShape, Obstruction, StickyMask } from './engine-types.js';
 
 /**
  * CPU-side mask data for svgPath shapes, used for rejection sampling

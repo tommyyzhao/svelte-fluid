@@ -22,7 +22,7 @@ canvas; a thin Svelte 5 component (`Fluid.svelte`) owns the DOM, the
 │   │  ─ container: HTMLDivElement                         │      │
 │   │  ─ canvasEl: HTMLCanvasElement                       │      │
 │   │  ─ ResizeObserver(container)                         │      │
-│   │      → teardown() → debounce 150ms → reconcile()     │      │
+│   │      → in-place engine.resize(w, h) (debounced)     │      │
 │   │  ─ $effect → engine.setConfig(buildConfig())         │      │
 │   │  ─ IntersectionObserver  (autoPause + lazy)           │      │
 │   │  ─ visibilitychange      (autoPause)                 │      │
@@ -85,16 +85,12 @@ canvas; a thin Svelte 5 component (`Fluid.svelte`) owns the DOM, the
 │                      roundedRectSDF, frameMask (inner+outer),   │
 │                      annulusMask, svgPathMask, maskAreaFraction,│
 │                      MaskContext, glslSmoothstep (TS↔GLSL)     │
-│  types.ts            FluidConfig, FluidHandle, component props, │
-│                      ContainerShape (circle | frame |           │
-│                      roundedRect | annulus | svgPath),          │
+│  engine-types.ts     Svelte-free engine config & types          │
+│  types.ts            Component props + re-exports engine-types  │
 │  internal-types.ts   ResolvedConfig, FBO, DoubleFBO, ExtInfo    │
-│                      (internal; never exported from index.ts,   │
-│                      ADR-0098)                                  │
+│                      (internal; never exported, ADR-0098)       │
 │  gl-support.ts       isWebGLAvailable, WebGLUnavailableError    │
 │                      (GL-free public declarations)              │
-│                      frame: innerCornerRadius, outerHalfW/H,    │
-│                      outerCornerRadius (all optional)           │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -109,11 +105,11 @@ canvas; a thin Svelte 5 component (`Fluid.svelte`) owns the DOM, the
   compilation happens in the engine.
 - **The Svelte component never touches WebGL directly.** It hands the
   canvas to the engine and lets the engine do everything.
-- **Two package entries.** `index.ts` is the semver-stable root.
-  `experimental.ts` (`svelte-fluid/experimental`, ADR 0116) exposes
-  `LiquidEngine` (`engine/liquid/`, ADR 0114) and the stepped air snapshot
-  path (ADR 0115) with no semver promise. Both obey the GL-type-neutral
-  declaration rule.
+- **Three package entries.** `index.ts` is the semver-stable Svelte root.
+  `engine.ts` (`svelte-fluid/engine`, ADR 0133) is the semver-stable
+  Svelte-free engine entry. `experimental.ts` (`svelte-fluid/experimental`,
+  ADR 0116) exposes `LiquidEngine` and `createSteppedFluidEngine` with no
+  semver promise. All three obey the GL-type-neutral declaration rule.
 
 ## Lifecycle
 
@@ -156,28 +152,13 @@ canvas; a thin Svelte 5 component (`Fluid.svelte`) owns the DOM, the
 
 ### Resize
 
-1. `ResizeObserver` callback fires with new dimensions.
-2. Component compares against `cssW`/`cssH`; bails out if unchanged.
-3. `teardown()` runs immediately — `engine.dispose()` cancels RAF, removes
-   listeners, deletes all GL resources (FBOs, textures, programs, shaders,
-   buffers). The canvas is blank during the drag.
-4. `reconcile()` is **debounced by 150 ms** — only fires after the last
-   resize event settles. This prevents GPU spikes from repeated shader
-   recompilation during continuous window drag.
-5. `instantiate()` runs inside `reconcile()`. It applies **adaptive
-   resolution capping** before constructing the engine:
-   - `dyeResolution`, `bloomResolution`, `sunraysResolution` are capped
-     to `max(canvas.width, canvas.height)` so textures never exceed the
-     canvas's actual pixel dimensions.
-   - Bloom and sunrays are auto-suppressed on canvases under 600 CSS px
-     (max dimension), including values supplied by presets or props.
-     When the canvas grows, supplied values return and unsupplied ones
-     revert to engine defaults (`applyCssQualityPolicy`).
-   - `bloomIterations` is capped to 4 (< 512 px) or 5 (< 768 px).
-   - `pressureIterations` is reduced to 10 on small canvases, 6 on
-     tiny sim grids (≤ 64).
-6. `new FluidEngine` is created with the **same `stableSeed`**.
-7. The deterministic RNG produces the same initial splat pattern.
+1. `ResizeObserver` callback fires with new dimensions (`cssW`/`cssH`).
+2. `Fluid.svelte` re-evaluates CSS quality policy (`applyCssQualityPolicy`)
+   and calls `engine.resize(physW, physH)` in place (debounced), preserving
+   the WebGL context, compiled programs, and live dye/velocity fields.
+3. On aspect-ratio change, mask textures (container, obstruction, sticky)
+   and glass/post-process targets rebuild cleanly without discarding the
+   simulation.
 
 ### Context restoration
 
@@ -271,11 +252,6 @@ the simulation fields have necessarily been reset.
   instances keep the per-canvas path, where `lazy` still releases the slot with
   `loseContext()` (ADR
   [`0019`](./decisions/0019-auto-pause-and-context-loss-recovery.md)).
-- **No live state preservation across resize.** Resizing means brand-new fluid;
-  the old simulation state is gone. The seed makes the *initial* splats stable
-  but any user-painted state is lost. (See ADR
-  [`0004`](./decisions/0004-resize-via-component-resize-observer.md) for the
-  rejected alternative of in-place resize.)
 - **DPR change between monitors.** If the user drags the window from a 1× to a
   2× monitor without changing CSS dimensions, ResizeObserver may not fire.
   Known limitation; fix only if reported.

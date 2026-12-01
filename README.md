@@ -2,14 +2,14 @@
 [![npm](https://img.shields.io/npm/v/svelte-fluid)](https://www.npmjs.com/package/svelte-fluid)
 [![npm downloads](https://img.shields.io/npm/dm/svelte-fluid)](https://www.npmjs.com/package/svelte-fluid)
 [![install size](https://packagephobia.com/badge?p=svelte-fluid)](https://packagephobia.com/result?p=svelte-fluid)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/tommyyzhao/svelte-fluid/blob/main/LICENSE)
 
 # svelte-fluid
 
 Drop-in WebGL fluid for Svelte 5: one `<Fluid />` tag for hero backgrounds, splash cursors, text and shape masks, reveals and image distortion. No runtime dependencies.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/tommyyzhao/svelte-fluid/main/static/hero.webp" alt="svelte-fluid showcase: text-masked fluid, glass orb with chromatic refraction, reveal-scratch effect, and image distortion" width="720" />
+  <img src="https://raw.githubusercontent.com/tommyyzhao/svelte-fluid/main/static/hero.webp" alt="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion" width="720" />
 </p>
 
 <p align="center">
@@ -145,7 +145,7 @@ See the [recipe](https://svelte-fluid.dev/docs/recipes/splash-cursor).
   unavailable, the engine turns off shading, bloom, sunrays and glass, and clamps
   `dyeResolution` to 512 or less. See `FluidEngine.initContext()`.
 
-These compatibility targets are broader than the current verification evidence; see [browser coverage and release checks](dev-docs/release/browser-coverage.md).
+These compatibility targets are broader than the current verification evidence; see [browser coverage and release checks](https://github.com/tommyyzhao/svelte-fluid/blob/main/dev-docs/release/browser-coverage.md).
 
 ## Components
 
@@ -512,10 +512,10 @@ lookahead, not a guarantee that startup completes before the canvas is visible.
 
 ## Programmatic engine
 
-Not using the Svelte component? The raw engine works standalone:
+Not using the Svelte component? Import `FluidEngine` from `svelte-fluid/engine` — a standalone pure-TypeScript entry that never loads `.svelte` files (also re-exported from `svelte-fluid` for Svelte apps):
 
 ```ts
-import { FluidEngine } from 'svelte-fluid';
+import { FluidEngine } from 'svelte-fluid/engine';
 
 const canvas = document.querySelector('canvas')!;
 canvas.width = canvas.clientWidth * devicePixelRatio;
@@ -551,7 +551,7 @@ bun run build    # builds the SvelteKit demo site
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, architecture
+See [CONTRIBUTING.md](https://github.com/tommyyzhao/svelte-fluid/blob/main/CONTRIBUTING.md) for local setup, architecture
 rules, and common workflows. Please open an issue before starting large
 changes.
 

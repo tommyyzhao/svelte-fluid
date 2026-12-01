@@ -48,7 +48,7 @@ export interface GlHost {
 	 * rejects. Older completed frames may display while newer requests are pending;
 	 * no one-frame latency guarantee.
 	 */
-	present(instance: GlHostInstance): Promise<void>;
+	present(instance: GlHostInstance, onPresented?: () => void): Promise<void>;
 }
 
 type Surface = OffscreenCanvas | HTMLCanvasElement;
@@ -179,7 +179,7 @@ class Host implements GlHost {
 		return true;
 	}
 
-	present(instance: GlHostInstance): Promise<void> {
+	present(instance: GlHostInstance, onPresented?: () => void): Promise<void> {
 		const presenter = this.instances.get(instance);
 		if (!presenter || this.gl.isContextLost()) return Promise.resolve();
 		// Not transferToImageBitmap(): Chrome intermittently crashed the renderer
@@ -198,6 +198,7 @@ class Host implements GlHost {
 				try {
 					presenter.ctx.transferFromImageBitmap(bitmap);
 					presenter.presentedFloor = seq;
+					onPresented?.();
 				} finally {
 					bitmap.close();
 				}

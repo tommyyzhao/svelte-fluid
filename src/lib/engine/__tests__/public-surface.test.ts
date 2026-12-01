@@ -8,6 +8,9 @@
 import { describe, expect, it } from 'vitest';
 import * as api from '../../index.js';
 import indexSrc from '../../index.ts?raw';
+import * as engineEntry from '../../engine.js';
+import engineSrc from '../../engine.ts?raw';
+import engineTypesSrc from '../engine-types.ts?raw';
 import typesSrc from '../types.ts?raw';
 import * as experimental from '../../experimental.js';
 import experimentalSrc from '../../experimental.ts?raw';
@@ -43,8 +46,17 @@ describe('public API surface', () => {
 		expect(indexSrc).not.toContain('ToroidalTempest');
 	});
 
-	it('engine/types.ts (all public declarations) is GL-type free', () => {
+	it('engine/types.ts and engine/engine-types.ts are GL-type free', () => {
 		expect(leaks(typesSrc)).toEqual([]);
+		expect(leaks(engineTypesSrc)).toEqual([]);
+		expect(engineTypesSrc).not.toMatch(/from\s+['"]svelte/);
+	});
+
+	it('standalone engine entry is GL-type free and Svelte free', () => {
+		const code = engineSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+		expect(leaks(engineSrc)).toEqual([]);
+		expect(code).not.toMatch(/\.svelte|from\s+['"]svelte/);
+		expect(Object.keys(engineEntry).sort()).toEqual(['FluidEngine', 'WebGLUnavailableError', 'isWebGLAvailable']);
 	});
 
 	it('experimental entry is GL-type free and stays out of the root', () => {

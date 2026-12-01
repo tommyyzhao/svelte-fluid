@@ -47,11 +47,18 @@ const presets = {
 
 describe('preset pointer interaction defaults', () => {
 	for (const [name, source] of Object.entries(presets)) {
-		it(`${name} ${name === 'TeslaValve' ? 'disables' : 'enables'} hover splats by default`, () => {
-			expect(source).toContain(`splatOnHover = ${name === 'TeslaValve' ? 'false' : 'true'}`);
+		it(`${name} enables hover splats by default`, () => {
+			expect(source).toContain('splatOnHover = true');
 			expect(source).toContain('{splatOnHover}');
 		});
 	}
+
+	it('TeslaValve enables pointer input like the other flow presets', () => {
+		expect(teslaValve).toContain('pointerInput = true');
+		expect(teslaValve).toContain('{pointerInput}');
+		expect(TESLA_VALVE_CONFIG.pointerInput).toBe(true);
+		expect(TESLA_VALVE_CONFIG.splatOnHover).toBe(true);
+	});
 });
 
 describe('preset base props', () => {

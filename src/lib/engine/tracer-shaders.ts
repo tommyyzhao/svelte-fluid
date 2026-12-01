@@ -1,5 +1,5 @@
 // Passive collocated-grid port of the route-local ADR 0123 tracer kernels.
-export const tracerTriangleVertex = `#version 300 es
+export const tracerTriangleVertex: string = `#version 300 es
 out vec2 vUv;
 void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));vUv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
 
@@ -22,7 +22,7 @@ bool segment(vec2 a,vec2 b){
  }return false;
 }`;
 
-export const tracerUpdateShader = `#version 300 es
+export const tracerUpdateShader: string = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -67,7 +67,7 @@ void main(){
  }result=state;
 }`;
 
-export const tracerSplatVertex = `#version 300 es
+export const tracerSplatVertex: string = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uState;
@@ -88,7 +88,7 @@ void main(){
  amplitude=vec4(uAbsorbance[int(state.w)],1)*norm;
 }`;
 
-export const tracerSplatShader = `#version 300 es
+export const tracerSplatShader: string = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 ${walls}
@@ -99,7 +99,7 @@ flat in vec4 amplitude;
 out vec4 result;
 void main(){if(!segment(center,gl_FragCoord.xy/uDyeSize))discard;result=amplitude*exp(-.5*dot(kernel,kernel));}`;
 
-export const tracerBlendProbeShader = `#version 300 es
+export const tracerBlendProbeShader: string = `#version 300 es
 precision highp float;
 out vec4 result;
 void main(){result=vec4(.25);}`;

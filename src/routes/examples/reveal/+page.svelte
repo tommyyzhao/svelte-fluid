@@ -81,18 +81,18 @@
 	</section>
 
 	<section>
-		<h2>Soft reveal (high reveal curve)</h2>
+		<h2>Soft reveal (low reveal curve)</h2>
 		<div class="demo-row" role="img" aria-label="Drag to reveal content with soft, gradual edges">
 			<FluidReveal
 				lazy
-				revealCurve={0.5}
+				revealCurve={0.35}
 				revealSensitivity={0.2}
 				splatRadius={0.3}
 				class="demo-card"
 			>
 				<div class="content gradient-content-2">
 					<h3>Soft Edges</h3>
-					<p>Higher reveal curve values create a softer, more gradual reveal transition.</p>
+					<p>Lower reveal curve values create a softer, more gradual reveal transition; higher values make crisper edges.</p>
 				</div>
 			</FluidReveal>
 		</div>

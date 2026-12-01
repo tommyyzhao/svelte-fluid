@@ -1,5 +1,5 @@
 /* Simulation textures use y-down cell coordinates; only presentation flips y. */
-export const FULLSCREEN = `#version 300 es
+export const FULLSCREEN: string = `#version 300 es
 precision highp float;
 void main() {
 	vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
@@ -22,7 +22,7 @@ bool wallU(ivec2 c) { return solid(c - ivec2(1, 0)) || solid(c); }
 bool wallV(ivec2 c) { return solid(c - ivec2(0, 1)) || solid(c); }
 `;
 
-export const FACE_SPLAT_VS = `#version 300 es
+export const FACE_SPLAT_VS: string = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D particleA;
@@ -47,13 +47,13 @@ void main() {
 	gl_PointSize = 1.0;
 }`;
 
-export const VALUE_FS = `#version 300 es
+export const VALUE_FS: string = `#version 300 es
 precision highp float;
 in vec4 value;
 out vec4 result;
 void main() { result = value; }`;
 
-export const CELL_SPLAT_VS = `#version 300 es
+export const CELL_SPLAT_VS: string = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D particleA;
@@ -72,7 +72,7 @@ void main() {
 	gl_PointSize = 1.0;
 }`;
 
-export const CELL_SPLAT_FS = `#version 300 es
+export const CELL_SPLAT_FS: string = `#version 300 es
 precision highp float;
 in vec4 value;
 in vec4 flux;
@@ -80,7 +80,7 @@ layout(location=0) out vec4 countOut;
 layout(location=1) out vec4 fluxOut;
 void main() { countOut = value; fluxOut = flux; }`;
 
-export const NORMALIZE_FS = `#version 300 es
+export const NORMALIZE_FS: string = `#version 300 es
 precision highp float;
 uniform sampler2D source;
 out vec4 result;
@@ -89,7 +89,7 @@ void main() {
 	result = vec4(s.x / max(s.y, 1e-10), s.z / max(s.w, 1e-10), float(s.y > 1e-8), float(s.w > 1e-8));
 }`;
 
-export const FORCE_FS = `#version 300 es
+export const FORCE_FS: string = `#version 300 es
 ${GRID}
 uniform sampler2D source;
 uniform float acceleration;
@@ -102,7 +102,7 @@ void main() {
 	result = vec4(wallU(c) ? 0.0 : v.x, wallV(c) ? 0.0 : v.y + (w ? acceleration : 0.0), float(u), float(w));
 }`;
 
-export const DIVERGENCE_FS = `#version 300 es
+export const DIVERGENCE_FS: string = `#version 300 es
 ${GRID}
 uniform sampler2D velocity;
 uniform float densityCorrection;
@@ -125,7 +125,7 @@ void main() {
 	result = vec4(liquid(c) ? div - densityCorrection * min(excess, 3.0) : 0.0, 0.0, 0.0, 0.0);
 }`;
 
-export const PRESSURE_FS = `#version 300 es
+export const PRESSURE_FS: string = `#version 300 es
 ${GRID}
 uniform sampler2D pressure;
 uniform sampler2D divergence;
@@ -151,7 +151,7 @@ void main() {
 	result = vec4(mix(p, next, omega), 0.0, 0.0, 0.0);
 }`;
 
-export const PROJECT_FS = `#version 300 es
+export const PROJECT_FS: string = `#version 300 es
 ${GRID}
 uniform sampler2D source;
 uniform sampler2D pressure;
@@ -167,7 +167,7 @@ void main() {
 	result = v;
 }`;
 
-export const EXTRAPOLATE_FS = `#version 300 es
+export const EXTRAPOLATE_FS: string = `#version 300 es
 ${GRID}
 uniform sampler2D source;
 out vec4 result;
@@ -188,7 +188,7 @@ void main() {
 	result = v;
 }`;
 
-export const ADVECT_FS = `#version 300 es
+export const ADVECT_FS: string = `#version 300 es
 ${GRID}
 uniform sampler2D particleA;
 uniform sampler2D particleB;
@@ -323,7 +323,7 @@ void main() {
 	nextB = b;
 }`;
 
-export const SENSOR_FS = `#version 300 es
+export const SENSOR_FS: string = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D counts;
@@ -349,7 +349,7 @@ void main() {
 	}
 }`;
 
-export const TALLY_VS = `#version 300 es
+export const TALLY_VS: string = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D particleA;
@@ -366,13 +366,13 @@ void main() {
 	gl_PointSize = 1.0;
 }`;
 
-export const OCCUPANCY_FS = `#version 300 es
+export const OCCUPANCY_FS: string = `#version 300 es
 precision highp float;
 uniform sampler2D counts;
 out vec4 result;
 void main() { result = vec4(min(255.0, texelFetch(counts, ivec2(gl_FragCoord.xy), 0).a) / 255.0, 0.0, 0.0, 1.0); }`;
 
-export const DENSITY_VS = `#version 300 es
+export const DENSITY_VS: string = `#version 300 es
 ${GRID}
 uniform sampler2D particleA;
 uniform sampler2D particleB;
@@ -404,7 +404,7 @@ void main() {
 	gl_PointSize = 2.0 * radius + max(abs(streak.x), abs(streak.y));
 }`;
 
-export const DENSITY_FS = `#version 300 es
+export const DENSITY_FS: string = `#version 300 es
 precision highp float;
 in vec4 value;
 in vec2 centre;
@@ -421,7 +421,7 @@ void main() {
 	result = value * (exp(-4.0 * r) - exp(-4.0)) * 0.22;
 }`;
 
-export const BLUR_FS = `#version 300 es
+export const BLUR_FS: string = `#version 300 es
 precision highp float;
 uniform sampler2D source;
 uniform vec2 direction;
@@ -437,7 +437,7 @@ void main() {
 }`;
 
 // Separate from surface density: only slow, connected liquid exchanges display colour.
-export const MIXTURE_SEED_FS = `#version 300 es
+export const MIXTURE_SEED_FS: string = `#version 300 es
 ${GRID}
 uniform sampler2D flux;
 out vec4 result;
@@ -470,7 +470,7 @@ void main() {
 	result = vec4(count.rgb / max(count.a, 1e-6), density * slow);
 }`;
 
-export const MIXTURE_BLUR_FS = `#version 300 es
+export const MIXTURE_BLUR_FS: string = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D source;
@@ -500,7 +500,7 @@ void main() {
 	result.a = texelFetch(source, c, 0).a;
 }`;
 
-export const COMPOSITE_FS = `#version 300 es
+export const COMPOSITE_FS: string = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D density;

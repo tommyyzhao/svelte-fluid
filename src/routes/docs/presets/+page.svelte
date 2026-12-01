@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base } from '$app/paths';
 	import PresetReference from '../../components/PresetReference.svelte';
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
 	const SCRIPT_CLOSE = '</' + 'script>';
@@ -28,9 +29,10 @@
 
 <p>
 	All presets accept <code>width</code>, <code>height</code>, <code>class</code>,
-	<code>style</code>, <code>seed</code>, <code>lazy</code>, <code>splatOnHover</code>,
-	<code>aria-label</code>, and <code>backColor</code> props for sizing, styling, accessibility,
-	interactive splatting, and adapting the empty-canvas substrate to a host page background.
+	<code>style</code>, <code>seed</code>, <code>lazy</code>, <code>maxPixelRatio</code>,
+	<code>maxFps</code>, <code>splatOnHover</code>, <code>aria-label</code>, and <code>backColor</code>
+	props for sizing, styling, presentation capping, accessibility, interactive splatting, and adapting
+	the empty-canvas substrate to a host page background.
 	Presets enable <code>splatOnHover</code> by default; pass <code>splatOnHover={LB}false{RB}</code>
 	to disable pointer-driven splats. Flow-scene presets also expose <code>pointerInput</code>.
 </p>
@@ -189,9 +191,9 @@
 
 <p>A pulsed flame-salt jet through a passive Tesla-valve-like channel. Copper blue-green, potassium lilac and sodium amber salts cycle through the inlet every six solver seconds while the inlet push pulses; the salts glow as thermal emission, and cold isothermal walls remove heat, not salt. The channel is black on white walls under a glass cover. Forward throughflow is expected.</p>
 
-<p><strong>Pulse and cycle:</strong> the engine drives both from solver time with <code>FlowSource.pulse</code> and <code>FlowSource.dyeCycle</code> (see the <a href="/docs/api">API reference</a>), so the preset is a plain config with no wrapper timers.</p>
+<p><strong>Pulse and cycle:</strong> the engine drives both from solver time with <code>FlowSource.pulse</code> and <code>FlowSource.dyeCycle</code> (see the <a href="{base}/docs/api">API reference</a>), so the preset is a plain config with no wrapper timers.</p>
 
-<p><strong>Frame:</strong> the white walls and the 3:1 letterbox are wrapper markup around the transparent canvas, so <code>class</code>, <code>style</code>, <code>width</code> and <code>height</code> apply to that frame, which fills its parent. The from-scratch snippet reproduces the frame. <code>pointerInput</code> and <code>splatOnHover</code> default to off here, because the emission overlay hides hover dye; pass them to turn them on.</p>
+<p><strong>Frame:</strong> the white walls and the 3:1 letterbox are wrapper markup around the transparent canvas, so <code>class</code>, <code>style</code>, <code>width</code> and <code>height</code> apply to that frame, which fills its parent. The from-scratch snippet reproduces the frame. <code>pointerInput</code> and <code>splatOnHover</code> are on like the other flow presets; pass <code>false</code> to either to opt out.</p>
 
 <p><strong>Geometry:</strong> a cropped reference SVG path defines the conduit, side-channel buckets, and internal slots as one even-odd container mask. The filled SVG region is the physical fluid domain, so the slots and walls are solved as part of the same boundary.</p>
 
@@ -206,9 +208,9 @@
 	<p>
 		Presets hard-code their physics and visual props internally. However, each preset forwards
 		sizing props (<code>width</code>, <code>height</code>), styling props (<code>class</code>,
-		<code>style</code>), <code>seed</code>, <code>lazy</code>, <code>splatOnHover</code>,
-		<code>aria-label</code>, and <code>backColor</code> directly to the underlying
-		<code>&lt;Fluid&gt;</code> component. Flow-scene presets also forward
+		<code>style</code>), <code>seed</code>, <code>lazy</code>, <code>maxPixelRatio</code>,
+		<code>maxFps</code>, <code>splatOnHover</code>, <code>aria-label</code>, and <code>backColor</code>
+		directly to the underlying <code>&lt;Fluid&gt;</code> component. Flow-scene presets also forward
 		<code>pointerInput</code>.
 	</p>
 

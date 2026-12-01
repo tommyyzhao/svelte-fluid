@@ -50,7 +50,7 @@ import type {
 	PresetSplat,
 	PrescribedFlowField,
 	RGB
-} from './types.js';
+} from './engine-types.js';
 import {
 	nextContinuousOverloadMs,
 	nextFrameTimeEmaMs,
@@ -74,7 +74,6 @@ import {
 	getWebGLContext,
 	makeProgram,
 	resizeDoubleFBO,
-	scaleByPixelRatio,
 	wrap,
 	WebGLUnavailableError
 } from './gl-utils.js';
@@ -1077,6 +1076,7 @@ export class FluidEngine implements FluidHandle {
 	private onPointerDown = (e: PointerEvent) => this.handlePointerDown(e);
 	private onPointerMove = (e: PointerEvent) => this.handlePointerMove(e);
 	private onPointerUp = (e: PointerEvent) => this.handlePointerUp(e);
+	private userPaused = false;
 	private onPointerLeave = (e: PointerEvent) => this.handlePointerLeave(e);
 	private onContextLost = (e: Event) => this.handleContextLost(e);
 	private onContextRestored = () => this.handleContextRestored();
@@ -1148,15 +1148,10 @@ export class FluidEngine implements FluidHandle {
 		} catch (err) {
 			// Unlike dispose() (which deliberately keeps the context for lazy
 			// rebuild — invariant #6), a construction failure has no instance to
-			// rebuild, so free the GPU context slot before propagating. A shared
-			// context is only released: siblings may still be using it.
-			if (this.host) {
-				releaseGlHost(this.hostInstance);
-				this.host = null;
-			} else {
-				this.releaseOwnSlot();
-				this.gl?.getExtension('WEBGL_lose_context')?.loseContext();
-			}
+			// rebuild, so free all partial resources and any owned GPU context slot.
+			const ownGl = !this.host ? this.gl : null;
+			this.dispose();
+			ownGl?.getExtension('WEBGL_lose_context')?.loseContext();
 			throw err;
 		}
 	}
@@ -1362,6 +1357,7 @@ export class FluidEngine implements FluidHandle {
 		this.cancelSettleProbe();
 		// Explicit pause wins over a settled state.
 		this.settled = false;
+		this.userPaused = true;
 		if (!this.rafRunning || this.disposed) return;
 		this.stopRaf();
 		this.resetPerformanceGovernor();
@@ -1371,6 +1367,7 @@ export class FluidEngine implements FluidHandle {
 	resume(): void {
 		this.cancelSettleProbe();
 		this.settled = false;
+		this.userPaused = false;
 		this.settleFrames = 0;
 		this.settleQuietChecks = 0;
 		if (this.rafRunning || this.disposed || this.contextLost || this.still || this.failed) return;
@@ -1433,9 +1430,14 @@ export class FluidEngine implements FluidHandle {
 	resize(width: number, height: number): boolean {
 		if (this.disposed || !Number.isFinite(width) || !Number.isFinite(height)) return false;
 		const viewport = this.contextLost
-			? [width, height]
-			: (this.gl.getParameter(this.gl.MAX_VIEWPORT_DIMS) as Int32Array | number[]);
-		const fitted = fitDrawingBufferSize(width, height, Number(viewport[0]), Number(viewport[1]));
+			? null
+			: (this.gl.getParameter(this.gl.MAX_VIEWPORT_DIMS) as Int32Array | number[] | null);
+		const fitted = fitDrawingBufferSize(
+			width,
+			height,
+			viewport ? Number(viewport[0]) : width,
+			viewport ? Number(viewport[1]) : height
+		);
 		const nextWidth = fitted.width;
 		const nextHeight = fitted.height;
 		const oldWidth = this.canvas.width;
@@ -1471,6 +1473,7 @@ export class FluidEngine implements FluidHandle {
 					this.initObstructionMaskTexture();
 					this.initSolidMaskTexture();
 					this.initSolidDerivedTextures();
+					this.initStickyMaskTexture();
 				}
 				// Glass renders through an RGBA8 buffer at physical canvas size, so it
 				// must follow both same-aspect scale changes and aspect changes.
@@ -1877,6 +1880,7 @@ export class FluidEngine implements FluidHandle {
 	setConfig(patch: FluidConfig): void {
 		if (this.disposed || this.contextLost || this.failed) return;
 		const next = resolvePatch(patch, this.config);
+		this.applyHardwareLimits(next);
 		const a = this.config;
 		const b = next;
 
@@ -2078,7 +2082,6 @@ export class FluidEngine implements FluidHandle {
 				this.replayOpeningScene();
 			});
 		} catch (error) {
-			if (!this.host) throw error;
 			this.failTransition(error);
 			return;
 		}
@@ -2091,7 +2094,7 @@ export class FluidEngine implements FluidHandle {
 				this.settleSteps();
 				this.renderOnce();
 			});
-		} else if (this.autoStart) {
+		} else if (this.autoStart && !this.userPaused) {
 			this.settled = false;
 			this.settleFrames = 0;
 			this.settleQuietChecks = 0;
@@ -2205,6 +2208,13 @@ export class FluidEngine implements FluidHandle {
 		}
 
 		const gl = this.gl;
+		if (!gl) {
+			if (this.host) {
+				releaseGlHost(this.hostInstance);
+				this.host = null;
+			}
+			return;
+		}
 
 		const disposeTracers = () => {
 			this.tracers?.dispose();
@@ -2383,14 +2393,14 @@ export class FluidEngine implements FluidHandle {
 		for (const p of programs) gl.deleteProgram(p.program);
 
 		// Shaders
-		gl.deleteShader(this.baseVertexShader);
+		if (this.baseVertexShader) gl.deleteShader(this.baseVertexShader);
 		if (this.blurVertexShader) gl.deleteShader(this.blurVertexShader);
 		for (const s of this.fragmentShaders) gl.deleteShader(s);
 		this.fragmentShaders = [];
 
 		// Buffers
-		gl.deleteBuffer(this.vertexBuffer);
-		gl.deleteBuffer(this.indexBuffer);
+		if (this.vertexBuffer) gl.deleteBuffer(this.vertexBuffer);
+		if (this.indexBuffer) gl.deleteBuffer(this.indexBuffer);
 	}
 
 	/* ---------------------------------------------------------------------- */
@@ -2453,27 +2463,28 @@ export class FluidEngine implements FluidHandle {
 		}
 		this.gl = gl;
 		this.ext = ext;
-		const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | number[];
+		const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | number[] | null;
 		const fitted = fitDrawingBufferSize(
 			this.canvas.width,
 			this.canvas.height,
-			Number(viewport[0]),
-			Number(viewport[1])
+			viewport ? Number(viewport[0]) : this.canvas.width,
+			viewport ? Number(viewport[1]) : this.canvas.height
 		);
 		// Assigning even an unchanged size clears a canvas (on the shared path it
 		// would blank the presented bitmap), so only write a real change.
 		if (this.canvas.width !== fitted.width) this.canvas.width = fitted.width;
 		if (this.canvas.height !== fitted.height) this.canvas.height = fitted.height;
 
-		// Mobile / non-linear-filtering fallback. Only relax features if the
-		// hardware can't support them — never override an explicit user opt-in.
-		if (!ext.supportLinearFiltering) {
-			this.config.SHADING = false;
-			this.config.BLOOM = false;
-			this.config.SUNRAYS = false;
-			this.config.GLASS = false;
-			this.config.DYE_RESOLUTION = Math.min(this.config.DYE_RESOLUTION, 512);
-		}
+		this.applyHardwareLimits(this.config);
+	}
+
+	private applyHardwareLimits(config: ResolvedConfig): void {
+		if (!this.ext || this.ext.supportLinearFiltering !== false) return;
+		config.SHADING = false;
+		config.BLOOM = false;
+		config.SUNRAYS = false;
+		config.GLASS = false;
+		config.DYE_RESOLUTION = Math.min(config.DYE_RESOLUTION, 512);
 	}
 
 	private initBenchmarkProfiler(): void {
@@ -3334,6 +3345,7 @@ export class FluidEngine implements FluidHandle {
 				this.distortionTextureW = 0;
 				this.distortionTextureH = 0;
 			}
+			if (this.config.DISTORTION) this.initDistortionFallback();
 			this.invalidateRender();
 			return;
 		}
@@ -3371,127 +3383,154 @@ export class FluidEngine implements FluidHandle {
 	}
 
 	private uploadDistortionImage(gl: GL, image: HTMLImageElement, url: string): void {
-				if (!this.distortionTexture) {
-					this.distortionTexture = gl.createTexture()!;
-				}
-				gl.bindTexture(gl.TEXTURE_2D, this.distortionTexture);
-				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-				gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-				this.distortionImgRatio = image.naturalWidth / image.naturalHeight;
-				this.distortionLoadedUrl = url;
-				this.distortionTextureW = image.naturalWidth;
-				this.distortionTextureH = image.naturalHeight;
-				this.invalidateRender();
+		if (!(image.naturalWidth > 0 && image.naturalHeight > 0)) return;
+		if (!this.distortionTexture) {
+			this.distortionTexture = gl.createTexture()!;
+		}
+		gl.bindTexture(gl.TEXTURE_2D, this.distortionTexture);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+		this.distortionImgRatio = image.naturalWidth / image.naturalHeight;
+		this.distortionLoadedUrl = url;
+		this.distortionTextureW = image.naturalWidth;
+		this.distortionTextureH = image.naturalHeight;
+		this.invalidateRender();
 	}
 
-	/**
-	 * Rasterize the current svgPath container shape to a mask texture.
-	 * Called at construction (if shape is svgPath) and on shape change.
-	 * Uses OffscreenCanvas + Path2D for zero-dependency SVG rasterization.
-	 */
-	private initMaskTexture(): void {
-		const gl = this.gl;
-		const shape = this.config.CONTAINER_SHAPE;
-
-		// Dispose previous mask texture
-		if (this.maskTexture) {
-			gl.deleteTexture(this.maskTexture);
-			this.maskTexture = null;
-			this.maskData = null;
-		}
-
-		if (!shape || shape.type !== 'svgPath') {
-			disposeFBO(gl, this.containerSdf ?? undefined);
-			this.containerSdf = null;
-			return;
-		}
-
-		const baseDim = shape.maskResolution ?? 512;
-		const [vx, vy, vw, vh] = shape.viewBox ?? [0, 0, 100, 100];
-		const fillRule = shape.fillRule ?? 'nonzero';
-
-		// Rasterize at the canvas aspect ratio so the mask maps 1:1 to UV
-		// space. This avoids the vertical squish that would occur if a
-		// square mask were stretched over a non-square canvas.
-		const aspect = this.bufferWidth() / this.bufferHeight();
-		const maskW = aspect >= 1 ? baseDim : Math.round(baseDim * aspect);
-		const maskH = aspect >= 1 ? Math.round(baseDim / aspect) : baseDim;
-
-		// OffscreenCanvas with Canvas2D fallback for older browsers
+	/** Shared 2D mask rasterizer: aspect-matched dims (min 1px) + OffscreenCanvas/Canvas2D fallback. */
+	private createMaskCanvas(baseDim: number): {
+		ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+		width: number;
+		height: number;
+	} {
+		const aspect = Math.max(1e-4, this.bufferWidth() / Math.max(1, this.bufferHeight()));
+		const width = Math.max(1, aspect >= 1 ? baseDim : Math.round(baseDim * aspect));
+		const height = Math.max(1, aspect >= 1 ? Math.round(baseDim / aspect) : baseDim);
 		let ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 		if (typeof OffscreenCanvas !== 'undefined') {
-			ctx = new OffscreenCanvas(maskW, maskH).getContext('2d')!;
+			ctx = new OffscreenCanvas(width, height).getContext('2d')!;
 		} else {
 			const el = document.createElement('canvas');
-			el.width = maskW;
-			el.height = maskH;
+			el.width = width;
+			el.height = height;
 			ctx = el.getContext('2d')!;
 		}
 		ctx.fillStyle = 'white';
-		if (shape.d) {
-			// Path mode: map viewBox to canvas pixels, preserving the path's
-			// own aspect ratio by uniform-scaling to fit the mask rectangle.
-			const scaleX = maskW / vw;
-			const scaleY = maskH / vh;
-			const s = Math.min(scaleX, scaleY);
-			const offsetX = (maskW - vw * s) / 2;
-			const offsetY = (maskH - vh * s) / 2;
-			ctx.translate(offsetX, offsetY);
-			ctx.scale(s, s);
-			ctx.translate(-vx, -vy);
-			ctx.fill(new Path2D(shape.d), fillRule);
-		} else if (shape.text) {
-			ctx.font = shape.font ?? 'bold 72px sans-serif';
+		return { ctx, width, height };
+	}
+
+	/** Draw one SVG path or text mask item into `ctx` (guards degenerate/whitespace bounds). */
+	private drawMaskItem(
+		ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+		maskW: number,
+		maskH: number,
+		spec: {
+			d?: string;
+			text?: string;
+			font?: string;
+			viewBox?: [number, number, number, number];
+			fillRule?: CanvasFillRule;
+			fit?: 'contain' | 'fill';
+			scale?: number;
+			offset?: { x: number; y: number };
+			padding?: number;
+		}
+	): void {
+		const extraScale = spec.scale ?? 1;
+		// Canvas-y points down vs UV-y up, so positive UV y moves upward.
+		const offX = (spec.offset?.x ?? 0) * maskW;
+		const offY = -(spec.offset?.y ?? 0) * maskH;
+		if (spec.d) {
+			const [vx, vy, vw, vh] = spec.viewBox ?? [0, 0, 100, 100];
+			if (!(vw > 0 && vh > 0)) return;
+			ctx.translate(offX, offY);
+			if (spec.fit === 'fill') {
+				ctx.scale((maskW / vw) * extraScale, (maskH / vh) * extraScale);
+				ctx.translate(-vx, -vy);
+			} else {
+				const s = Math.min(maskW / vw, maskH / vh) * extraScale;
+				ctx.translate((maskW - vw * s) / 2, (maskH - vh * s) / 2);
+				ctx.scale(s, s);
+				ctx.translate(-vx, -vy);
+			}
+			ctx.fill(new Path2D(spec.d), spec.fillRule ?? 'nonzero');
+		} else if (spec.text) {
+			ctx.font = spec.font ?? 'bold 72px sans-serif';
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'alphabetic';
-			const metrics = ctx.measureText(shape.text);
+			const metrics = ctx.measureText(spec.text);
 			const textW = metrics.width;
 			const ascent = metrics.actualBoundingBoxAscent;
 			const descent = metrics.actualBoundingBoxDescent;
 			const textH = ascent + descent;
-			const pad = 0.9;
-			const scale = Math.min((maskW * pad) / textW, (maskH * pad) / textH);
-			ctx.setTransform(scale, 0, 0, scale, maskW / 2, maskH / 2);
-			ctx.fillText(shape.text, 0, (ascent - descent) / 2);
+			if (!(textW > 0 && textH > 0)) return;
+			const pad = spec.padding ?? 0.9;
+			const scale = Math.min((maskW * pad) / textW, (maskH * pad) / textH) * extraScale;
+			ctx.setTransform(scale, 0, 0, scale, maskW / 2 + offX, maskH / 2 + offY);
+			ctx.fillText(spec.text, 0, (ascent - descent) / 2);
 		}
+	}
 
-		const imageData = ctx.getImageData(0, 0, maskW, maskH);
-		// Extract single channel (alpha from the white fill on transparent background)
-		const maskData = new Uint8Array(maskW * maskH);
-		for (let i = 0; i < maskW * maskH; i++) {
-			maskData[i] = imageData.data[i * 4 + 3];
-		}
-		this.maskData = maskData;
-		this.maskW = maskW;
-		this.maskH = maskH;
-		this.maskAreaFractionCache = maskAreaFraction({
-			data: maskData,
-			width: maskW,
-			height: maskH
-		});
+	/** Extract alpha from `ctx`, optionally blur, and upload as a single-channel LINEAR texture. */
+	private uploadAlphaMask(
+		ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+		width: number,
+		height: number,
+		opts?: { blur?: number; textureUnit?: number }
+	): { data: Uint8Array; texture: WebGLTexture } {
+		const imageData = ctx.getImageData(0, 0, width, height);
+		const data = new Uint8Array(width * height);
+		for (let i = 0; i < data.length; i++) data[i] = imageData.data[i * 4 + 3];
+		if (opts?.blur && opts.blur > 0) blurMaskData(data, width, height, opts.blur);
 
-		// Upload as GPU texture
-		const tex = gl.createTexture()!;
-		gl.bindTexture(gl.TEXTURE_2D, tex);
+		const gl = this.gl;
+		if (opts?.textureUnit !== undefined) gl.activeTexture(opts.textureUnit);
+		const texture = gl.createTexture()!;
+		gl.bindTexture(gl.TEXTURE_2D, texture);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		// Use R8/RED for WebGL2, LUMINANCE for WebGL1
 		if (this.ext.isWebGL2) {
 			const gl2 = gl as WebGL2RenderingContext;
-			gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.R8, maskW, maskH, 0, gl2.RED, gl2.UNSIGNED_BYTE, maskData);
+			gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.R8, width, height, 0, gl2.RED, gl2.UNSIGNED_BYTE, data);
 		} else {
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, maskW, maskH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, maskData);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, width, height, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, data);
 		}
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-		this.maskTexture = tex;
-		this.containerSdf = this.buildMaskSdf(tex, maskW, maskH, this.containerSdf);
+		return { data, texture };
+	}
+
+	/** Rasterize the current svgPath container shape to a mask texture (OffscreenCanvas + Path2D). */
+	private initMaskTexture(): void {
+		const gl = this.gl;
+		const shape = this.config.CONTAINER_SHAPE;
+
+		if (this.maskTexture) {
+			gl.deleteTexture(this.maskTexture);
+			this.maskTexture = null;
+			this.maskData = null;
+		}
+		if (!shape || shape.type !== 'svgPath') {
+			disposeFBO(gl, this.containerSdf ?? undefined);
+			this.containerSdf = null;
+			return;
+		}
+
+		const { ctx, width, height } = this.createMaskCanvas(shape.maskResolution ?? 512);
+		this.drawMaskItem(ctx, width, height, shape);
+		const { data, texture } = this.uploadAlphaMask(ctx, width, height);
+		this.maskData = data;
+		this.maskW = width;
+		this.maskH = height;
+		this.maskAreaFractionCache = maskAreaFraction({ data, width, height });
+		this.maskTexture = texture;
+		this.containerSdf = this.buildMaskSdf(texture, width, height, this.containerSdf);
 	}
 
 	/**
@@ -3521,120 +3560,34 @@ export class FluidEngine implements FluidHandle {
 		return sdf ? { texture: sdf.texture, width: sdf.width, height: sdf.height } : null;
 	}
 
-	/**
-	 * Rasterize all interior obstructions into ONE combined mask texture.
-	 * Each obstruction is drawn into the same OffscreenCanvas so their filled
-	 * regions union (white-on-transparent fills accumulate). Modeled on
-	 * initMaskTexture: same aspect-corrected dims and per-shape fit transform,
-	 * plus each obstruction's own `scale`/`offset`. See ADR-0034.
-	 */
+	/** Rasterize all interior obstructions into ONE combined union mask texture (ADR-0034). */
 	private initObstructionMaskTexture(): void {
 		const gl = this.gl;
 		const obstructions = this.config.OBSTRUCTIONS;
 
-		// Dispose previous obstruction texture
 		if (this.obstructionMaskTexture) {
 			gl.deleteTexture(this.obstructionMaskTexture);
 			this.obstructionMaskTexture = null;
 			this.obstructionMaskData = null;
 		}
-
 		if (!obstructions || obstructions.length === 0) {
 			disposeFBO(gl, this.obstructionSdf ?? undefined);
 			this.obstructionSdf = null;
 			return;
 		}
 
-		// Use the same base resolution + aspect-corrected dims as the
-		// container mask so obstruction UVs line up with the canvas.
-		const baseDim = 512;
-		const aspect = this.bufferWidth() / this.bufferHeight();
-		const maskW = aspect >= 1 ? baseDim : Math.round(baseDim * aspect);
-		const maskH = aspect >= 1 ? Math.round(baseDim / aspect) : baseDim;
-
-		let ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-		if (typeof OffscreenCanvas !== 'undefined') {
-			ctx = new OffscreenCanvas(maskW, maskH).getContext('2d')!;
-		} else {
-			const el = document.createElement('canvas');
-			el.width = maskW;
-			el.height = maskH;
-			ctx = el.getContext('2d')!;
-		}
-		ctx.fillStyle = 'white';
-
+		const { ctx, width, height } = this.createMaskCanvas(512);
 		for (const ob of obstructions) {
 			ctx.save();
-			const extraScale = ob.scale ?? 1;
-			// Canvas-y points down vs UV-y up, so a positive UV y-offset moves
-			// the obstruction up the canvas (toward smaller pixel-y).
-			const offX = (ob.offset?.x ?? 0) * maskW;
-			const offY = -(ob.offset?.y ?? 0) * maskH;
-			if (ob.d) {
-				ctx.translate(offX, offY);
-				const [vx, vy, vw, vh] = ob.viewBox ?? [0, 0, 100, 100];
-				const fillRule = ob.fillRule ?? 'nonzero';
-				if ((ob.fit ?? 'contain') === 'fill') {
-					// Stretch each axis to fill the canvas (non-uniform). The
-					// geometry spans edge-to-edge at any aspect, so a maze or
-					// nozzle confines the fluid and injection UVs line up.
-					ctx.scale((maskW / vw) * extraScale, (maskH / vh) * extraScale);
-					ctx.translate(-vx, -vy);
-				} else {
-					// Uniform-fit the viewBox into the mask rectangle (same as the
-					// container path mode), then apply the per-obstruction scale.
-					const s = Math.min(maskW / vw, maskH / vh) * extraScale;
-					ctx.translate((maskW - vw * s) / 2, (maskH - vh * s) / 2);
-					ctx.scale(s, s);
-					ctx.translate(-vx, -vy);
-				}
-				ctx.fill(new Path2D(ob.d), fillRule);
-			} else if (ob.text) {
-				ctx.font = ob.font ?? 'bold 72px sans-serif';
-				ctx.textAlign = 'center';
-				ctx.textBaseline = 'alphabetic';
-				const metrics = ctx.measureText(ob.text);
-				const textW = metrics.width;
-				const ascent = metrics.actualBoundingBoxAscent;
-				const descent = metrics.actualBoundingBoxDescent;
-				const textH = ascent + descent;
-				const pad = 0.9;
-				const scale = Math.min((maskW * pad) / textW, (maskH * pad) / textH) * extraScale;
-				// setTransform replaces the matrix, so the offset is folded
-				// directly into its translation args (a leading ctx.translate
-				// would be discarded).
-				ctx.setTransform(scale, 0, 0, scale, maskW / 2 + offX, maskH / 2 + offY);
-				ctx.fillText(ob.text, 0, (ascent - descent) / 2);
-			}
+			this.drawMaskItem(ctx, width, height, ob);
 			ctx.restore();
 		}
-
-		const imageData = ctx.getImageData(0, 0, maskW, maskH);
-		const maskData = new Uint8Array(maskW * maskH);
-		for (let i = 0; i < maskW * maskH; i++) {
-			maskData[i] = imageData.data[i * 4 + 3];
-		}
-		this.obstructionMaskData = maskData;
-		this.obstructionMaskW = maskW;
-		this.obstructionMaskH = maskH;
-
-		const tex = gl.createTexture()!;
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		if (this.ext.isWebGL2) {
-			const gl2 = gl as WebGL2RenderingContext;
-			gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.R8, maskW, maskH, 0, gl2.RED, gl2.UNSIGNED_BYTE, maskData);
-		} else {
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, maskW, maskH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, maskData);
-		}
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-		this.obstructionMaskTexture = tex;
-		this.obstructionSdf = this.buildMaskSdf(tex, maskW, maskH, this.obstructionSdf);
+		const { data, texture } = this.uploadAlphaMask(ctx, width, height);
+		this.obstructionMaskData = data;
+		this.obstructionMaskW = width;
+		this.obstructionMaskH = height;
+		this.obstructionMaskTexture = texture;
+		this.obstructionSdf = this.buildMaskSdf(texture, width, height, this.obstructionSdf);
 	}
 
 	/**
@@ -3861,16 +3814,11 @@ export class FluidEngine implements FluidHandle {
 		return obstructionsActive || (!!this.config.CONTAINER_SHAPE && !this.config.OPEN_BOUNDARY);
 	}
 
-	/**
-	 * Rasterize the current sticky mask to a texture. Called at
-	 * construction (if sticky is enabled) and on stickyMask change.
-	 * Reuses the same OffscreenCanvas + Path2D pattern as initMaskTexture.
-	 */
+	/** Rasterize the current sticky mask to a texture on unit 7 (its dedicated slot). */
 	private initStickyMaskTexture(): void {
 		const gl = this.gl;
 		const mask = this.config.STICKY_MASK;
 
-		// Dispose previous
 		if (this.stickyMaskTexture) {
 			gl.deleteTexture(this.stickyMaskTexture);
 			this.stickyMaskTexture = null;
@@ -3878,83 +3826,17 @@ export class FluidEngine implements FluidHandle {
 		this.stickyMaskW = 0;
 		this.stickyMaskH = 0;
 
-		if (!this.config.STICKY || !mask) return;
-		if (!mask.text && !mask.d) return;
+		if (!this.config.STICKY || !mask || (!mask.text && !mask.d)) return;
 
-		const baseDim = mask.maskResolution ?? 512;
-		const [vx, vy, vw, vh] = mask.viewBox ?? [0, 0, 100, 100];
-		const fillRule = mask.fillRule ?? 'nonzero';
-
-		const aspect = this.bufferWidth() / this.bufferHeight();
-		const maskW = aspect >= 1 ? baseDim : Math.round(baseDim * aspect);
-		const maskH = aspect >= 1 ? Math.round(baseDim / aspect) : baseDim;
-
-		let ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-		if (typeof OffscreenCanvas !== 'undefined') {
-			ctx = new OffscreenCanvas(maskW, maskH).getContext('2d')!;
-		} else {
-			const el = document.createElement('canvas');
-			el.width = maskW;
-			el.height = maskH;
-			ctx = el.getContext('2d')!;
-		}
-		ctx.fillStyle = 'white';
-		if (mask.d) {
-			const scaleX = maskW / vw;
-			const scaleY = maskH / vh;
-			const s = Math.min(scaleX, scaleY);
-			const offsetX = (maskW - vw * s) / 2;
-			const offsetY = (maskH - vh * s) / 2;
-			ctx.translate(offsetX, offsetY);
-			ctx.scale(s, s);
-			ctx.translate(-vx, -vy);
-			ctx.fill(new Path2D(mask.d), fillRule);
-		} else if (mask.text) {
-			ctx.font = mask.font ?? 'bold 72px sans-serif';
-			ctx.textAlign = 'center';
-			ctx.textBaseline = 'alphabetic';
-			const metrics = ctx.measureText(mask.text);
-			const textW = metrics.width;
-			const ascent = metrics.actualBoundingBoxAscent;
-			const descent = metrics.actualBoundingBoxDescent;
-			const textH = ascent + descent;
-			const pad = mask.padding ?? 0.9;
-			const scale = Math.min((maskW * pad) / textW, (maskH * pad) / textH);
-			ctx.setTransform(scale, 0, 0, scale, maskW / 2, maskH / 2);
-			ctx.fillText(mask.text, 0, (ascent - descent) / 2);
-		}
-
-		const imageData = ctx.getImageData(0, 0, maskW, maskH);
-		const maskData = new Uint8Array(maskW * maskH);
-		for (let i = 0; i < maskW * maskH; i++) {
-			maskData[i] = imageData.data[i * 4 + 3];
-		}
-
-		// Optional blur — soften edges for smoother physics interaction
-		const blurRadius = mask.blur ?? 0;
-		if (blurRadius > 0) {
-			blurMaskData(maskData, maskW, maskH, blurRadius);
-		}
-
-		// Upload as GPU texture on unit 7 (its dedicated slot)
-		gl.activeTexture(gl.TEXTURE7);
-		const tex = gl.createTexture()!;
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		if (this.ext.isWebGL2) {
-			const gl2 = gl as WebGL2RenderingContext;
-			gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.R8, maskW, maskH, 0, gl2.RED, gl2.UNSIGNED_BYTE, maskData);
-		} else {
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, maskW, maskH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, maskData);
-		}
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-		this.stickyMaskTexture = tex;
-		this.stickyMaskW = maskW;
-		this.stickyMaskH = maskH;
+		const { ctx, width, height } = this.createMaskCanvas(mask.maskResolution ?? 512);
+		this.drawMaskItem(ctx, width, height, mask);
+		const { texture } = this.uploadAlphaMask(ctx, width, height, {
+			blur: mask.blur,
+			textureUnit: gl.TEXTURE7
+		});
+		this.stickyMaskTexture = texture;
+		this.stickyMaskW = width;
+		this.stickyMaskH = height;
 	}
 
 	/** Bind the sticky mask texture (or 1x1 black fallback) to texture unit 7. */
@@ -4265,7 +4147,10 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 			this.checkSettleGl();
 			const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-			if (!sync) throw new Error('svelte-fluid: settle fence allocation failed');
+			if (!sync) {
+				if (gl.isContextLost()) { this.cancelSettleProbe(); return; }
+				throw new Error('svelte-fluid: settle fence allocation failed');
+			}
 			probe.sync = sync;
 			gl.flush();
 		}); } catch (error) {
@@ -4385,7 +4270,9 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	/** A failed max probe cannot prove quietness, on either context tier. */
 	private checkSettleGl(): void {
 		const error = this.gl.getError();
-		if (error !== this.gl.NO_ERROR) throw new Error(`svelte-fluid: GL error 0x${error.toString(16)} during settle probe`);
+		if (error !== this.gl.NO_ERROR && error !== this.gl.CONTEXT_LOST_WEBGL) {
+			throw new Error(`svelte-fluid: GL error 0x${error.toString(16)} during settle probe`);
+		}
 	}
 
 	private update(now?: number): void {
@@ -6359,9 +6246,11 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 	private getCanvasOffset(clientX: number, clientY: number): { x: number; y: number } {
 		const rect = this.canvas.getBoundingClientRect();
+		const sx = rect.width > 0 ? this.canvas.width / rect.width : 1;
+		const sy = rect.height > 0 ? this.canvas.height / rect.height : 1;
 		return {
-			x: scaleByPixelRatio(clientX - rect.left),
-			y: scaleByPixelRatio(clientY - rect.top)
+			x: Math.floor((clientX - rect.left) * sx),
+			y: Math.floor((clientY - rect.top) * sy)
 		};
 	}
 

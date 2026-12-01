@@ -10,7 +10,10 @@ const config = {
 	preprocess: vitePreprocess(),
 	kit: {
 		// Docs site only: registry/ files import 'svelte-fluid' exactly as a consumer would.
-		alias: { 'svelte-fluid': 'src/lib/index.ts' },
+		alias: {
+			'svelte-fluid': 'src/lib/index.ts',
+			'svelte-fluid/engine': 'src/lib/engine.ts'
+		},
 		adapter: adapter({
 			pages: 'build',
 			assets: 'build',

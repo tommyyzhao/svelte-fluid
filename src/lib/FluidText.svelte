@@ -25,7 +25,7 @@
 	import { onMount } from 'svelte';
 	import Fluid from './Fluid.svelte';
 	import { measurePageColor } from './engine/css-color.js';
-	import { DISABLED_PERFORMANCE_STATE } from './engine/performance-governor.js';
+	import { forwardFluidHandle } from './engine/performance-governor.js';
 
 	let {
 		text,
@@ -61,7 +61,8 @@
 			return Math.max(text.length * 0.6, 1);
 		}
 		const canvas = new OffscreenCanvas(1, 1);
-		const ctx = canvas.getContext('2d')!;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return Math.max(text.length * 0.6, 1);
 		ctx.font = font;
 		const metrics = ctx.measureText(text);
 		const textW = metrics.width;
@@ -79,16 +80,7 @@
 		maskResolution
 	});
 
-	export const handle: FluidHandle = {
-		splat: (x, y, dx, dy, color) => inner?.handle.splat(x, y, dx, dy, color),
-		randomSplats: (count) => inner?.handle.randomSplats(count),
-		pause: () => inner?.handle.pause(),
-		resume: () => inner?.handle.resume(),
-		get isPaused() {
-			return inner?.handle.isPaused ?? true;
-		},
-		getPerformanceState: () => inner?.handle.getPerformanceState() ?? DISABLED_PERFORMANCE_STATE
-	};
+	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
 
 <div
