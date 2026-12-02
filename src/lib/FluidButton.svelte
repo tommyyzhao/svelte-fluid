@@ -33,6 +33,8 @@
 	import {
 		FLUID_BUTTON_VARIANTS,
 		buildFluidCssFilter,
+		frostFilter,
+		glassAlphaLayers,
 		motionProfile,
 		resolveFluidButtonPalette,
 		shapeBorderRadius,
@@ -48,6 +50,9 @@
 		shape = 'pill',
 		size = 'md',
 		motion = 'hover',
+		fluid = true,
+		glassAlpha,
+		frostiness,
 		palette = 'auto',
 		colors,
 		backColor,
@@ -138,16 +143,23 @@
 	const resolvedMotion = $derived(reducedMotion ? 'still' : motion);
 	const profile = $derived(motionProfile(resolvedMotion));
 	const resolvedPalette = $derived(resolveFluidButtonPalette(variant, palette, colors));
-	const resolvedFilter = $derived(buildFluidCssFilter(spec.filter, filter));
+	const filterOverride = $derived(frostFilter(frostiness, filter));
+	const resolvedFilter = $derived(buildFluidCssFilter(spec.filter, filterOverride));
+	const glassLayers = $derived(glassAlphaLayers(spec, glassAlpha));
 	const borderRadius = $derived(shapeBorderRadius(shape));
 	const containerShape = $derived(shapeToContainerShape(shape));
 
-	const isAlwaysLive = $derived(resolvedMotion === 'ambient' || resolvedMotion === 'energetic');
+	// Read once: flipping it live would mount/unmount engines mid-interaction.
+	// svelte-ignore state_referenced_locally
+	const fluidEnabled = fluid;
+	const isAlwaysLive = $derived(
+		fluidEnabled && (resolvedMotion === 'ambient' || resolvedMotion === 'energetic')
+	);
 	// Mount WebGL only when always-live or woken by hover, press, or keyboard focus.
-	const mountFluid = $derived(!disabled && (isAlwaysLive || fluidAwake));
+	const mountFluid = $derived(fluidEnabled && !disabled && (isAlwaysLive || fluidAwake));
 
-	const blurPx = $derived(filter?.blur ?? spec.filter.blur);
-	const backdropBlurPx = $derived(filter?.backdropBlur ?? spec.filter.backdropBlur);
+	const blurPx = $derived(filterOverride?.blur ?? spec.filter.blur);
+	const backdropBlurPx = $derived(filterOverride?.backdropBlur ?? spec.filter.backdropBlur);
 	const isBlurred = $derived(blurPx >= 2.5);
 
 	const liveOpacity = $derived.by(() => {
@@ -197,8 +209,10 @@
 		const hoverOpticalBoost = pressed ? 1.34 : hovered ? 1.24 : 1;
 		const strength = Math.max(0, Math.min(4.2, spec.bezel.strength * refractScale * hoverOpticalBoost));
 		const dispersion = Math.max(0, Math.min(1.15, resolvedGlassChromatic));
-		// True Liquid Glass (`backdropBlur <= 1`) stays crystal clear; frosted variants
-		// pre-blur after bezel displacement so edges stay crisp and seam-free.
+		// Light frost (<= 1.2px, the glass blob's ~0.7px) reads as clear glass, so it
+		// skips the extra feGaussianBlur pass the compositor would rerun every frame
+		// over the live backdrop. Heavier frost blurs after bezel displacement so the
+		// edges stay crisp and seam-free.
 		const innerBlur = backdropBlurPx > 1.2 ? Math.min(10, backdropBlurPx * 0.42) : 0;
 
 		const handle: BackdropGlassHandle | null = acquireBackdropGlassFilter(
@@ -265,7 +279,7 @@
 
 	function wakeFluid(deferred?: () => void) {
 		clearTimeout(sleepTimer);
-		if (reducedMotion || disabled) return;
+		if (reducedMotion || disabled || !fluidEnabled) return;
 		if (!fluidAwake) {
 			fluidAwake = true;
 			fluidReady = false;
@@ -466,12 +480,12 @@
 		[
 			`--fb-radius: ${borderRadius}`,
 			`--fb-text: ${active ? spec.activeTextColor : spec.textColor}`,
-			`--fb-bg: ${spec.surfaceBg}`,
+			`--fb-bg: ${glassLayers.surface}`,
 			`--fb-border: ${spec.borderColor}`,
 			`--fb-rim: ${spec.rimLight}`,
 			`--fb-rim-fill: ${spec.rimFill}`,
 			`--fb-sheen: ${spec.sheenColor}`,
-			`--fb-scrim: ${spec.scrimBg}`,
+			`--fb-scrim: ${glassLayers.scrim}`,
 			`--fb-shadow: ${spec.shadow}`,
 			`--fb-filter: ${resolvedFilter.filterCss}`,
 			`--fb-backdrop: ${resolvedBackdropFilter}`,

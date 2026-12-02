@@ -8,6 +8,8 @@ import {
 	FLUID_BUTTON_VARIANTS,
 	buildFluidCssFilter,
 	fluidButtonSnippet,
+	frostFilter,
+	glassAlphaLayers,
 	motionProfile,
 	resolveFluidButtonPalette,
 	shapeBorderRadius,
@@ -98,5 +100,30 @@ describe('fluid-button-presets', () => {
 		expect(rich).toContain('motion="ambient"');
 		expect(rich).toContain('palette="copper"');
 		expect(rich).toContain('filter={{ blur: 6, saturate: 0.5 }}');
+	});
+
+	it('frostiness drives backdrop and fluid blur while explicit filter fields win', () => {
+		expect(frostFilter(undefined, { blur: 2 })).toEqual({ blur: 2 });
+		expect(frostFilter(4)).toEqual({ backdropBlur: 4, blur: 1.52 });
+		expect(frostFilter(4, { blur: 0 })).toEqual({ backdropBlur: 4, blur: 0 });
+		expect(frostFilter(-3)).toEqual({ backdropBlur: 0, blur: 0 });
+		const css = buildFluidCssFilter(FLUID_BUTTON_VARIANTS.glass.filter, frostFilter(6));
+		expect(css.backdropFilterCss).toContain('blur(6px)');
+	});
+
+	it('glassAlpha becomes the single tint layer in the variant tint colour', () => {
+		const glass = FLUID_BUTTON_VARIANTS.glass;
+		expect(glassAlphaLayers(glass, undefined)).toEqual({ scrim: glass.scrimBg, surface: glass.surfaceBg });
+		expect(glassAlphaLayers(glass, 0.4)).toEqual({ scrim: 'rgba(255, 255, 255, 0.4)', surface: 'transparent' });
+		expect(glassAlphaLayers(glass, 3).scrim).toBe('rgba(255, 255, 255, 1)');
+		const primary = FLUID_BUTTON_VARIANTS.primary;
+		expect(glassAlphaLayers(primary, 0.5)).toEqual({ scrim: 'rgba(18, 16, 14, 0.5)', surface: primary.surfaceBg });
+	});
+
+	it('snippets carry the glass axes and the glass-only flag', () => {
+		const s = fluidButtonSnippet({ fluid: false, glassAlpha: 0.3, frostiness: 2 }, 'Copy');
+		expect(s).toContain('fluid={false}');
+		expect(s).toContain('glassAlpha={0.3}');
+		expect(s).toContain('frostiness={2}');
 	});
 });

@@ -29,7 +29,10 @@ export interface LiquidGlassOptics {
 	maxBezelPx?: number;
 	/** Refraction pull strength at the rim as a multiple of bezel width (0 = flat). */
 	strength: number;
-	/** Chromatic dispersion (0–1): red bends further than blue across the bezel. */
+	/**
+	 * Chromatic dispersion (0–1): blue bends further than red across the bezel,
+	 * as in real glass (higher index at shorter wavelengths).
+	 */
 	dispersion: number;
 	/** Optional soft backdrop Gaussian blur in CSS px (0 = crystal clear glass). */
 	blur?: number;
@@ -284,6 +287,23 @@ let scratchCtx: CanvasRenderingContext2D | null = null;
 let filterSeq = 0;
 const filterCache = new Map<string, FilterCacheEntry>();
 
+/**
+ * Baked displacement/mask PNGs keyed by geometry + bezel depth only. `strength`,
+ * `dispersion` and `blur` are plain filter attributes, so hover/press optics
+ * changes (which mint a new filter key) reuse the bake instead of re-running the
+ * per-pixel loop and two PNG encodes on the main thread. Bounded FIFO: entries
+ * are a few KB of data URL each.
+ */
+interface BakedLens {
+	mapUrl: string;
+	maskUrl: string;
+	/** Pull scale per unit `strength` before the min-dimension cap. */
+	depthPx: number;
+	minDim: number;
+}
+const BAKE_CACHE_LIMIT = 48;
+const bakeCache = new Map<string, BakedLens>();
+
 function svgEl<K extends keyof SVGElementTagNameMap>(
 	tag: K,
 	attrs: Record<string, string | number>
@@ -362,21 +382,26 @@ export function acquireBackdropGlassFilter(
 	const defs = getDefs();
 	if (!defs) return null;
 
-	const baked = buildBezelDisplacementData(
-		{ width: qw, height: qh, radius: qr, exponent: qExp },
-		{
-			bezelDepth: qDepth,
-			maxBezelPx: optics.maxBezelPx ?? 30,
-			strength: qStr,
-			dispersion: qDisp,
-			blur: qBlur
-		},
-		1
-	);
-
-	const mapUrl = encodePng(baked.width, baked.height, baked.data);
-	const maskUrl = encodePng(baked.width, baked.height, baked.mask);
-	if (!mapUrl || !maskUrl) return null;
+	const maxBezelPx = optics.maxBezelPx ?? 30;
+	const bakeKey = `${qw}x${qh}:r${qr}:e${qExp}:d${qDepth}:m${maxBezelPx}`;
+	let lens = bakeCache.get(bakeKey);
+	if (!lens) {
+		const baked = buildBezelDisplacementData(
+			{ width: qw, height: qh, radius: qr, exponent: qExp },
+			{ bezelDepth: qDepth, maxBezelPx, strength: 1, dispersion: 0 },
+			1
+		);
+		const mapUrl = encodePng(baked.width, baked.height, baked.data);
+		const maskUrl = encodePng(baked.width, baked.height, baked.mask);
+		if (!mapUrl || !maskUrl) return null;
+		const minDim = Math.min(qw, qh);
+		lens = { mapUrl, maskUrl, depthPx: Math.min(qDepth * minDim, maxBezelPx), minDim };
+		if (bakeCache.size >= BAKE_CACHE_LIMIT) bakeCache.delete(bakeCache.keys().next().value!);
+		bakeCache.set(bakeKey, lens);
+	}
+	const { mapUrl, maskUrl } = lens;
+	// Same formula as buildBezelDisplacementData's `scale`, with the real strength.
+	const baked = { scale: Math.max(0.5, Math.min(lens.depthPx * qStr, lens.minDim * 0.62)) };
 
 	const id = `sf-lg-${++filterSeq}`;
 	const filter = svgEl('filter', {
@@ -415,10 +440,11 @@ export function acquireBackdropGlassFilter(
 	// rectangular filter-region bounds can never be pulled inward as red/cyan seams.
 	let refractedResult = 'refract';
 	if (qDisp > 0.04) {
+		// Blue refracts most, red least (normal dispersion of real glass).
 		const spread = qDisp * 0.34;
-		const scaleR = baked.scale * (1 + spread);
+		const scaleR = baked.scale * (1 - spread);
 		const scaleG = baked.scale;
-		const scaleB = baked.scale * (1 - spread);
+		const scaleB = baked.scale * (1 + spread);
 
 		filter.appendChild(
 			svgEl('feDisplacementMap', {

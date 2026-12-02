@@ -23,6 +23,7 @@
 	import { presetUsageSnippet, presetScaffoldSnippet, configValueLiteral } from './presetSnippet.js';
 	import { parsePresetParam, presetToEditorState } from './presetTransfer.js';
 	import CopyButton from './CopyButton.svelte';
+	import IconAction from './IconAction.svelte';
 
 	let {
 		paperColor,
@@ -586,6 +587,7 @@
 		<div class="mode-tabs" role="tablist" aria-label="Playground mode">
 			{#each (['fluid', 'flow', 'reveal', 'sticky', 'distortion'] as PlaygroundMode[]) as m (m)}
 				<FluidButton
+					fluid={false}
 					variant={mode === m && !presetView ? 'primary' : 'subtle'}
 					shape="pill"
 					size="xs"
@@ -633,6 +635,7 @@
 			<div class="quick-chips" role="group" aria-label="Quick styles">
 				{#each Object.keys(QUICK_PRESETS) as name (name)}
 					<FluidButton
+						fluid={false}
 						variant={activeQuick === name ? 'paper' : 'subtle'}
 						shape="pill"
 						size="xs"
@@ -643,15 +646,7 @@
 						{name}
 					</FluidButton>
 				{/each}
-				<FluidButton
-					variant="secondary"
-					shape="pill"
-					size="xs"
-					motion="hover"
-					onclick={() => applyQuickPreset('Default', undefined, false)}
-				>
-					Reset
-				</FluidButton>
+				<IconAction icon="reset" label="Reset to defaults" onclick={() => applyQuickPreset('Default', undefined, false)} />
 			</div>
 		</div>
 	</div>
@@ -875,6 +870,7 @@
 						</p>
 						<div class="flow-cta-row">
 							<FluidButton
+								fluid={false}
 								variant="secondary"
 								shape="pill"
 								size="xs"
@@ -887,6 +883,7 @@
 								Edit Custom FlowConfig
 							</FluidButton>
 							<FluidButton
+								fluid={false}
 								variant={showFullRecipe ? 'paper' : 'subtle'}
 								shape="pill"
 								size="xs"

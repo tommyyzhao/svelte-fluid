@@ -975,10 +975,11 @@ export const glassShaderSource: string = `
         vec4 c = layerScene(clamp(uv + disp, 0.0, 1.0));
         vec4 d = layerScene(clamp(uv + disp - s * 0.5, 0.0, 1.0));
         vec4 e = layerScene(clamp(uv + disp - s, 0.0, 1.0));
+        // Blue samples furthest along the refraction, red least (normal dispersion).
         return vec4(
-            (a.r * 0.6 + b.r * 0.4),
+            (d.r * 0.4 + e.r * 0.6),
             (b.g * 0.25 + c.g * 0.5 + d.g * 0.25),
-            (d.b * 0.4 + e.b * 0.6),
+            (a.b * 0.6 + b.b * 0.4),
             (a.a + b.a + c.a + d.a + e.a) * 0.2
         );
     }
