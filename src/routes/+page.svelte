@@ -26,6 +26,7 @@
 	import { presetUsageSnippet, presetScaffoldSnippet } from './components/presetSnippet.js';
 	import Card from './components/Card.svelte';
 	import CopyButton from './components/CopyButton.svelte';
+	import IconAction from './components/IconAction.svelte';
 	import Playground from './components/Playground.svelte';
 	import SiteNav from './components/SiteNav.svelte';
 	import {
@@ -165,26 +166,18 @@
 						<strong>TeslaValve</strong> · pulsed flame-salt emission · move cursor to stir
 					</span>
 					<div class="hero-meta-actions">
-						<FluidButton
-							variant="secondary"
-							shape="pill"
-							size="xs"
-							motion="hover"
+						<IconAction
+							icon="playground"
+							label="Open TeslaValve in playground"
 							onclick={() => playground?.openFlowScene('TeslaValve', true)}
-						>
-							Playground
-						</FluidButton>
-						<FluidButton
-							variant={heroShowCode ? 'paper' : 'subtle'}
-							shape="pill"
-							size="xs"
-							motion="hover"
+						/>
+						<IconAction
+							icon="code"
+							label={heroShowCode ? 'Hide TeslaValve code' : 'View TeslaValve code'}
 							active={heroShowCode}
+							expanded={heroShowCode}
 							onclick={() => (heroShowCode = !heroShowCode)}
-							aria-expanded={heroShowCode}
-						>
-							{heroShowCode ? 'Hide code' : 'Code'}
-						</FluidButton>
+						/>
 					</div>
 				</div>
 
@@ -480,25 +473,14 @@
 				<div class="button-showcase-foot">
 					<span>Ten built-in material &amp; filter variants, five shapes, full native button &amp; link semantics.</span>
 					<div class="card-actions">
-						<FluidButton
-							variant="secondary"
-							shape="pill"
-							size="xs"
-							motion="hover"
-							href="{base}/docs/components#fluidbutton"
-						>
-							Docs
-						</FluidButton>
-						<FluidButton
-							variant={buttonShowCode ? 'paper' : 'subtle'}
-							shape="pill"
-							size="xs"
-							motion="hover"
+						<IconAction icon="docs" label="FluidButton docs" href="{base}/docs/components#fluidbutton" />
+						<IconAction
+							icon="code"
+							label={buttonShowCode ? 'Hide FluidButton code' : 'View FluidButton code'}
 							active={buttonShowCode}
+							expanded={buttonShowCode}
 							onclick={() => (buttonShowCode = !buttonShowCode)}
-						>
-							{buttonShowCode ? 'Hide code' : 'Code'}
-						</FluidButton>
+						/>
 					</div>
 				</div>
 				{#if buttonShowCode}

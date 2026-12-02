@@ -7,7 +7,7 @@
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import type { Snippet } from 'svelte';
-	import { FluidButton } from '$lib/index.js';
+	import IconAction from './IconAction.svelte';
 	import CopyButton from './CopyButton.svelte';
 
 	let {
@@ -77,31 +77,16 @@
 			{#if onCustomize || snippet}
 				<div class="card-actions">
 					{#if onCustomize}
-						<FluidButton
-							variant="secondary"
-							shape="pill"
-							size="xs"
-							motion="hover"
-							onclick={onCustomize}
-							aria-label="Open {title} in playground"
-							title="Open in playground"
-						>
-							Playground
-						</FluidButton>
+						<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
 					{/if}
 					{#if snippet}
-						<FluidButton
-							variant={showCode ? 'paper' : 'subtle'}
-							shape="pill"
-							size="xs"
-							motion="hover"
+						<IconAction
+							icon="code"
+							label={showCode ? `Hide ${title} code` : `View ${title} code`}
 							active={showCode}
+							expanded={showCode}
 							onclick={() => (showCode = !showCode)}
-							aria-expanded={showCode}
-							aria-label={showCode ? 'Hide code' : 'View code'}
-						>
-							{showCode ? 'Hide code' : 'Code'}
-						</FluidButton>
+						/>
 					{/if}
 				</div>
 			{/if}

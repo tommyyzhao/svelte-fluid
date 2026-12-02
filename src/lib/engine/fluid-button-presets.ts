@@ -177,12 +177,14 @@ export const FLUID_BUTTON_VARIANTS: Record<FluidButtonVariant, FluidButtonVarian
 		scrimBg: 'rgba(255, 255, 255, 0.03)',
 		shadow:
 			'0 5px 22px rgba(20, 18, 16, 0.14), 0 1px 3px rgba(20, 18, 16, 0.1), inset 0 1.5px 0 rgba(255, 255, 255, 0.82), inset 0 -1.5px 4px rgba(20, 18, 16, 0.15)',
-		filter: { blur: 0, saturate: 1.12, brightness: 1.06, contrast: 1.04, opacity: 0.78, backdropBlur: 0, hueRotate: 0 },
-		bezel: { depth: 0.42, maxPx: 32, strength: 2.7, dispersion: 0.86, backdropGain: 0.06 },
+		// Calibrated toward a clear "glass blob": ~0.7px frost, a slimmer refracting
+		// band and gentler chromatic aberration so icons read crisp through the centre.
+		filter: { blur: 0, saturate: 1.12, brightness: 1.06, contrast: 1.04, opacity: 0.78, backdropBlur: 0.7, hueRotate: 0 },
+		bezel: { depth: 0.32, maxPx: 30, strength: 2.3, dispersion: 0.62, backdropGain: 0.06 },
 		restOpacity: 0.5,
 		glassRefraction: 0.86,
 		glassReflectivity: 0.34,
-		glassChromatic: 0.72,
+		glassChromatic: 0.5,
 		glassThickness: 0.18,
 		curl: 30,
 		viscosity: 0.008,
@@ -565,6 +567,35 @@ export function motionProfile(motion: FluidButtonMotion): {
 	}
 }
 
+/**
+ * Fold `frostiness` (one blur axis, CSS px) into filter overrides: it sets the
+ * backdrop blur and a proportional fluid blur, while explicit `filter` fields win.
+ */
+export function frostFilter(frostiness: number | undefined, filter?: FluidButtonFilter): FluidButtonFilter | undefined {
+	if (frostiness == null || !Number.isFinite(frostiness)) return filter;
+	const f = Math.max(0, frostiness);
+	return { backdropBlur: f, blur: Number((f * 0.38).toFixed(2)), ...filter };
+}
+
+/**
+ * `glassAlpha` as the single tint layer between the fluid and the label (the
+ * scrim), in the variant's tint colour. Transparent variants drop their surface
+ * tint so alpha is the only tint; opaque bodies keep their solid surface.
+ */
+export function glassAlphaLayers(
+	spec: Pick<FluidButtonVariantSpec, 'scrimBg' | 'surfaceBg' | 'transparent'>,
+	glassAlpha: number | undefined
+): { scrim: string; surface: string } {
+	if (glassAlpha == null || !Number.isFinite(glassAlpha)) return { scrim: spec.scrimBg, surface: spec.surfaceBg };
+	const a = Math.max(0, Math.min(1, glassAlpha));
+	const m = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(spec.scrimBg);
+	const rgb = m ? `${m[1]}, ${m[2]}, ${m[3]}` : '255, 255, 255';
+	return {
+		scrim: `rgba(${rgb}, ${Number(a.toFixed(3))})`,
+		surface: spec.transparent ? 'transparent' : spec.surfaceBg
+	};
+}
+
 /** Merge variant default filter with consumer overrides into a CSS `filter` string. */
 export function buildFluidCssFilter(base: Required<FluidButtonFilter>, override?: FluidButtonFilter): {
 	filterCss: string;
@@ -624,6 +655,9 @@ export function fluidButtonSnippet(
 		| 'glassRefraction'
 		| 'glassChromatic'
 		| 'glassReflectivity'
+		| 'glassAlpha'
+		| 'frostiness'
+		| 'fluid'
 		| 'curl'
 		| 'viscosity'
 		| 'bloom'
@@ -636,6 +670,9 @@ export function fluidButtonSnippet(
 	if (opts.size && opts.size !== 'md') attrs.push(`size="${opts.size}"`);
 	if (opts.motion && opts.motion !== 'hover') attrs.push(`motion="${opts.motion}"`);
 	if (opts.palette && opts.palette !== 'auto') attrs.push(`palette="${opts.palette}"`);
+	if (opts.fluid === false) attrs.push('fluid={false}');
+	if (opts.glassAlpha !== undefined) attrs.push(`glassAlpha={${Number(opts.glassAlpha.toFixed(2))}}`);
+	if (opts.frostiness !== undefined) attrs.push(`frostiness={${Number(opts.frostiness.toFixed(1))}}`);
 	if (opts.glassRefraction !== undefined) attrs.push(`glassRefraction={${Number(opts.glassRefraction.toFixed(2))}}`);
 	if (opts.glassReflectivity !== undefined)
 		attrs.push(`glassReflectivity={${Number(opts.glassReflectivity.toFixed(2))}}`);

@@ -46,10 +46,11 @@
 
 <div class="preset-ref">
 	<div class="preset-ref-actions">
-		<FluidButton variant="secondary" shape="pill" size="sm" motion="hover" href="{base}/?preset={id}#playground">
+		<FluidButton fluid={false} variant="secondary" shape="pill" size="sm" motion="hover" href="{base}/?preset={id}#playground">
 			Open in Playground →
 		</FluidButton>
 		<FluidButton
+			fluid={false}
 			variant={showCode ? 'paper' : 'subtle'}
 			shape="pill"
 			size="sm"

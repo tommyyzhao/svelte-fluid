@@ -35,6 +35,7 @@
 </script>
 
 <FluidButton
+	fluid={false}
 	{variant}
 	{shape}
 	size="icon"
