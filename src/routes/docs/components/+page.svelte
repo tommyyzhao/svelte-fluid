@@ -14,7 +14,15 @@ ${SCRIPT_CLOSE}
 
 <FluidButton variant="primary" motion="ambient">Get started</FluidButton>
 <FluidButton variant="secondary">Washed-out secondary</FluidButton>
-<FluidButton variant="frosted" shape="squircle">Frosted glass</FluidButton>`;
+<FluidButton variant="frosted" shape="squircle">Frosted glass</FluidButton>
+
+<!-- Icon glass blob: no WebGL, the icon shows what it does -->
+<FluidButton fluid={false} shape="circle" size="icon" aria-label="Play">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
+</FluidButton>
+
+<!-- Text on glass: raise glassAlpha for legibility, frostiness for a softer backdrop -->
+<FluidButton glassAlpha={0.4} frostiness={4}>Continue</FluidButton>`;
 	const INK_EXAMPLE = `${SCRIPT_OPEN}
   import { InkPaper } from 'svelte-fluid';
 ${SCRIPT_CLOSE}
@@ -419,6 +427,10 @@ ${SCRIPT_CLOSE}
 	<FluidButton variant="secondary">Washed-out</FluidButton>
 	<FluidButton variant="frosted" shape="squircle" motion="ambient">Frosted</FluidButton>
 	<FluidButton variant="prismatic" palette="copper" motion="ambient">Prismatic</FluidButton>
+	<FluidButton fluid={false} shape="circle" size="icon" aria-label="Play" title="Play">
+		<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
+	</FluidButton>
+	<FluidButton glassAlpha={0.4} frostiness={4}>Continue</FluidButton>
 </div>
 
 <pre><code>{FLUID_BTN_EXAMPLE}</code></pre>
@@ -431,11 +443,24 @@ ${SCRIPT_CLOSE}
 		<tr><td><code>size</code></td><td><code>FluidButtonSize</code></td><td><code>'md'</code></td><td><code>'xs' | 'sm' | 'md' | 'lg' | 'icon'</code></td></tr>
 		<tr><td><code>motion</code></td><td><code>FluidButtonMotion</code></td><td><code>'hover'</code></td><td><code>'hover'</code> (calm at rest, wakes on pointer), <code>'ambient'</code>, <code>'energetic'</code>, or <code>'still'</code>.</td></tr>
 		<tr><td><code>palette</code></td><td><code>FluidButtonPalette</code></td><td><code>'auto'</code></td><td><code>'auto' | 'amber' | 'copper' | 'ocean' | 'aurora' | 'sunset' | 'monochrome' | 'prismatic'</code></td></tr>
-		<tr><td><code>filter</code></td><td><code>FluidButtonFilter</code></td><td>variant default</td><td>Composable overrides: <code>blur</code>, <code>saturate</code>, <code>brightness</code>, <code>contrast</code>, <code>opacity</code>, <code>backdropBlur</code>, <code>hueRotate</code>.</td></tr>
+		<tr><td><code>filter</code></td><td><code>FluidButtonFilter</code></td><td>variant default</td><td>Composable overrides: <code>blur</code>, <code>saturate</code>, <code>brightness</code>, <code>contrast</code>, <code>opacity</code>, <code>backdropBlur</code>, <code>hueRotate</code>. Explicit fields win over <code>frostiness</code>.</td></tr>
+		<tr><td><code>glassAlpha</code></td><td><code>number</code></td><td>variant tint</td><td>Glass alpha (0–1): opacity of the single tint over everything seen through the lens, under the label. Raise it (≈0.3–0.5) when text sits on the button; keep it low (≈0.1) for icon and visual glass blobs.</td></tr>
+		<tr><td><code>frostiness</code></td><td><code>number</code></td><td>variant frost</td><td>Frost blur in CSS px. One axis for the backdrop blur, the lens's post-refraction frost and the fluid blur. <code>0</code> is clear glass; the <code>glass</code> variant ships at 0.7.</td></tr>
+		<tr><td><code>glassChromatic</code></td><td><code>number</code></td><td>variant default</td><td>Chromatic aberration (0 = off). Blue refracts further than red, as in real glass. Scaled to the button so <code>xs</code> and <code>lg</code> fringe alike.</td></tr>
+		<tr><td><code>glassRefraction</code></td><td><code>number</code></td><td>variant default</td><td>Bezel refraction strength; swells on hover and press.</td></tr>
+		<tr><td><code>fluid</code></td><td><code>boolean</code></td><td><code>true</code></td><td><code>false</code> keeps the liquid-glass lens, rim, sheen and resting wash but never creates a WebGL engine. Use it for dense UIs (toolbars, card actions) where dozens of live surfaces would cost frame time. Read at mount.</td></tr>
 		<tr><td><code>href</code></td><td><code>string</code></td><td>—</td><td>Renders a native <code>&lt;a&gt;</code> link instead of <code>&lt;button&gt;</code>.</td></tr>
 		<tr><td><code>active</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Selected / pressed state for tabs, toggles, and filter chips.</td></tr>
 	</tbody>
 </table>
+
+<h3 id="liquid-design">Liquid Design: show, don't tell</h3>
+<ul>
+	<li><strong>Prefer glass blobs with a visual.</strong> An icon, SVG, thumbnail or the live fluid itself says what the button does. Use <code>shape="circle"</code> or <code>"squircle"</code> with <code>size="icon"</code>, a low <code>glassAlpha</code> and an <code>aria-label</code>/<code>title</code> carrying the words. Save text-only buttons for actions no icon conveys unambiguously (primary calls to action, destructive confirmations).</li>
+	<li><strong>Text needs alpha.</strong> When a label sits on the glass, raise <code>glassAlpha</code> (or use <code>subtle</code>/<code>paper</code>/<code>frosted</code>) so it stays legible over any backdrop. Frost helps too: <code>frostiness</code> softens busy content behind the label.</li>
+	<li><strong>Spend the fluid where it's seen.</strong> Keep live fluid for a few hero actions. For repeated utility actions pass <code>fluid={'{false}'}</code>: same glass, zero WebGL.</li>
+	<li><strong>Clear by default.</strong> The <code>glass</code> variant ships near-clear (frost 0.7 px, modest chromatic aberration) so the backdrop and icons read crisp through the centre while the bezel bends.</li>
+</ul>
 
 <!-- ============================================================ -->
 <h2 id="liquidbutton">&lt;LiquidButton&gt;</h2>

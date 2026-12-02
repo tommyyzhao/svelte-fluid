@@ -595,6 +595,27 @@ export interface FluidButtonProps
 	size?: FluidButtonSize;
 	/** Fluid motion behavior. Default `'hover'` (calm at rest, wakes on pointer). */
 	motion?: FluidButtonMotion;
+	/**
+	 * Run the WebGL fluid inside the lens. Default `true`. `false` keeps the
+	 * liquid-glass bezel lens, rim, sheen, resting liquid wash and CSS click ring
+	 * but never creates a fluid engine: for dense UIs (toolbars, card actions)
+	 * where dozens of live surfaces would cost frame time. Read at mount.
+	 */
+	fluid?: boolean;
+	/**
+	 * Glass alpha: opacity (0–1) of the glass tint laid over everything seen
+	 * through the lens (backdrop and fluid), under the label. Raise it when text
+	 * sits on the button; keep it low for icon / visual "glass blob" buttons.
+	 * Default: the variant's own tint.
+	 */
+	glassAlpha?: number;
+	/**
+	 * Frostiness in CSS px of blur: one axis that drives the backdrop blur, the
+	 * lens's post-refraction frost and the fluid blur together. `0` is clear
+	 * glass. Explicit `filter.backdropBlur` / `filter.blur` still win.
+	 * Default: the variant's own frost.
+	 */
+	frostiness?: number;
 	/** Dye color scheme, or `'auto'` to follow the variant. Default `'auto'`. */
 	palette?: FluidButtonPalette;
 	/** Custom 0–1 RGB splat colors overriding `palette`. */
