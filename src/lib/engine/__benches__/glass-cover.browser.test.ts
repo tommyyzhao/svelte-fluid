@@ -3,8 +3,7 @@ import { commands } from 'vitest/browser';
 import { FluidEngine, _setContextTier } from '../FluidEngine.js';
 import type { FBO } from '../internal-types.js';
 import type { FluidConfig } from '../types.js';
-import { LAVA_LAMP_CONFIG } from '../../presets/registry.js';
-import { getTuning } from '../../../routes/test/tesla-valve/tunings.js';
+import { LAVA_LAMP_CONFIG, TESLA_VALVE_CONFIG } from '../../presets/registry.js';
 
 interface Harness {
 	gl: WebGL2RenderingContext;
@@ -41,7 +40,7 @@ function read(h: Harness) {
 it('preserves analytic glass and SVG no-SDF fallback display bytes', async () => {
 	for (const [name, config] of [
 		['lava', LAVA_LAMP_CONFIG],
-		['fallback', { ...getTuning('flame-jet').config, glass: true, glassThickness: 0.04, glassRefraction: 0.4, glassReflectivity: 0.12, glassChromatic: 0.15 }]
+		['fallback', { ...TESLA_VALVE_CONFIG, glass: true, glassThickness: 0.04, glassRefraction: 0.4, glassReflectivity: 0.12, glassChromatic: 0.15 }]
 	] as const) {
 		const { engine, h } = setup(config);
 		const sdf = h.containerSdf;
@@ -59,7 +58,7 @@ it('SVG cover preserves physics, cuts out walls, survives own/shared toggles and
 	if (import.meta.env.SVELTE_FLUID_SHOTS_EXTRA === 'glass-baseline') return;
 	for (const tier of ['own', 'shared'] as const) {
 		_setContextTier(tier);
-		const config: FluidConfig = { ...getTuning('flame-jet').config, transparent: true, initialSplatCount: 0, flow: { scalarFields: [{ name: 'temperature' }] }, glass: true };
+		const config: FluidConfig = { ...TESLA_VALVE_CONFIG, transparent: true, initialSplatCount: 0, flow: { scalarFields: [{ name: 'temperature' }] }, glass: true };
 		const { engine, h } = setup(config);
 		try {
 			expect(h.containerSdf).not.toBeNull();

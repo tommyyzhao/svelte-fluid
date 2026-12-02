@@ -21,10 +21,10 @@ const browserProject = defineProject({
 		exclude: [
 			'dist/**',
 			'.svelte-kit/**',
-			// Slow measurement-only bench: opt in with SVELTE_FLUID_GPU_BENCH=1.
+			// Slow measurement-only benches: opt in with SVELTE_FLUID_GPU_BENCH=1.
 			...(process.env.SVELTE_FLUID_GPU_BENCH
 				? []
-				: ['**/pressure-residual.browser.test.ts', '**/gpu-budget.browser.test.ts', '**/dpr-shots.browser.test.ts', '**/surface-shots.browser.test.ts', '**/surface-gpu.browser.test.ts', '**/dropzone-shots.browser.test.ts', '**/caustics-shots.browser.test.ts', '**/dropzone-gpu.browser.test.ts', '**/enamel-shots.browser.test.ts', '**/enamel-gpu.browser.test.ts', '**/shared-present.browser.test.ts', '**/paper-valve.browser.test.ts', '**/flow-conservation.browser.test.ts', '**/flame-jet.browser.test.ts', '**/distortion-fields.browser.test.ts'])
+				: ['**/pressure-residual.browser.test.ts', '**/shared-present.browser.test.ts', '**/distortion-fields.browser.test.ts'])
 		],
 		env: {
 			// Explicit local Chrome remains a hardware gate, not a software skip run.

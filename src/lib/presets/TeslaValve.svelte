@@ -4,21 +4,21 @@
   Visual intent: a pulsed flame-salt jet through a passive Tesla-valve-like
   channel. Copper, potassium and sodium salts cycle through the inlet, glow as
   thermal emission, and cold isothermal walls remove heat (not salt). The
-  channel is black on white walls under a glass cover.
+  channel is black under a glass cover, while the surrounding walls default to
+  transparent so the valve sits seamlessly on any page surface.
 
   Honest note: this is a live incompressible throughflow visualization. It
   shows plausible routing, separation, and pocket recirculation cues, but it
   does not compute a reverse/forward pressure-drop ratio or real valve
   rectification.
 
-  The pinned configuration lives in `registry.ts` (TESLA_VALVE_CONFIG); see
-  that file, ADR-0040 and ADR-0132 — the even-odd svgPath channel container,
-  the pulsed salt source and the emission overlay are defined there.
+  The pinned configuration lives in `registry.ts` (TESLA_VALVE_CONFIG).
 
-  White walls need markup: the canvas is transparent and an SVG of the channel
-  sits under it. The nozzle matches the pipe mouth only at 3:1, so the stage
-  letterboxes inside the frame. `class`, `style`, `width` and `height` apply to
-  the frame, which fills its parent by default.
+  Transparent outer walls around a black channel need markup: the canvas is
+  transparent and an SVG of the channel sits under it. The nozzle matches the
+  pipe mouth only at 3:1, so the stage letterboxes inside the frame. `class`,
+  `style`, `width` and `height` apply to the frame, which fills its parent by
+  default.
 -->
 
 <script lang="ts" module>
@@ -45,11 +45,13 @@
 		pointerInput = true,
 		splatOnHover = true,
 		'aria-label': ariaLabel,
-		backColor
+		backColor,
+		wallColor
 	}: TeslaValveProps = $props();
 
 	const valve = TESLA_VALVE_CONFIG.containerShape as { d: string; viewBox: [number, number, number, number] };
-	const wall = $derived(backColor ?? TESLA_VALVE_CONFIG.backColor!);
+	const channel = $derived(backColor ?? TESLA_VALVE_CONFIG.backColor!);
+	const resolvedWall = $derived(wallColor ?? TESLA_VALVE_FRAME.wallColor);
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
 
 	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
@@ -57,7 +59,7 @@
 
 <div
 	class={className}
-	style:--tv-wall={TESLA_VALVE_FRAME.wallColor}
+	style:--tv-wall={resolvedWall}
 	style:--tv-aspect={TESLA_VALVE_FRAME.aspect}
 	style:width={width != null ? `${width}px` : undefined}
 	style:height={height != null ? `${height}px` : undefined}
@@ -66,7 +68,7 @@
 >
 	<div class="tv-stage">
 		<svg viewBox={valve.viewBox.join(' ')} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-			<path d={valve.d} fill="rgb({wall.r} {wall.g} {wall.b})" fill-rule="evenodd" />
+			<path d={valve.d} fill="rgb({channel.r} {channel.g} {channel.b})" fill-rule="evenodd" />
 		</svg>
 		<Fluid
 			bind:this={inner}

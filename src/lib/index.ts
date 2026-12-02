@@ -15,10 +15,13 @@ export { default as FluidStick } from './FluidStick.svelte';
 
 export { default as FluidText } from './FluidText.svelte';
 
+export { default as FluidButton } from './FluidButton.svelte';
+
 // Interface primitives on the shared WebGL2 host. Without
 // WebGL2 each falls back to a plain native control.
 export { default as InkPaper } from './InkPaper.svelte';
 
+/** @deprecated Prefer `<FluidButton>` for liquid-glass fluid buttons. */
 export { default as LiquidButton } from './LiquidButton.svelte';
 
 export { default as LiquidSegmented } from './LiquidSegmented.svelte';
@@ -78,6 +81,13 @@ export type {
 	FluidDistortionProps,
 	FluidStickProps,
 	FluidTextProps,
+	FluidButtonVariant,
+	FluidButtonShape,
+	FluidButtonSize,
+	FluidButtonMotion,
+	FluidButtonPalette,
+	FluidButtonFilter,
+	FluidButtonProps,
 	InkBrush,
 	InkPaperProps,
 	LiquidTone,

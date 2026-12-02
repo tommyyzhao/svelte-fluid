@@ -55,7 +55,7 @@
 	}: FluidBackgroundProps = $props();
 
 	const MASK_RES = 512;
-	const THROTTLE_MS = 80;
+	const THROTTLE_MS = 100;
 
 	let contentEl: HTMLDivElement | undefined = $state(undefined);
 	let shape: ContainerShape | null = $state(null);
@@ -82,13 +82,14 @@
 		const pad = excludePad;
 		const r = excludeRadius;
 
+		const q = (n: number) => Math.round(n / 2) * 2;
 		let d = `M0,0H${vw}V${vh}H0Z`;
 		const els = contentEl.querySelectorAll(excludeSelector);
 		for (const el of els) {
 			const b = el.getBoundingClientRect();
 			if (b.bottom < -pad || b.top > vh + pad || b.right < -pad || b.left > vw + pad)
 				continue;
-			d += rrPath(b.left - pad, b.top - pad, b.width + pad * 2, b.height + pad * 2, r + pad);
+			d += rrPath(q(b.left - pad), q(b.top - pad), q(b.width + pad * 2), q(b.height + pad * 2), r + pad);
 		}
 		return d;
 	}

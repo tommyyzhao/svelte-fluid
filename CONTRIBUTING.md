@@ -19,7 +19,6 @@ caused real bugs.
 
 1. **bun-first.** No npm, pnpm or yarn for dev. Helper one-shots use `bun -e`.
    `prepack` running `node scripts/check-public-declarations.mjs` is the only exception.
-   See [ADR 0001](dev-docs/decisions/0001-bun-and-uv-only-tooling.md).
 2. **Svelte 5 runes only.** Use `$props`, `$state`, `$derived`,
    `$effect`, `$bindable`, `untrack`. Never `export let`, never `$:`,
    never Svelte 4 stores. The whole component model is built around
@@ -28,10 +27,9 @@ caused real bugs.
    project uses `moduleResolution: NodeNext` which requires explicit
    extensions: write `import { X } from './foo.js'` even when `foo`
    is `foo.ts`. The single most common contribution footgun.
-4. **Engine changes require an ADR.** If your change touches anything
-   in `src/lib/engine/` beyond a tuning value or a comment, write a
-   new ADR in [`dev-docs/decisions/`](dev-docs/decisions/) first explaining the *why*. Use the
-   existing ADRs as a template.
+4. **Explain non-obvious engine decisions.** If your change alters solver
+   semantics, shader math, or WebGL lifecycle in `src/lib/engine/`, explain
+   the *why* clearly in code comments and your PR description.
 5. **No new runtime dependencies.** The peer dep on `svelte ^5` is
    the only allowed runtime dep. Devtime additions are fine but flag
    them in the PR.
@@ -45,8 +43,9 @@ bun install            # populates node_modules + bun.lock
 bun run dev            # demo playground at http://localhost:5173
 ```
 
-The demo at `src/routes/+page.svelte` mounts 29 instances (1 hero + 28 lazy) across its
-sections. Use it to verify any change interactively.
+The demo at `src/routes/+page.svelte` showcases the hero simulation, interactive
+presets, container shapes, liquid glass buttons, and the live playground. Use it
+to verify any change interactively.
 
 ## Repository layout
 
@@ -55,11 +54,14 @@ svelte-fluid/
 ├── src/
 │   ├── lib/                       ← the publishable library (becomes dist/)
 │   │   ├── Fluid.svelte           ← thin Svelte 5 wrapper
+│   │   ├── FluidButton.svelte     ← native liquid-glass fluid button
 │   │   ├── index.ts               ← public Svelte + engine re-exports
 │   │   ├── engine.ts              ← standalone Svelte-free engine entry
 │   │   ├── experimental.ts        ← experimental LiquidEngine / stepped entry
 │   │   └── engine/                ← framework-agnostic engine
 │   │       ├── FluidEngine.ts     ← the class
+│   │       ├── gl-host.ts         ← shared WebGL2 context & program cache
+│   │       ├── liquid-glass.ts    ← optical liquid-glass bezel SVG filter
 │   │       ├── shaders.ts         ← GLSL source strings
 │   │       ├── gl-utils.ts        ← compileShader, FBO helpers, blit, ...
 │   │       ├── dithering.ts       ← inlined LDR_LLL1_0.png
@@ -68,17 +70,15 @@ svelte-fluid/
 │   │       ├── internal-types.ts  ← ResolvedConfig, FBO, ExtInfo (internal)
 │   │       ├── engine-types.ts    ← FluidConfig, FluidHandle, ... (Svelte-free)
 │   │       └── types.ts           ← component props + engine-types re-export
-│   ├── routes/                    ← SvelteKit demo app
+│   ├── routes/                    ← SvelteKit demo & docs site
 │   │   ├── +layout.svelte
 │   │   ├── +page.svelte
+│   │   ├── docs/
 │   │   └── components/
 │   ├── app.html
 │   └── app.d.ts
-├── dev-docs/                      ← contributor & maintainer docs
-│   ├── architecture.md            ← system design, module boundaries
-│   ├── porting-notes.md           ← upstream symbol map
-│   └── decisions/                 ← architectural decision records
 ├── CONTRIBUTING.md                ← you are here
+├── CLAUDE.md                      ← architecture invariants & agent guide
 ├── README.md                      ← consumer-facing docs
 ├── CHANGELOG.md                   ← version history
 ├── LICENSE                        ← MIT
@@ -97,9 +97,8 @@ svelte-fluid/
 3. Add a default value in `DEFAULTS` in `FluidEngine.ts`.
 4. Add a line in `resolveConfig` mapping the camelCase prop to the
    SCREAMING_CASE internal name.
-5. Decide which **bucket** the field belongs to (see
-   [ADR 0005](dev-docs/decisions/0005-hot-update-buckets.md)) and update
-   `FluidEngine.setConfig` if needed.
+5. Decide which **bucket** the field belongs to (see the 4-bucket system in
+   [`CLAUDE.md`](CLAUDE.md)) and update `FluidEngine.setConfig` if needed.
 6. Add the prop to the destructure in `Fluid.svelte` and to the
    `buildConfig()` return. **Do not skip this** — because `FluidProps extends
    FluidConfig`, an unforwarded prop still type-checks but silently falls into
@@ -116,13 +115,12 @@ svelte-fluid/
    string — keep the same precision qualifiers and varyings as the
    original or things will break.
 2. Run `bun run dev` and verify the demo still renders.
-3. Read [`dev-docs/porting-notes.md`](dev-docs/porting-notes.md) before changing
-   anything if you haven't already.
+3. Run `bun run verify` so hardware WebGL2 browser tests confirm shader compilation
+   and invariants across WebGL2 pipelines.
 
 ### Touch the engine
 
-1. Read [`dev-docs/architecture.md`](dev-docs/architecture.md) and
-   [`dev-docs/porting-notes.md`](dev-docs/porting-notes.md).
+1. Read [`CLAUDE.md`](CLAUDE.md) for architecture invariants and module boundaries.
 2. Make changes incrementally and run `bun run check` after each one.
 3. Verify the demo (especially the controls instance) still behaves
    correctly across all four hot-update buckets.
@@ -222,8 +220,6 @@ checks in a real browser:
 - Prettier handles formatting (run with `bunx prettier --write .`).
 - Comments explain *why*, not *what*. The shader code does enough
   *what*.
-- Keep ports of `script.js` mechanical — see
-  [`dev-docs/porting-notes.md`](dev-docs/porting-notes.md) for the symbol map.
 - Svelte 5 gotchas: `<script module>` runs once per module, so per-instance
   state and `export const handle` belong in plain `<script>`. Read a prop at
   the script root only through `untrack(() => prop)`; otherwise Svelte warns

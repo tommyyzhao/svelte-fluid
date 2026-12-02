@@ -1,5 +1,5 @@
 /*
- * WCAG contrast measurement (Bead svelte-fluid-ddf, ADR-0086). Measures worst-
+ * WCAG contrast measurement. Measures worst-
  * case (5th percentile) contrast for text-bearing components x presets and
  * writes evidence frames. Set SVELTE_FLUID_CONTRAST_TAG=before|after to label
  * the output (default 'run'); frames go to /tmp/lane-contrast/<tag>/.

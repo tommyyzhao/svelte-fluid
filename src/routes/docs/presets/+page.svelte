@@ -50,7 +50,7 @@
 
 <p>Warm, slow-rising blobs inside a glass rounded-rect vessel on a light-silver background. The blobs never fade and sway with lazy buoyant motion, like real molten wax in a lava lamp.</p>
 
-<p><strong>Container shape:</strong> <code>roundedRect</code> (cx: 0.5, cy: 0.5, halfW: 0.38, halfH: 0.45, cornerRadius: 0.15) with glass enabled.</p>
+<p><strong>Container shape:</strong> <code>roundedRect</code> (cx: 0.5, cy: 0.5, halfW: 0.495, halfH: 0.495, cornerRadius: 0.08) with glass enabled.</p>
 
 <PresetReference id="LavaLamp" />
 
@@ -85,7 +85,7 @@
 
 <p>A single dramatic icy whirlpool in a circular vessel that spins itself out and comes to rest. High velocity dissipation freezes the motion fast, leaving a permanent crystalline curl on a deep navy backdrop.</p>
 
-<p><strong>Container shape:</strong> <code>circle</code> (cx: 0.5, cy: 0.5, radius: 0.45).</p>
+<p><strong>Container shape:</strong> <code>circle</code> (cx: 0.5, cy: 0.5, radius: 0.49).</p>
 
 <PresetReference id="FrozenSwirl" />
 
@@ -105,7 +105,7 @@
 
 <p>A violent full-spectrum storm circulating in a toroidal ring. Eight high-velocity dye blobs orbit inside an annular container with fierce counter-clockwise flow. Periodic re-injection every 2 seconds keeps the ring fed with fresh color.</p>
 
-<p><strong>Container shape:</strong> <code>annulus</code> (cx: 0.5, cy: 0.5, innerRadius: 0.15, outerRadius: 0.42).</p>
+<p><strong>Container shape:</strong> <code>annulus</code> (cx: 0.5, cy: 0.5, innerRadius: 0.14, outerRadius: 0.49).</p>
 
 <PresetReference id="Toroidal" />
 
@@ -115,7 +115,7 @@
 
 <p>Vivid swirling fluid contained inside a circle. Eight inward jets converge from the compass points, and the circular boundary reflects them back inward to produce a self-sustaining vortex. Automatic splats with orbital swirl sustain the motion.</p>
 
-<p><strong>Container shape:</strong> <code>circle</code> (cx: 0.5, cy: 0.5, radius: 0.45).</p>
+<p><strong>Container shape:</strong> <code>circle</code> (cx: 0.5, cy: 0.5, radius: 0.49).</p>
 
 <PresetReference id="CircularFluid" />
 
@@ -135,7 +135,7 @@
 
 <p>A ring-vortex of fluid contained between two concentric circles. Eight tangential jets establish a counter-clockwise ring vortex. Automatic splats with orbital swirl sustain the motion.</p>
 
-<p><strong>Container shape:</strong> <code>annulus</code> (cx: 0.5, cy: 0.5, innerRadius: 0.15, outerRadius: 0.45).</p>
+<p><strong>Container shape:</strong> <code>annulus</code> (cx: 0.5, cy: 0.5, innerRadius: 0.14, outerRadius: 0.49).</p>
 
 <PresetReference id="AnnularFluid" />
 
@@ -189,11 +189,11 @@
 
 <h2 id="teslavalve">TeslaValve</h2>
 
-<p>A pulsed flame-salt jet through a passive Tesla-valve-like channel. Copper blue-green, potassium lilac and sodium amber salts cycle through the inlet every six solver seconds while the inlet push pulses; the salts glow as thermal emission, and cold isothermal walls remove heat, not salt. The channel is black on white walls under a glass cover. Forward throughflow is expected.</p>
+<p>A pulsed flame-salt jet through a passive Tesla-valve-like channel. Copper blue-green, potassium lilac and sodium amber salts cycle through the inlet every six solver seconds while the inlet push pulses; the salts glow as thermal emission, and cold isothermal walls remove heat, not salt. The empty channel interior is black while the surrounding solid walls are transparent by default so the valve integrates cleanly over any page surface. Forward throughflow is expected.</p>
 
 <p><strong>Pulse and cycle:</strong> the engine drives both from solver time with <code>FlowSource.pulse</code> and <code>FlowSource.dyeCycle</code> (see the <a href="{base}/docs/api">API reference</a>), so the preset is a plain config with no wrapper timers.</p>
 
-<p><strong>Frame:</strong> the white walls and the 3:1 letterbox are wrapper markup around the transparent canvas, so <code>class</code>, <code>style</code>, <code>width</code> and <code>height</code> apply to that frame, which fills its parent. The from-scratch snippet reproduces the frame. <code>pointerInput</code> and <code>splatOnHover</code> are on like the other flow presets; pass <code>false</code> to either to opt out.</p>
+<p><strong>Frame:</strong> transparent outer walls (customizable via <code>wallColor</code>) and the 3:1 letterbox live in wrapper markup around the transparent canvas and black channel SVG, so <code>class</code>, <code>style</code>, <code>width</code> and <code>height</code> apply to that frame, which fills its parent. The from-scratch snippet reproduces the frame. <code>pointerInput</code> and <code>splatOnHover</code> are on like the other flow presets; pass <code>false</code> to either to opt out.</p>
 
 <p><strong>Geometry:</strong> a cropped reference SVG path defines the conduit, side-channel buckets, and internal slots as one even-odd container mask. The filled SVG region is the physical fluid domain, so the slots and walls are solved as part of the same boundary.</p>
 

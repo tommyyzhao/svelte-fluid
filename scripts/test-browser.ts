@@ -4,19 +4,19 @@
  *
  * Schedules browser test files into non-contending lanes on hardware GPU:
  *  - `liquid` lane (1 serial worker): experimental FLIP 3600-tick GPU soak files
- *    never compete against each other on Metal (prevents 2.2x retrograde scaling
+ *    never compete against each other on the GPU (prevents retrograde scaling
  *    and PBO sensor-fence starvation).
  *  - `gpu` lane (1 worker by default): heavy sustained FluidEngine GPU compute
  *    files (`flow-disturbance`, `shared-context`, `contrast`, `viscosity-mask`,
  *    `flow-outlet-relax`). Together with `liquid`, at most 2 heavy GPU processes
- *    ever hit Metal concurrently, preserving 60Hz WindowServer rAF cadence.
+ *    ever saturate the GPU concurrently, preserving 60Hz rAF cadence.
  *  - `raf` lane (3 workers by default): wall-clock rAF/timer-bound tests and
  *    lightweight files (<5% GPU), with live-clock wake-parity ordered last.
  *
- * Uses hardware Chrome (ANGLE Metal on macOS) by default when run locally,
- * isolates Vite cache dirs + browser API ports per worker, balances via LPT
- * timings cached in `.svelte-kit/browser-timings.json`, and guards against
- * Node 26 + Vite 7 esbuild teardown hangs after the JSON report flushes.
+ * Uses a locally installed hardware Chrome binary when available (or set
+ * `VITEST_CHROME_PATH` explicitly), isolates Vite cache dirs + browser API ports
+ * per worker, balances via LPT timings cached in `.svelte-kit/browser-timings.json`,
+ * and guards against Node 26 + Vite 7 esbuild teardown hangs after the JSON report flushes.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
@@ -24,7 +24,10 @@ import { join, relative, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dir, '..');
 const TIMINGS_PATH = join(ROOT, '.svelte-kit', 'browser-timings.json');
-const MAC_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME_CANDIDATES: Record<string, string[]> = {
+	darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
+	linux: ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+};
 // Grace window after Vitest flushes its complete JSON report before reaping a
 // lingering esbuild --service child handle (Node 26 + Vite 7 teardown hang).
 const TEARDOWN_GRACE_MS = 3_000;
@@ -43,7 +46,7 @@ const RUN_LAST_FILES = new Set([
 	'src/lib/engine/__benches__/idle-live.browser.test.ts'
 ]);
 
-// Measured Apple hardware WebGL2 Metal low-contention seed weights (ms) for cold runs.
+// Approximate low-contention seed weights (ms) for cold LPT scheduling.
 const SEED_WEIGHTS_MS: Record<string, number> = {
 	'src/lib/engine/liquid/liquid-soak.browser.test.ts': 51_700,
 	'src/lib/engine/__benches__/flow-disturbance.browser.test.ts': 48_300,
@@ -70,8 +73,6 @@ const SEED_WEIGHTS_MS: Record<string, number> = {
 	'src/lib/engine/__benches__/gl-host.browser.test.ts': 4_400,
 	'src/lib/engine/__benches__/dropzone.browser.test.ts': 3_600,
 	'src/lib/engine/__benches__/thermal-wall.browser.test.ts': 3_600,
-	'src/routes/test/tesla-valve/mac/mac.browser.test.ts': 3_600,
-	'src/routes/test/tesla-valve/mac/tracers.browser.test.ts': 3_400,
 	'src/lib/engine/__benches__/grid-scale.browser.test.ts': 3_100
 };
 
@@ -112,8 +113,10 @@ function resolveChromePath(): string | undefined {
 	if ('VITEST_CHROME_PATH' in process.env) {
 		return process.env.VITEST_CHROME_PATH || undefined;
 	}
-	if (process.platform === 'darwin' && !process.env.CI && existsSync(MAC_CHROME)) {
-		return MAC_CHROME;
+	if (!process.env.CI) {
+		for (const candidate of CHROME_CANDIDATES[process.platform] ?? []) {
+			if (existsSync(candidate)) return candidate;
+		}
 	}
 	return undefined;
 }

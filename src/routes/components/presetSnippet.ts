@@ -17,20 +17,59 @@ export function presetUsageSnippet(id: string): string {
 	return `<script>\n\timport { ${id} } from 'svelte-fluid';\n</script>\n\n<${id} />`;
 }
 
-/** Serialize a config value as a Svelte-style JS literal (unquoted keys, single quotes). */
-export function configValueLiteral(value: unknown): string {
-	return (
-		JSON.stringify(value, null, '\t')
-			// unquote object keys: "type": -> type:
-			.replace(/"([A-Za-z_$][\w$]*)":/g, '$1:')
-			// convert remaining JSON string literals to single-quoted JS strings,
-			// unescaping \" and escaping bare ' so quotes/apostrophes in a value
-			// (e.g. a font name or path) can't corrupt or terminate the literal.
-			.replace(
-				/"((?:[^"\\]|\\.)*)"/g,
-				(_m, body: string) => `'${body.replace(/\\"/g, '"').replace(/'/g, "\\'")}'`
-			)
-	);
+function quoteJsString(value: string): string {
+	return `'${value
+		.replace(/\\/g, '\\\\')
+		.replace(/\r/g, '\\r')
+		.replace(/\n/g, '\\n')
+		.replace(/\t/g, '\\t')
+		.replace(/'/g, "\\'")}'`;
+}
+
+function isPrimitive(v: unknown): v is string | number | boolean | null {
+	return v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
+}
+
+function formatKey(key: string): string {
+	return /^[A-Za-z_$][\w$]*$/.test(key) ? key : quoteJsString(key);
+}
+
+/**
+ * Serialize a config value as a clean, compact Svelte-style JS literal
+ * (unquoted identifier keys, single-quoted strings, inline tuples & small flat objects).
+ */
+export function configValueLiteral(value: unknown, depth = 0): string {
+	if (value === null) return 'null';
+	if (typeof value === 'string') return quoteJsString(value);
+	if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+
+	const indent = '\t'.repeat(depth);
+	const childIndent = '\t'.repeat(depth + 1);
+
+	if (Array.isArray(value)) {
+		if (value.length === 0) return '[]';
+		if (value.every(isPrimitive) && value.length <= 6) {
+			const inline = `[${value.map((v) => configValueLiteral(v, 0)).join(', ')}]`;
+			if (inline.length <= 72) return inline;
+		}
+		const items = value.map((v) => `${childIndent}${configValueLiteral(v, depth + 1)}`);
+		return `[\n${items.join(',\n')}\n${indent}]`;
+	}
+
+	if (typeof value === 'object') {
+		const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined);
+		if (entries.length === 0) return '{}';
+		if (entries.every(([, v]) => isPrimitive(v)) && entries.length <= 4) {
+			const inline = `{ ${entries.map(([k, v]) => `${formatKey(k)}: ${configValueLiteral(v, 0)}`).join(', ')} }`;
+			if (inline.length <= 72) return inline;
+		}
+		const lines = entries.map(
+			([k, v]) => `${childIndent}${formatKey(k)}: ${configValueLiteral(v, depth + 1)}`
+		);
+		return `{\n${lines.join(',\n')}\n${indent}}`;
+	}
+
+	return String(value);
 }
 
 /** One Svelte attribute for a config entry (may span multiple lines for objects). */

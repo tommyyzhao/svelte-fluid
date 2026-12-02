@@ -24,24 +24,11 @@ Thumbs.db
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# Maintainer-local agent state, trackers, session memories and launch drafts.
-# Kept on the maintainer's machine; not part of the open-source tree.
+# Local agent settings and session files
 .claude/
 .agents/
-/skills/
-.ralph/
-.ralph-disposable-worktree
-.beads/
-/memory/
-dev-docs/launch/
 CLAUDE.local.md
-
-# Release dogfood harnesses (local-only)
-/examples/dogfood-v010/
 
 # vitest browser-mode artifacts
 .vitest-attachments/
 **/__screenshots__/
-
-# Local-only research archive (see archive/README.md)
-/archive/

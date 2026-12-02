@@ -137,8 +137,10 @@ describe('presetScaffoldSnippet', () => {
 
 	it('reproduces the TeslaValve wall frame and shares the channel path', () => {
 		const s = presetScaffoldSnippet('TeslaValve');
-		for (const part of ['<svg', 'pulse:', 'dyeCycle:', 'transparent', '#fff', 'aspect-ratio', '{containerShape}']) expect(s).toContain(part);
+		for (const part of ['<svg', 'pulse:', 'dyeCycle:', 'transparent', 'aspect-ratio', '{containerShape}', 'viewBox: [0, 0, 1220, 257]'])
+			expect(s).toContain(part);
 		expect(s).not.toContain('TeslaFlame');
+		expect(s).not.toContain("d: '\\n");
 		expect(s.split('M 0 93.5').length - 1).toBe(1);
 	});
 

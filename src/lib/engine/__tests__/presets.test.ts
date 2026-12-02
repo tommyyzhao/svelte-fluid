@@ -13,9 +13,7 @@ import svgPathFluid from '../../presets/SvgPathFluid.svelte?raw';
 import teslaValve from '../../presets/TeslaValve.svelte?raw';
 import toroidal from '../../presets/Toroidal.svelte?raw';
 import venturi from '../../presets/Venturi.svelte?raw';
-import airfoil from '../../../routes/obstruction-demos/Airfoil.svelte?raw';
 import karman from '../../presets/Karman.svelte?raw';
-import maze from '../../../routes/obstruction-demos/Maze.svelte?raw';
 import {
 	GAS_FLARE_CONFIG,
 	INK_IN_WATER_CONFIG,
@@ -40,9 +38,7 @@ const presets = {
 	TeslaValve: teslaValve,
 	Toroidal: toroidal,
 	Venturi: venturi,
-	Airfoil: airfoil,
-	Karman: karman,
-	Maze: maze
+	Karman: karman
 };
 
 describe('preset pointer interaction defaults', () => {
@@ -73,7 +69,6 @@ describe('preset base props', () => {
 
 describe('preset pixel-ratio forwarding', () => {
 	for (const [name, source] of Object.entries(presets)) {
-		if (name === 'Airfoil' || name === 'Maze') continue;
 		it(`${name} forwards maxPixelRatio`, () => {
 			// The prop alias lives in engine/types.ts; the preset re-exports it.
 			const alias = typesSrc.slice(typesSrc.indexOf(`export type ${name}Props`)).split(';')[0];
@@ -127,40 +122,6 @@ describe('flow-sensitive obstruction demos', () => {
 		// Library preset conventions: pointer interactivity is exposed.
 		expect(karman).toContain('pointerInput = true');
 		expect(karman).toContain('{pointerInput}');
-	});
-
-	it('Airfoil uses pressure-driven flow plus dye splats around a narrow body', () => {
-		expect(airfoil).toContain('const FLOW: FlowConfig');
-		expect(airfoil).toContain('flow={FLOW}');
-		expect(airfoil).not.toContain('setInterval');
-		expect(airfoil).toContain('bloom={false}');
-		expect(airfoil).toContain("forces: [{ kind: 'pressureGradient'");
-		expect(airfoil).toContain("visualization: { colorBy: 'dye' }");
-		expect(airfoil).toContain("boundary: { left: 'open', right: 'open', top: 'open', bottom: 'open' }");
-		expect(airfoil).toContain("edge: 'right'");
-		expect(airfoil).toContain("edge: 'top'");
-		expect(airfoil).toContain("edge: 'bottom'");
-		expect(airfoil).toContain("edge: 'left'");
-		expect(airfoil).toContain('autoSplatRate={3.6}');
-		expect(airfoil).toContain('autoSplatCount={3}');
-		expect(airfoil).toContain('autoSplatVelocityX={460}');
-		expect(airfoil).toContain('autoSplatCenterX={0.035}');
-		expect(airfoil).toContain('autoSplatBandWidth={0.025}');
-		expect(airfoil).toContain('autoSplatBandHeight={0.46}');
-		expect(airfoil).toContain('presetSplats={PRESET_SPLATS}');
-		expect(airfoil).toContain(
-			"{ edge: 'right', from: 0, to: 1, width: 0.025, clearDye: 0.02, clearScalars: true, clearVelocity: false }"
-		);
-		expect(airfoil).toContain(
-			"{ edge: 'top', from: 0, to: 1, width: 0.025, clearDye: 0.04, clearScalars: true, clearVelocity: false }"
-		);
-		expect(airfoil).toContain(
-			"{ edge: 'bottom', from: 0, to: 1, width: 0.025, clearDye: 0.04, clearScalars: true, clearVelocity: false }"
-		);
-		expect(airfoil).toContain(
-			"{ edge: 'left', from: 0, to: 1, width: 0.018, clearDye: 0.55, clearScalars: true, clearVelocity: false }"
-		);
-		expect(airfoil).toContain("' C 22 43, 42 41, 62 44'");
 	});
 
 	it('TeslaValve is a pulsed flame-salt jet through one channel-shaped container', () => {
@@ -240,15 +201,6 @@ describe('flow-sensitive obstruction demos', () => {
 		expect(flow.sources).toBeUndefined();
 		expect(flow.outlets?.[0]).toMatchObject({ edge: 'right', from: 0, to: 1, clearVelocity: true });
 		expect(flow.visualization).toMatchObject({ colorBy: 'speed', transfer: 'cfd', range: [0, 170] });
-	});
-
-	it('Maze uses a low-diffusion scalar sheet and gravity to read more like liquid', () => {
-		expect(maze).toContain("kind: 'line'");
-		expect(maze).toContain("forces: [{ kind: 'gravity'");
-		expect(maze).toContain("bottom: 'open'");
-		expect(maze).toContain('dissipation: 0.045');
-		expect(maze).toContain('clearVelocity: false');
-		expect(maze).toContain('bloom={false}');
 	});
 });
 

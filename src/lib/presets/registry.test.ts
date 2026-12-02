@@ -18,7 +18,7 @@ import teslaValve from './TeslaValve.svelte?raw';
 import { PRESETS, PRESET_BY_ID, getPreset } from './registry.js';
 
 it('TeslaValve declares its wall frame', () => {
-	expect(PRESET_BY_ID.TeslaValve.frame).toEqual({ aspect: 3, wallColor: '#fff' });
+	expect(PRESET_BY_ID.TeslaValve.frame).toEqual({ aspect: 3, wallColor: 'transparent' });
 	expect(JSON.parse(JSON.stringify(PRESET_BY_ID.TeslaValve))).toEqual(PRESET_BY_ID.TeslaValve);
 });
 
@@ -95,7 +95,7 @@ describe('preset config registry', () => {
 	});
 
 	// GPU budget guard: the 192-class solver is pass-count bound, so a second
-	// substep doubles frame cost (Karman was 10.5 ms at 2 x 1/120 s on hardware WebGL2).
+	// substep doubles frame cost (exceeding budget at 2 x 1/120 s).
 	// Presets run one step per 60 Hz frame.
 	it('every preset runs at most one solver step per 60 Hz frame', () => {
 		for (const p of PRESETS) {

@@ -36,24 +36,25 @@ export interface FluidProps
 	 */
 	maxPixelRatio?: number | null;
 	/**
-	 * Defer engine creation until the container enters the viewport,
-	 * and tear it down when it leaves. Frees the WebGL context for
-	 * other instances on dense pages, at the cost of a shader-recompile
-	 * pause when scrolled back into view. Default `false` (immediate
-	 * instantiation) so the library default matches naive usage.
-	 *
-	 * Recommended `true` for any page with more than ~6 simultaneous
-	 * `<Fluid />` instances. Browsers cap WebGL contexts at 8–16 per
-	 * tab, so dense layouts hit the ceiling otherwise.
-	 *
-	 * The IntersectionObserver uses `rootMargin: 50px` so the engine
-	 * comes alive shortly before it would be visible, hiding the
-	 * recompile pause behind the user's scroll momentum while
-	 * minimizing simultaneous context creation.
+	 * Defer engine creation until the container enters the viewport.
+	 * - `false` (default): instantiate immediately on mount.
+	 * - `'once'`: wait for first viewport intersection (`rootMargin: 240px`),
+	 *   instantiate once, then rely on `autoPause` off-screen — fast initial load
+	 *   with zero scroll-driven context teardown or shader recompilation.
+	 * - `true`: tear down and release the WebGL context whenever scrolled out of
+	 *   view and rebuild on re-entry.
 	 *
 	 * Construct-only: read once at mount; later changes are ignored.
 	 */
-	lazy?: boolean;
+	lazy?: boolean | 'once';
+	/**
+	 * Prefer the shared WebGL2 host immediately rather than claiming one of the
+	 * page's dedicated per-canvas context slots. Recommended for small UI
+	 * widgets (`FluidButton`, `FluidText`) so full-size simulations keep
+	 * zero-copy dedicated contexts while widgets reuse cached shaders.
+	 * Construct-only: read once at mount; later changes are ignored.
+	 */
+	preferSharedContext?: boolean;
 	/**
 	 * Automatically pause the animation loop when the canvas is not
 	 * visible — either scrolled out of the viewport or on a hidden
@@ -240,7 +241,7 @@ export interface FluidDistortionProps
 	 * Defer engine creation until the container enters the viewport.
 	 * Recommended on pages with many instances. Default false.
 	 */
-	lazy?: boolean;
+	lazy?: boolean | 'once';
 	/**
 	 * Automatically pause when not visible. Default true.
 	 */
@@ -353,7 +354,7 @@ export interface FluidRevealProps
 	 * Defer engine creation until the container enters the viewport.
 	 * Recommended on pages with many instances. Default `false`.
 	 */
-	lazy?: boolean;
+	lazy?: boolean | 'once';
 	/**
 	 * Automatically pause when not visible. Default `true`.
 	 */
@@ -442,10 +443,12 @@ export interface FluidStickProps
 	width?: number;
 	/** Optional fixed height in CSS pixels. */
 	height?: number;
-	/** Defer engine creation until visible. Default false. */
-	lazy?: boolean;
+	/** Defer engine creation until visible (`'once'` mounts once and auto-pauses). Default false. */
+	lazy?: boolean | 'once';
 	/** Auto-pause when not visible. Default true. */
 	autoPause?: boolean;
+	/** Prefer the shared WebGL2 host rather than consuming a dedicated context slot. Default false. */
+	preferSharedContext?: boolean;
 	/** Class applied to the outer wrapper. */
 	class?: string;
 	/** Inline style applied to the outer wrapper. */
@@ -473,10 +476,12 @@ export interface FluidTextProps
 	maskResolution?: number;
 	/** Optional fixed height in CSS pixels. */
 	height?: number;
-	/** Defer engine creation until visible. Default false. */
-	lazy?: boolean;
+	/** Defer engine creation until visible (`'once'` mounts once and auto-pauses). Default false. */
+	lazy?: boolean | 'once';
 	/** Auto-pause when not visible. Default true. */
 	autoPause?: boolean;
+	/** Prefer the shared WebGL2 host rather than consuming a dedicated context slot. Default true. */
+	preferSharedContext?: boolean;
 	/** Class applied to the outer wrapper. */
 	class?: string;
 	/** Inline style applied to the outer wrapper. */
@@ -522,13 +527,134 @@ export interface InkPaperProps extends Omit<import('svelte/elements').HTMLAttrib
 }
 
 /* ------------------------------------------------------------------------ */
+/*              FluidButton (liquid-glass fluid-filled button)              */
+/* ------------------------------------------------------------------------ */
+
+/** Curated liquid-glass material & optical filter presets for `<FluidButton>`. */
+export type FluidButtonVariant =
+	| 'glass'
+	| 'primary'
+	| 'secondary'
+	| 'frosted'
+	| 'paper'
+	| 'obsidian'
+	| 'prismatic'
+	| 'milk'
+	| 'neon'
+	| 'subtle';
+
+/** Button contour; drives both CSS border-radius and WebGL glass containerShape. */
+export type FluidButtonShape = 'pill' | 'squircle' | 'rounded' | 'square' | 'circle';
+
+/** Sizing scale for `<FluidButton>`. */
+export type FluidButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon';
+
+/** Internal fluid animation energy level. */
+export type FluidButtonMotion = 'hover' | 'ambient' | 'energetic' | 'still';
+
+/** Built-in fluid dye palette presets for `<FluidButton>`. */
+export type FluidButtonPalette =
+	| 'auto'
+	| 'amber'
+	| 'copper'
+	| 'ocean'
+	| 'aurora'
+	| 'sunset'
+	| 'monochrome'
+	| 'prismatic';
+
+/** Composable optical CSS filter overrides applied to the liquid-glass core. */
+export interface FluidButtonFilter {
+	/** Internal fluid Gaussian blur in px (e.g. 6 for frosted liquid glass). */
+	blur?: number;
+	/** Fluid color saturation multiplier (e.g. 0.3 for washed-out secondary buttons). */
+	saturate?: number;
+	/** Fluid brightness multiplier (1 = neutral). */
+	brightness?: number;
+	/** Fluid contrast multiplier (1 = neutral). */
+	contrast?: number;
+	/** Fluid layer opacity 0–1. */
+	opacity?: number;
+	/** CSS backdrop-filter blur in px behind the translucent glass shell. */
+	backdropBlur?: number;
+	/** Hue rotation in degrees. */
+	hueRotate?: number;
+}
+
+/**
+ * Interactive liquid-glass fluid button. Renders a native `<button>` (or `<a>`
+ * when `href` is supplied) backed by a live glass-refracted Navier-Stokes fluid
+ * surface on the shared WebGL2 host. Falls back cleanly without WebGL.
+ */
+export interface FluidButtonProps
+	extends Omit<import('svelte/elements').HTMLAttributes<HTMLElement>, 'children'> {
+	/** Material / optical filter preset. Default `'glass'`. */
+	variant?: FluidButtonVariant;
+	/** Contour geometry. Default `'pill'`. */
+	shape?: FluidButtonShape;
+	/** Padding and typography scale. Default `'md'`. */
+	size?: FluidButtonSize;
+	/** Fluid motion behavior. Default `'hover'` (calm at rest, wakes on pointer). */
+	motion?: FluidButtonMotion;
+	/** Dye color scheme, or `'auto'` to follow the variant. Default `'auto'`. */
+	palette?: FluidButtonPalette;
+	/** Custom 0–1 RGB splat colors overriding `palette`. */
+	colors?: RGB[];
+	/** Base fluid canvas background color (0–255 RGB) overriding the variant. */
+	backColor?: RGB;
+	/** Composable optical filter overrides (blur, saturate, brightness, contrast, opacity, backdropBlur, hueRotate). */
+	filter?: FluidButtonFilter;
+	/** Highlighted / selected toggle state (e.g. active tab, chip, or toggle button). */
+	active?: boolean;
+	/** Subtle pointer-tracking specular sheen and tactile press. Default `true`. */
+	magnetic?: boolean;
+	/** WebGL glass refraction strength (0–1). Overrides variant default. */
+	glassRefraction?: number;
+	/** WebGL glass rim reflectivity (0–1). Overrides variant default. */
+	glassReflectivity?: number;
+	/** WebGL chromatic edge dispersion (0–1). Overrides variant default. */
+	glassChromatic?: number;
+	/** WebGL glass edge thickness (0–0.2). Overrides variant default. */
+	glassThickness?: number;
+	/** Vorticity confinement curl. Overrides variant default. */
+	curl?: number;
+	/** Velocity viscosity (0–0.2). Overrides variant default. */
+	viscosity?: number;
+	/** Pointer wake & click burst impulse multiplier. Default `1`. */
+	splatStrength?: number;
+	/** Enable glow bloom on bright fluid regions. Overrides variant default. */
+	bloom?: boolean;
+	/** Defer WebGL initialization until visible (`'once'` mounts once and auto-pauses). Default `'once'`. */
+	lazy?: boolean | 'once';
+	/** Deterministic PRNG seed for initial fluid state. */
+	seed?: number;
+	/** Maximum physical DPR for the button canvas. Default `1.5`. */
+	maxPixelRatio?: number | null;
+	/** When set, renders a native `<a>` link instead of `<button>`. */
+	href?: string;
+	/** Link target (only used when `href` is set). */
+	target?: string;
+	/** Link rel (only used when `href` is set). */
+	rel?: string;
+	/** Native button type (only used when `href` is omitted). Default `'button'`. */
+	type?: 'button' | 'submit' | 'reset';
+	/** Disabled state for `<button>`. */
+	disabled?: boolean;
+	/** Button or link label/icon content. */
+	children?: Snippet;
+}
+
+/* ------------------------------------------------------------------------ */
 /*              Liquid controls (height-field surface)          */
 /* ------------------------------------------------------------------------ */
 
 /** `'auto'` follows the page colour behind the control. */
 export type LiquidTone = 'light' | 'dark' | 'auto';
 
-/** A real `<button>`; every native attribute is forwarded. `type` defaults to `'button'`. */
+/**
+ * A real `<button>`; every native attribute is forwarded. `type` defaults to `'button'`.
+ * @deprecated Prefer {@link FluidButtonProps} (`<FluidButton>`) for liquid-glass fluid buttons.
+ */
 export interface LiquidButtonProps extends HTMLButtonAttributes {
 	/** Palette. Default `'auto'`. */
 	tone?: LiquidTone;
@@ -659,7 +785,10 @@ export type PlasmaProps = PresetBaseProps;
 export type AuroraProps = PresetBaseProps;
 
 /** Props consumed by `<TeslaValve />`. Sizing/seed/styling are forwarded; valve geometry and flow settings are pinned. */
-export type TeslaValveProps = InteractivePresetProps;
+export type TeslaValveProps = InteractivePresetProps & {
+	/** CSS colour for the solid wall region outside the black SVG channel. Default `'transparent'`. */
+	wallColor?: string;
+};
 
 /** Props consumed by `<CircularFluid />`. */
 export type CircularFluidProps = PresetBaseProps;

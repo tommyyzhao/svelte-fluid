@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import { FluidButton } from '$lib/index.js';
 	import SplashCursor from '../../../../../registry/splash-cursor/SplashCursor.svelte';
 
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
@@ -43,12 +44,20 @@ ${SCRIPT_CLOSE}
 <h1>Splash cursor for Svelte</h1>
 <p class="subtitle">A full-viewport fluid trail that follows the pointer over your page. The Svelte take on the React “splash cursor” effect, running on WebGL.</p>
 
-<p>
-	<button type="button" class="demo-toggle" aria-pressed={demo} onclick={() => (demo = !demo)}>
+<div class="demo-row">
+	<FluidButton
+		variant={demo ? 'primary' : 'secondary'}
+		shape="pill"
+		size="sm"
+		motion="hover"
+		active={demo}
+		aria-pressed={demo}
+		onclick={() => (demo = !demo)}
+	>
 		{demo ? 'Turn demo off' : 'Turn demo on'}
-	</button>
-	Then move the pointer anywhere on this page. Respects <code>prefers-reduced-motion</code> (renders nothing).
-</p>
+	</FluidButton>
+	<span>Then move the pointer anywhere on this page. Respects <code>prefers-reduced-motion</code> (renders nothing).</span>
+</div>
 
 <h2 id="install">Install with shadcn-svelte</h2>
 
@@ -122,22 +131,13 @@ ${SCRIPT_CLOSE}
 </p>
 
 <style>
-	.demo-toggle {
-		font: inherit;
-		font-size: 0.85rem;
-		padding: 6px 14px;
-		margin-right: 10px;
-		color: #e8ecf4;
-		background: rgba(99, 140, 255, 0.15);
-		border: 1px solid rgba(99, 140, 255, 0.35);
-		border-radius: 6px;
-		cursor: pointer;
-	}
-	.demo-toggle:hover {
-		background: rgba(99, 140, 255, 0.25);
-	}
-	.demo-toggle:focus-visible {
-		outline: 2px solid #7ba4d9;
-		outline-offset: 2px;
+	.demo-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		margin: 0 0 18px;
+		font-size: 0.92rem;
+		color: var(--ink-soft);
 	}
 </style>

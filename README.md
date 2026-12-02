@@ -9,7 +9,7 @@
 Drop-in WebGL fluid for Svelte 5: one `<Fluid />` tag for hero backgrounds, splash cursors, text and shape masks, reveals and image distortion. No runtime dependencies.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/tommyyzhao/svelte-fluid/main/static/hero.webp" alt="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion" width="720" />
+  <img src="https://raw.githubusercontent.com/tommyyzhao/svelte-fluid/main/static/hero.webp" alt="svelte-fluid showcase: full-bleed TeslaValve fluid simulation on a warm paper-glass canvas with FluidText wordmark and Liquid Glass FluidButton controls" width="720" />
 </p>
 
 <p align="center">
@@ -26,9 +26,9 @@ This one is built for Svelte 5 from the ground up:
 - **State-preserving resize** — live dye and velocity survive layout changes without shader recompilation
 - **14 example presets** — reference configurations showing the range of what's possible
 - **5 container shapes** — circle, frame, roundedRect, annulus, and arbitrary SVG paths / text via mask texture
-- **Glass post-processing** — refraction, specular highlights, and chromatic aberration on any container shape
-- **Lazy loading + auto-pause** — defer engine creation until viewport entry
-- **Interface primitives** — `InkPaper`, `LiquidButton`, `LiquidSegmented`, `LiquidDropZone`, `LiquidCaustics`, `LiquidToggle` and `EnamelText`: native controls with a shared-WebGL2 surface and plain-control fallback
+- **Liquid Glass optics** — Snell's-law bezel refraction, chromatic dispersion, and specular highlights on any container shape and in `<FluidButton />`
+- **Lazy loading + auto-pause** — defer engine creation until viewport entry (`lazy={true}` or `lazy="once"`)
+- **Interface primitives** — `FluidButton`, `InkPaper`, `LiquidButton`, `LiquidSegmented`, `LiquidDropZone`, `LiquidCaustics`, `LiquidToggle` and `EnamelText`: native controls with a shared-WebGL2 surface and plain-control fallback
 - **Imperative API** — `splat()` and `randomSplats()` via `bind:this`
 - **Flow scenes** — solver-native inflows, outlets, thermal scalars and obstructions, with tracer visualization and disturbance as rig noise (not turbulence synthesis); see [configuration](https://svelte-fluid.dev/docs/configuration)
 
@@ -145,12 +145,14 @@ See the [recipe](https://svelte-fluid.dev/docs/recipes/splash-cursor).
   unavailable, the engine turns off shading, bloom, sunrays and glass, and clamps
   `dyeResolution` to 512 or less. See `FluidEngine.initContext()`.
 
-These compatibility targets are broader than the current verification evidence; see [browser coverage and release checks](https://github.com/tommyyzhao/svelte-fluid/blob/main/dev-docs/release/browser-coverage.md).
+Automated WebGL2 browser tests run on Chromium; Firefox and WebKit are supported
+through standard WebGL2/WebGL1 feature detection and graceful fallbacks.
 
 ## Components
 
 Six fluid components (`Fluid`, `FluidBackground`, `FluidReveal`, `FluidDistortion`,
-`FluidStick`, `FluidText`; see [Props](#props)) and seven interface primitives.
+`FluidStick`, `FluidText`; see [Props](#props)), `<FluidButton />` for liquid-glass
+buttons, and seven interface primitives.
 The primitives are real native elements (button, radio group, file input,
 switch, `div`, heading text) with a decorative WebGL2 surface. They share one WebGL2 context
 per page, so they do not hit the browser's context cap. Without WebGL2 each
@@ -160,8 +162,9 @@ Full props, live examples and contrast notes: [docs/components](https://svelte-f
 
 | Component | Job | Minimal example |
 | --- | --- | --- |
+| `FluidButton` | Native button or link with live fluid + Liquid Glass bezel refraction | `<FluidButton variant="primary" onclick={save}>Save</FluidButton>` |
 | `InkPaper` | Paper that takes watercolour from strokes | `<InkPaper style="height: 240px"><h3>Notes</h3></InkPaper>` |
-| `LiquidButton` | Primary action button with a liquid surface | `<LiquidButton onclick={save}>Save</LiquidButton>` |
+| `LiquidButton` | Legacy button with a lit height-field surface (prefer `FluidButton`) | `<LiquidButton onclick={save}>Save</LiquidButton>` |
 | `LiquidSegmented` | Single-choice radio group on a liquid lens; `onchange(value)` fires on selection | `<LiquidSegmented name="r" legend="Range" options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]} bind:value />` |
 | `LiquidDropZone` | File picker and drop target | `<LiquidDropZone accept="image/*" onfiles={(files) => upload(files)} />` |
 | `LiquidCaustics` | Caustic light over live content | `<LiquidCaustics tone="dark"><p>Content</p></LiquidCaustics>` |
@@ -248,7 +251,8 @@ Older wrapper prop names still work as `@deprecated` aliases and are removed in 
 | `glassReflectivity` | `number` | `0.12` | specular intensity (Fresnel F0) 0–1 |
 | `glassChromatic` | `number` | `0.15` | chromatic aberration strength 0–1 |
 | `presetSplats` | `PresetSplat[]` | — | construct-only; declarative initial scene (see [Presets](#presets)) |
-| `lazy` | `boolean` | `false` | construct-only; defer engine creation until container enters viewport |
+| `lazy` | `boolean \| 'once'` | `false` | construct-only; defer engine creation until viewport entry (`true` tears down offscreen; `'once'` stays mounted and auto-pauses) |
+| `preferSharedContext` | `boolean` | `false` | construct-only; opt directly into the shared WebGL2 host context instead of claiming a dedicated slot |
 | `autoPause` | `boolean` | `true` | pause when not visible (IntersectionObserver + visibilitychange) |
 
 The component also forwards any standard `<canvas>` attributes

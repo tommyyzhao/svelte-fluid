@@ -490,8 +490,8 @@ describe('review fixes (ADR-0093)', () => {
 			expect(height).toBeGreaterThan(0);
 			expect(width).toBeLessThanOrEqual(big.canvas.width);
 			expect(height).toBeLessThanOrEqual(big.canvas.height);
-			expect(width).toBe(gl.drawingBufferWidth);
-			expect(height).toBe(gl.drawingBufferHeight);
+			expect(width).toBe(Math.min(big.canvas.width, gl.drawingBufferWidth));
+			expect(height).toBe(Math.min(big.canvas.height, gl.drawingBufferHeight));
 			expect(Array.from(gl.getParameter(gl.VIEWPORT))).toEqual([0, 0, width, height]);
 			expect(gl.isContextLost()).toBe(false);
 			expect(gl.getError()).toBe(gl.NO_ERROR);

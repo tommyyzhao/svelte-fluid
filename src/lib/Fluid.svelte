@@ -130,6 +130,7 @@
 		stickyPressure,
 		stickyAmplify,
 		requireHardwareAcceleration,
+		preferSharedContext = false,
 		lazy = false,
 		autoPause = true,
 		fallback,
@@ -150,15 +151,18 @@
 	let canvasEl = $state<HTMLCanvasElement | undefined>(undefined);
 	let container = $state<HTMLDivElement | undefined>(undefined);
 	let engine: FluidEngine | undefined;
-	// `lazy` and `autoPause` are captured once, like `seed`. Toggling after
-	// mount has no effect — the observer wiring is decided in `onMount`.
+	// `lazy`, `autoPause`, and `preferSharedContext` are captured once, like `seed`.
 	const stableLazy = untrack(() => lazy);
+	const stableLazyTeardown = stableLazy === true;
+	const stableLazyOnce = stableLazy === 'once';
 	const stableAutoPause = untrack(() => autoPause);
 	// Like `seed`, captured once — re-acquiring a context mid-life isn't
 	// supported, so this is construct-only (Bucket D).
 	const stableRequireHW = untrack(() => requireHardwareAcceleration);
+	const stablePreferShared = untrack(() => preferSharedContext);
 	const stableMaxPixelRatio = untrack(() => maxPixelRatio);
-	let isVisible = !stableLazy;
+	let isVisible = stableLazy === false;
+	let mountedOnce = stableLazy === false;
 
 	/**
 	 * The last engine-init WebGL failure, or `null` when the engine is running.
@@ -375,7 +379,7 @@
 		// A shared-context engine (WebGL2, ADR-0093) frees its fields and host
 		// reference in dispose(); never lose a context siblings still use, and
 		// never create a WebGL context on a canvas that has none.
-		if (stableLazy && canvasEl && engine && !engine.sharedContext && !savedLoseExt) {
+		if (stableLazyTeardown && canvasEl && engine && !engine.sharedContext && !savedLoseExt) {
 			const gl =
 				(canvasEl.getContext('webgl2') as WebGL2RenderingContext | null) ??
 				(canvasEl.getContext('webgl') as WebGLRenderingContext | null);
@@ -389,7 +393,7 @@
 		// Release the context slot so other lazy instances can use it.
 		// preventDefault on contextlost is required — without it the browser
 		// won't allow restoreContext() later (per WEBGL_lose_context spec).
-		if (stableLazy && savedLoseExt && savedLoseGl && !savedLoseGl.isContextLost() && canvasEl) {
+		if (stableLazyTeardown && savedLoseExt && savedLoseGl && !savedLoseGl.isContextLost() && canvasEl) {
 			canvasEl.addEventListener(
 				'webglcontextlost',
 				(e) => e.preventDefault(),
@@ -472,6 +476,7 @@
 			const created: FluidEngine = new FluidEngine({
 				canvas: canvasEl,
 				config: cfg,
+				preferSharedContext: stablePreferShared,
 				onFrameError: (cause) => handleFrameError(created, cause)
 			});
 			engine = created;
@@ -604,23 +609,29 @@
 		watchDpr();
 
 		// --- Scroll visibility ---
-		// `lazy` mode: full teardown/rebuild when scrolling out/into view.
-		// `autoPause` mode (without lazy): pause/resume the RAF loop.
-		// Both use IntersectionObserver; lazy takes precedence.
+		// `lazy={true}`: full teardown/rebuild when scrolling out/into view.
+		// `lazy="once"`: wait for first intersection, instantiate once, then autoPause.
+		// `autoPause` (without lazy teardown): pause/resume the RAF loop.
 		let io: IntersectionObserver | undefined;
 		let inViewport = true;
-		if (stableLazy || stableAutoPause) {
+		if (stableLazyTeardown || stableLazyOnce || stableAutoPause) {
 			io = new IntersectionObserver(
 				(entries) => {
 					for (const entry of entries) {
 						inViewport = entry.isIntersecting;
-						if (stableLazy) {
-							// Lazy mode: teardown/rebuild
+						if (stableLazyTeardown) {
+							// Lazy teardown mode: full teardown/rebuild
 							if (entry.isIntersecting === isVisible) continue;
 							isVisible = entry.isIntersecting;
 							reconcile();
+						} else if (stableLazyOnce && !mountedOnce) {
+							if (entry.isIntersecting) {
+								mountedOnce = true;
+								isVisible = true;
+								reconcile();
+							}
 						} else if (stableAutoPause) {
-							// autoPause mode: pause/resume RAF
+							// autoPause mode: pause/resume RAF without context churn
 							if (entry.isIntersecting) {
 								engine?.resume();
 							} else {
@@ -629,7 +640,7 @@
 						}
 					}
 				},
-				{ rootMargin: '50px' }
+				{ rootMargin: stableLazyOnce ? '240px' : '50px' }
 			);
 			io.observe(container);
 		}

@@ -1,0 +1,1478 @@
+<!--
+  Interactive playground for <Fluid>, Flow scenes, <FluidReveal>, <FluidStick>,
+  and <FluidDistortion>. Extracted from +page.svelte with unified preset selection,
+  native color picker, populated flow preset sidebar, liquid-glass FluidButton
+  controls, and crisp SVG CopyButton snippet header.
+-->
+<script lang="ts">
+	import { base } from '$app/paths';
+	import {
+		Fluid,
+		FluidButton,
+		FluidDistortion,
+		FluidReveal,
+		FluidStick,
+		GasFlare,
+		Karman,
+		TeslaValve,
+		Venturi,
+		type FlowConfig,
+		type RGB
+	} from '$lib/index.js';
+	import { PRESETS as REGISTRY_PRESETS, PRESET_BY_ID } from '$lib/presets/registry.js';
+	import { presetUsageSnippet, presetScaffoldSnippet, configValueLiteral } from './presetSnippet.js';
+	import { parsePresetParam, presetToEditorState } from './presetTransfer.js';
+	import CopyButton from './CopyButton.svelte';
+
+	let {
+		paperColor,
+		cardColor,
+		revealCoverColor,
+		revealFringeColor,
+		revealAccentColor,
+		stickyAutoAnimate
+	}: {
+		paperColor: RGB;
+		cardColor: RGB;
+		revealCoverColor: RGB;
+		revealFringeColor: RGB;
+		revealAccentColor: RGB;
+		stickyAutoAnimate: boolean;
+	} = $props();
+
+	export type PlaygroundMode = 'fluid' | 'flow' | 'reveal' | 'sticky' | 'distortion';
+	type FlowScene = 'TeslaValve' | 'GasFlare' | 'Venturi' | 'Karman' | 'CustomFlow';
+	type FlowBoundaryPreset = 'channel' | 'open' | 'box';
+	type FlowVisualizationChoice = 'dye' | 'speed' | 'temperature';
+	type FlowTransferChoice = 'ink' | 'water' | 'fire' | 'cfd';
+	type ContainerChoice = 'none' | 'circle' | 'roundedRect' | 'frame' | 'annulus';
+
+	let mode = $state<PlaygroundMode>('fluid');
+	let flowScene = $state<FlowScene>('TeslaValve');
+	let presetView = $state<string | null>(null);
+	let activeQuick = $state<string | null>('Default');
+	let showFullRecipe = $state(false);
+
+	// Fluid / solver controls
+	let curl = $state(30);
+	let splatRadius = $state(0.25);
+	let splatForce = $state(6000);
+	let densityDissipation = $state(1.0);
+	let velocityDissipation = $state(0.2);
+	let pressure = $state(0.8);
+	let maxTimeStep = $state(1 / 60);
+	let substeps = $state(1);
+	let viscosity = $state(0);
+	let viscosityIterations = $state(8);
+	let wallFriction = $state(0);
+	let wallFrictionWidth = $state(1);
+	let pressureIterations = $state(20);
+
+	// Auto-splat controls
+	let autoSplatRate = $state(0.45);
+	let autoSplatCount = $state(1);
+	let autoSplatSwirl = $state(350);
+
+	// Visual toggles
+	let bloom = $state(true);
+	let shading = $state(true);
+	let sunrays = $state(true);
+	let colorful = $state(true);
+	let splatOnHover = $state(true);
+	let transparent = $state(false);
+	let backColor = $state<RGB>({ r: 244, g: 237, b: 224 });
+	let backColorCustom = $state(false);
+	let containerType = $state<ContainerChoice>('none');
+	let glass = $state(false);
+
+	// Mode-specific controls
+	let revealSensitivity = $state(0.1);
+	let revealAutoReveal = $state(false);
+	let revealAutoRevealSpeed = $state(0.8);
+	let revealFadeBack = $state(true);
+	let stickyText = $state('FLUID');
+	let stickyAutoAnimateOn = $state(true);
+	let distortionStrength = $state(0.35);
+	let distortionIntensity = $state(24);
+	let distortionField = $state<'pressure' | 'acceleration' | 'velocity'>('pressure');
+
+	// Custom Flow controls
+	let flowBoundaryPreset = $state<FlowBoundaryPreset>('channel');
+	let flowSourceRate = $state(44);
+	let flowSourceVelocity = $state(360);
+	let flowSourceWidth = $state(0.58);
+	let flowOutletWidth = $state(0.04);
+	let flowScalarHeat = $state(1.4);
+	let flowPressureForce = $state(18);
+	let flowBuoyancy = $state(55);
+	let flowVisualization = $state<FlowVisualizationChoice>('dye');
+	let flowTransfer = $state<FlowTransferChoice>('ink');
+
+	let stickyKey = $state(0);
+	let distortKey = $state(0);
+	let revealKey = $state(0);
+
+	// Keep background anchored to theme unless the user explicitly customized it.
+	$effect(() => {
+		if (!backColorCustom) {
+			backColor = { ...paperColor };
+		}
+	});
+
+	// Glass requires a container shape.
+	$effect(() => {
+		if (glass && containerType === 'none') containerType = 'roundedRect';
+	});
+
+	function rgbToHex(c: RGB) {
+		const h = (n: number) =>
+			Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+		return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
+	}
+	function hexToRgb(hex: string): RGB {
+		const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+		if (!m) return { r: 0, g: 0, b: 0 };
+		return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+	}
+
+	let backColorHex = $derived(rgbToHex(backColor));
+
+	function onColorChange(hex: string) {
+		if (/^#[a-f\d]{6}$/i.test(hex)) {
+			backColor = hexToRgb(hex);
+			backColorCustom = true;
+			markCustom();
+		}
+	}
+
+	function markCustom() {
+		activeQuick = null;
+		presetView = null;
+	}
+
+	type QuickPreset = {
+		mode: PlaygroundMode;
+		curl?: number;
+		splatRadius?: number;
+		splatForce?: number;
+		densityDissipation?: number;
+		velocityDissipation?: number;
+		pressure?: number;
+		pressureIterations?: number;
+		bloom?: boolean;
+		shading?: boolean;
+		sunrays?: boolean;
+		colorful?: boolean;
+		splatOnHover?: boolean;
+		containerType?: ContainerChoice;
+		glass?: boolean;
+		flowScene?: FlowScene;
+		distortionField?: 'pressure' | 'acceleration' | 'velocity';
+	};
+
+	const QUICK_PRESETS: Record<string, QuickPreset> = {
+		Default: {
+			mode: 'fluid',
+			curl: 30,
+			splatRadius: 0.25,
+			splatForce: 6000,
+			densityDissipation: 1.0,
+			velocityDissipation: 0.2,
+			pressure: 0.8,
+			pressureIterations: 20,
+			bloom: true,
+			shading: true,
+			sunrays: true,
+			colorful: true,
+			splatOnHover: true,
+			containerType: 'none',
+			glass: false
+		},
+		Glass: {
+			mode: 'fluid',
+			curl: 28,
+			splatRadius: 0.32,
+			splatForce: 4500,
+			densityDissipation: 0.35,
+			velocityDissipation: 0.1,
+			bloom: true,
+			shading: true,
+			sunrays: false,
+			colorful: true,
+			splatOnHover: true,
+			containerType: 'roundedRect',
+			glass: true
+		},
+		'Bold Ink': {
+			mode: 'fluid',
+			curl: 22,
+			splatRadius: 0.72,
+			splatForce: 8500,
+			densityDissipation: 0.45,
+			shading: false,
+			bloom: true,
+			sunrays: false,
+			splatOnHover: true,
+			containerType: 'none',
+			glass: false
+		},
+		TeslaValve: { mode: 'flow', flowScene: 'TeslaValve' },
+		Reveal: {
+			mode: 'reveal',
+			curl: 0,
+			velocityDissipation: 0.95,
+			splatRadius: 0.2,
+			pressure: 1.0,
+			pressureIterations: 10,
+			bloom: false,
+			shading: false,
+			sunrays: false,
+			colorful: true,
+			splatOnHover: false,
+			containerType: 'none',
+			glass: false
+		},
+		Sticky: {
+			mode: 'sticky',
+			curl: 20,
+			splatRadius: 1.0,
+			densityDissipation: 0.98,
+			velocityDissipation: 0.2,
+			bloom: false,
+			shading: true,
+			sunrays: false,
+			colorful: true,
+			splatOnHover: true,
+			containerType: 'none',
+			glass: false
+		},
+		Distortion: {
+			mode: 'distortion',
+			curl: 0,
+			velocityDissipation: 0.97,
+			splatRadius: 1.0,
+			bloom: false,
+			shading: false,
+			sunrays: false,
+			colorful: false,
+			splatOnHover: false,
+			containerType: 'none',
+			glass: false,
+			distortionField: 'pressure'
+		}
+	};
+
+	export function applyQuickPreset(name: string, container?: ContainerChoice, scroll = false) {
+		const p = QUICK_PRESETS[name];
+		if (!p) return;
+		presetView = null;
+		showFullRecipe = false;
+		mode = p.mode;
+		if (p.curl !== undefined) curl = p.curl;
+		if (p.splatRadius !== undefined) splatRadius = p.splatRadius;
+		if (p.splatForce !== undefined) splatForce = p.splatForce;
+		if (p.densityDissipation !== undefined) densityDissipation = p.densityDissipation;
+		if (p.velocityDissipation !== undefined) velocityDissipation = p.velocityDissipation;
+		if (p.pressure !== undefined) pressure = p.pressure;
+		if (p.pressureIterations !== undefined) pressureIterations = p.pressureIterations;
+		if (p.bloom !== undefined) bloom = p.bloom;
+		if (p.shading !== undefined) shading = p.shading;
+		if (p.sunrays !== undefined) sunrays = p.sunrays;
+		if (p.colorful !== undefined) colorful = p.colorful;
+		if (p.splatOnHover !== undefined) splatOnHover = p.splatOnHover;
+		if (p.containerType !== undefined) containerType = p.containerType;
+		if (p.glass !== undefined) glass = p.glass;
+		if (p.flowScene !== undefined) flowScene = p.flowScene;
+		if (p.distortionField !== undefined) distortionField = p.distortionField;
+		backColorCustom = false;
+		backColor = { ...paperColor };
+		activeQuick = name;
+		if (container !== undefined) {
+			containerType = container;
+			activeQuick = null;
+		}
+		if (mode === 'sticky') stickyKey++;
+		if (mode === 'distortion') distortKey++;
+		if (mode === 'reveal') revealKey++;
+		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
+	}
+
+	export function openRegistryPreset(id: string, scroll = true) {
+		const def = PRESET_BY_ID[id];
+		if (!def) return;
+		const s = presetToEditorState(def);
+		showFullRecipe = false;
+		mode = s.mode;
+		if (s.flowScene) flowScene = s.flowScene;
+		containerType = s.containerType;
+		glass = s.glass;
+		if (s.backColor) {
+			backColor = { ...s.backColor };
+			backColorCustom = true;
+		}
+		const sc = s.scalars;
+		if (sc.curl !== undefined) curl = sc.curl;
+		if (sc.splatRadius !== undefined) splatRadius = sc.splatRadius;
+		if (sc.splatForce !== undefined) splatForce = sc.splatForce;
+		if (sc.densityDissipation !== undefined) densityDissipation = sc.densityDissipation;
+		if (sc.velocityDissipation !== undefined) velocityDissipation = sc.velocityDissipation;
+		if (sc.maxTimeStep !== undefined) maxTimeStep = sc.maxTimeStep;
+		if (sc.substeps !== undefined) substeps = sc.substeps;
+		if (sc.viscosity !== undefined) viscosity = sc.viscosity;
+		if (sc.viscosityIterations !== undefined) viscosityIterations = sc.viscosityIterations;
+		if (sc.wallFriction !== undefined) wallFriction = sc.wallFriction;
+		if (sc.wallFrictionWidth !== undefined) wallFrictionWidth = sc.wallFrictionWidth;
+		if (sc.pressure !== undefined) pressure = sc.pressure;
+		if (sc.pressureIterations !== undefined) pressureIterations = sc.pressureIterations;
+		if (sc.autoSplatRate !== undefined) autoSplatRate = sc.autoSplatRate;
+		if (sc.autoSplatCount !== undefined) autoSplatCount = sc.autoSplatCount;
+		if (sc.autoSplatSwirl !== undefined) autoSplatSwirl = sc.autoSplatSwirl;
+		const bo = s.bools;
+		if (bo.bloom !== undefined) bloom = bo.bloom;
+		if (bo.shading !== undefined) shading = bo.shading;
+		if (bo.sunrays !== undefined) sunrays = bo.sunrays;
+		if (bo.colorful !== undefined) colorful = bo.colorful;
+		if (bo.splatOnHover !== undefined) splatOnHover = bo.splatOnHover;
+		if (bo.transparent !== undefined) transparent = bo.transparent;
+		activeQuick = null;
+		presetView = id;
+		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
+	}
+
+	export function openFlowScene(scene: FlowScene, scroll = true) {
+		presetView = null;
+		showFullRecipe = false;
+		mode = 'flow';
+		flowScene = scene;
+		activeQuick = scene === 'TeslaValve' ? 'TeslaValve' : null;
+		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
+	}
+
+	export function openDistortion(field: 'pressure' | 'acceleration' | 'velocity', scroll = true) {
+		applyQuickPreset('Distortion', undefined, false);
+		distortionField = field;
+		distortKey++;
+		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
+	}
+
+	// Deep link: `/?preset=<id>#playground`
+	let deepLinkHandled = false;
+	$effect(() => {
+		if (deepLinkHandled || typeof window === 'undefined') return;
+		deepLinkHandled = true;
+		const param = new URLSearchParams(window.location.search).get('preset');
+		const id = parsePresetParam(
+			param,
+			REGISTRY_PRESETS.map((p) => p.id)
+		);
+		if (id) openRegistryPreset(id, true);
+	});
+
+	function setMode(m: PlaygroundMode) {
+		presetView = null;
+		showFullRecipe = false;
+		if (m === mode) return;
+		mode = m;
+		activeQuick = null;
+		if (m === 'sticky') stickyKey++;
+		if (m === 'distortion') distortKey++;
+		if (m === 'reveal') revealKey++;
+	}
+
+	const containerShape = $derived.by(() => {
+		if (containerType === 'circle') return { type: 'circle' as const, cx: 0.5, cy: 0.5, radius: 0.45 };
+		if (containerType === 'roundedRect')
+			return { type: 'roundedRect' as const, cx: 0.5, cy: 0.5, halfW: 0.5, halfH: 0.5, cornerRadius: 0.06 };
+		if (containerType === 'frame')
+			return {
+				type: 'frame' as const,
+				cx: 0.5,
+				cy: 0.5,
+				halfW: 0.22,
+				halfH: 0.22,
+				outerHalfW: 0.48,
+				outerHalfH: 0.48,
+				innerCornerRadius: 0.04,
+				outerCornerRadius: 0.06
+			};
+		if (containerType === 'annulus')
+			return { type: 'annulus' as const, cx: 0.5, cy: 0.5, innerRadius: 0.16, outerRadius: 0.42 };
+		return null;
+	});
+
+	const flowBoundary = $derived.by(() => {
+		if (flowBoundaryPreset === 'open') return { left: 'open', right: 'open', top: 'open', bottom: 'open' } as const;
+		if (flowBoundaryPreset === 'box') return { left: 'wall', right: 'wall', top: 'wall', bottom: 'wall' } as const;
+		return { left: 'open', right: 'open', top: 'wall', bottom: 'wall' } as const;
+	});
+
+	const customFlowConfig = $derived.by<FlowConfig>(() => {
+		const halfSource = Math.min(0.48, flowSourceWidth / 2);
+		const visualization =
+			flowVisualization === 'temperature'
+				? {
+						colorBy: 'temperature' as const,
+						scalar: 'temperature',
+						glowBy: 'scalar' as const,
+						transfer: flowTransfer === 'cfd' ? ('fire' as const) : flowTransfer,
+						range: [0, 2.6] as [number, number],
+						scale: 1
+					}
+				: flowVisualization === 'speed'
+					? {
+							colorBy: 'speed' as const,
+							glowBy: 'none' as const,
+							transfer: 'cfd' as const,
+							range: [0, 340] as [number, number],
+							scale: 1
+						}
+					: {
+							colorBy: 'dye' as const,
+							glowBy: 'none' as const,
+							transfer: flowTransfer,
+							range: [0, 1.4] as [number, number],
+							scale: 1
+						};
+		return {
+			mode: 'live',
+			boundary: flowBoundary,
+			sources: [
+				{
+					kind: 'line',
+					from: { x: 0.08, y: 0.5 - halfSource },
+					to: { x: 0.08, y: 0.5 + halfSource },
+					thickness: 0.035,
+					velocity: { x: flowSourceVelocity, y: 0 },
+					dye: { r: 0.12, g: 0.55, b: 1.0 },
+					scalars: { temperature: flowScalarHeat },
+					rate: flowSourceRate,
+					radius: 0.055,
+					profile: 'parabolic'
+				}
+			],
+			outlets: [
+				{
+					edge: 'right',
+					from: 0,
+					to: 1,
+					width: flowOutletWidth,
+					clearDye: 0.18,
+					clearScalars: true,
+					clearVelocity: true
+				},
+				...(flowBoundaryPreset === 'open'
+					? [
+							{ edge: 'top' as const, from: 0, to: 1, width: 0.025, clearDye: 0.12, clearScalars: true },
+							{ edge: 'bottom' as const, from: 0, to: 1, width: 0.025, clearDye: 0.12, clearScalars: true }
+						]
+					: [])
+			],
+			scalarFields: [
+				{
+					name: 'temperature',
+					dissipation: 0.36,
+					advection: 'standard',
+					color: { r: 1.0, g: 0.46, b: 0.12 },
+					range: [0, 2.6]
+				}
+			],
+			forces: [
+				{ kind: 'pressureGradient', vector: { x: flowPressureForce, y: 0 } },
+				{
+					kind: 'buoyancy',
+					scalar: 'temperature',
+					direction: { x: 0, y: 1 },
+					strength: flowBuoyancy,
+					ambient: 0.02
+				}
+			],
+			visualization
+		};
+	});
+
+	const activeRegistryId = $derived(
+		presetView ?? (mode === 'flow' && flowScene !== 'CustomFlow' ? flowScene : null)
+	);
+
+	const playgroundSnippet = $derived.by(() => {
+		if (activeRegistryId) {
+			return showFullRecipe
+				? presetScaffoldSnippet(activeRegistryId)
+				: presetUsageSnippet(activeRegistryId);
+		}
+		const lines: string[] = [];
+		const tag =
+			mode === 'flow'
+				? 'Fluid'
+				: mode === 'reveal'
+					? 'FluidReveal'
+					: mode === 'sticky'
+						? 'FluidStick'
+						: mode === 'distortion'
+							? 'FluidDistortion'
+							: 'Fluid';
+		const fmt = (n: number) => Number(n.toFixed(4)).toString();
+
+		if (mode === 'flow') {
+			lines.push(`\tflow={${configValueLiteral(customFlowConfig, 1)}}`);
+			lines.push('\topenBoundary');
+			lines.push('\tshading={false}');
+			lines.push('\tcolorful={false}');
+			lines.push('\tbloom={false}');
+			lines.push('\tsunrays={false}');
+			lines.push('\tinitialSplatCount={0}');
+		}
+		if (curl !== 30) lines.push(`\tcurl={${curl}}`);
+		if (splatRadius !== 0.25) lines.push(`\tsplatRadius={${fmt(splatRadius)}}`);
+		if (splatForce !== 6000) lines.push(`\tsplatForce={${splatForce}}`);
+		if (mode !== 'reveal' && densityDissipation !== 1.0)
+			lines.push(`\tdensityDissipation={${fmt(densityDissipation)}}`);
+		if (velocityDissipation !== 0.2) lines.push(`\tvelocityDissipation={${fmt(velocityDissipation)}}`);
+		if (viscosity !== 0) lines.push(`\tviscosity={${fmt(viscosity)}}`);
+		if (substeps !== 1) lines.push(`\tsubsteps={${substeps}}`);
+		if (pressure !== 0.8) lines.push(`\tpressure={${fmt(pressure)}}`);
+		if (pressureIterations !== 20) lines.push(`\tpressureIterations={${pressureIterations}}`);
+		if (mode === 'fluid') {
+			if (autoSplatRate !== 0.45) lines.push(`\tautoSplatRate={${fmt(autoSplatRate)}}`);
+			if (autoSplatCount !== 1) lines.push(`\tautoSplatCount={${autoSplatCount}}`);
+			if (autoSplatSwirl !== 350) lines.push(`\tautoSplatSwirl={${autoSplatSwirl}}`);
+		}
+		if (mode !== 'flow') {
+			if (!bloom) lines.push('\tbloom={false}');
+			if (!shading) lines.push('\tshading={false}');
+			if (!sunrays) lines.push('\tsunrays={false}');
+			if (!colorful) lines.push('\tcolorful={false}');
+			if (splatOnHover) lines.push('\tsplatOnHover');
+			if (transparent) lines.push('\ttransparent');
+			if (mode !== 'reveal' && backColorCustom) {
+				lines.push(`\tbackColor={{ r: ${backColor.r}, g: ${backColor.g}, b: ${backColor.b} }}`);
+			}
+			if (containerType !== 'none' && containerShape) {
+				lines.push(`\tcontainerShape={${configValueLiteral(containerShape, 1)}}`);
+			}
+			if (glass) lines.push('\tglass');
+		}
+		if (mode === 'sticky') {
+			lines.push(`\ttext="${stickyText}"`);
+			if (!stickyAutoAnimateOn) lines.push('\tautoAnimate={false}');
+		}
+		if (mode === 'distortion') {
+			lines.push(`\tsrc="${base}/bosch-garden.jpg"`);
+			lines.push(`\tdistortionPower={${distortionStrength}}`);
+			lines.push(`\tintensity={${distortionIntensity}}`);
+			if (distortionField !== 'pressure') lines.push(`\tdistortionField="${distortionField}"`);
+		}
+		if (mode === 'reveal') {
+			if (revealAutoReveal) lines.push('\tautoAnimate');
+			if (revealSensitivity !== 0.1) lines.push(`\trevealSensitivity={${fmt(revealSensitivity)}}`);
+			if (!revealFadeBack) lines.push('\tfadeBack={false}');
+		}
+		const body = lines.length === 0 ? `<${tag} />` : `<${tag}\n${lines.join('\n')}\n/>`;
+		const open = '<' + 'script>';
+		const close = '</' + 'script>';
+		return `${open}\n\timport { ${tag} } from 'svelte-fluid';\n${close}\n\n${body}`;
+	});
+
+	const registryCategories = ['classic', 'container', 'flow'] as const;
+</script>
+
+<section class="section playground-section" id="playground">
+	<header class="section-head">
+		<h2>Playground</h2>
+		<p>Tune physics, flow scenes, shapes, and shaders with live Svelte snippets.</p>
+	</header>
+
+	<div class="toolbar">
+		<div class="mode-tabs" role="tablist" aria-label="Playground mode">
+			{#each (['fluid', 'flow', 'reveal', 'sticky', 'distortion'] as PlaygroundMode[]) as m (m)}
+				<FluidButton
+					variant={mode === m && !presetView ? 'primary' : 'subtle'}
+					shape="pill"
+					size="xs"
+					motion="hover"
+					active={mode === m && !presetView}
+					role="tab"
+					aria-selected={mode === m && !presetView}
+					onclick={() => setMode(m)}
+				>
+					{m === 'fluid'
+						? '<Fluid>'
+						: m === 'flow'
+							? 'Flow'
+							: m === 'reveal'
+								? 'Reveal'
+								: m === 'sticky'
+									? 'Sticky'
+									: 'Distortion'}
+				</FluidButton>
+			{/each}
+		</div>
+
+		<div class="preset-bar">
+			<label class="library-select">
+				<span>Preset</span>
+				<select
+					value={presetView ?? (mode === 'flow' && flowScene !== 'CustomFlow' ? flowScene : '')}
+					onchange={(e) => {
+						const v = (e.currentTarget as HTMLSelectElement).value;
+						if (v) openRegistryPreset(v, false);
+					}}
+					aria-label="Load library preset"
+				>
+					<option value="">Custom…</option>
+					{#each registryCategories as cat (cat)}
+						<optgroup label={cat[0].toUpperCase() + cat.slice(1)}>
+							{#each REGISTRY_PRESETS.filter((p) => p.category === cat) as p (p.id)}
+								<option value={p.id}>{p.name}</option>
+							{/each}
+						</optgroup>
+					{/each}
+				</select>
+			</label>
+
+			<div class="quick-chips" role="group" aria-label="Quick styles">
+				{#each Object.keys(QUICK_PRESETS) as name (name)}
+					<FluidButton
+						variant={activeQuick === name ? 'paper' : 'subtle'}
+						shape="pill"
+						size="xs"
+						motion="hover"
+						active={activeQuick === name}
+						onclick={() => applyQuickPreset(name, undefined, false)}
+					>
+						{name}
+					</FluidButton>
+				{/each}
+				<FluidButton
+					variant="secondary"
+					shape="pill"
+					size="xs"
+					motion="hover"
+					onclick={() => applyQuickPreset('Default', undefined, false)}
+				>
+					Reset
+				</FluidButton>
+			</div>
+		</div>
+	</div>
+
+	{#if presetView}
+		<div class="preset-banner" aria-live="polite">
+			<span>
+				Viewing <strong>{PRESET_BY_ID[presetView].name}</strong> at full preset fidelity. Adjust any
+				control to fork into an editable <code>&lt;Fluid&gt;</code>.
+			</span>
+		</div>
+	{/if}
+
+	<div class="playground-grid">
+		<div class="stage-card" aria-label="Interactive playground stage">
+			<div class="stage-canvas">
+				{#if presetView}
+					{#key presetView}
+						{#if presetView === 'TeslaValve'}
+							<TeslaValve lazy="once" maxPixelRatio={1.5} seed={4242} aria-label="TeslaValve preset" />
+						{:else}
+							<Fluid
+								{...PRESET_BY_ID[presetView].config}
+								lazy="once"
+								maxPixelRatio={1.5}
+								seed={4242}
+								aria-label={`${PRESET_BY_ID[presetView].name} preset`}
+							/>
+						{/if}
+					{/key}
+				{:else if mode === 'reveal'}
+					{#key revealKey}
+						<FluidReveal
+							lazy="once"
+							maxPixelRatio={1.5}
+							{revealSensitivity}
+							autoAnimate={revealAutoReveal && stickyAutoAnimate}
+							autoAnimateSpeed={revealAutoRevealSpeed}
+							fadeBack={revealFadeBack}
+							{curl}
+							{splatRadius}
+							{splatForce}
+							{velocityDissipation}
+							{pressure}
+							{pressureIterations}
+							{bloom}
+							{shading}
+							{sunrays}
+							{colorful}
+							{splatOnHover}
+							{transparent}
+							{revealCoverColor}
+							{revealFringeColor}
+							{revealAccentColor}
+							containerShape={containerType !== 'none' ? containerShape : undefined}
+							{glass}
+						>
+							<div class="reveal-content">Reveal me</div>
+						</FluidReveal>
+					{/key}
+				{:else if mode === 'sticky'}
+					{#key stickyKey}
+						<FluidStick
+							lazy="once"
+							maxPixelRatio={1.5}
+							seed={42}
+							text={stickyText}
+							font="900 110px Geist, Inter, sans-serif"
+							autoAnimate={stickyAutoAnimateOn && stickyAutoAnimate}
+							autoAnimateDuration={4}
+							{curl}
+							{splatRadius}
+							{splatForce}
+							{densityDissipation}
+							{velocityDissipation}
+							{pressure}
+							{pressureIterations}
+							{bloom}
+							{shading}
+							{sunrays}
+							{colorful}
+							{splatOnHover}
+							{transparent}
+							{backColor}
+							containerShape={containerType !== 'none' ? containerShape : undefined}
+							{glass}
+						/>
+					{/key}
+				{:else if mode === 'distortion'}
+					{#key distortKey}
+						<FluidDistortion
+							lazy="once"
+							maxPixelRatio={1.5}
+							seed={42}
+							src="{base}/bosch-garden.jpg"
+							distortionPower={distortionStrength}
+							{distortionField}
+							intensity={distortionIntensity}
+							distortionScale={1.0}
+							distortionFit="cover"
+							initialSplats={6}
+							{curl}
+							{splatRadius}
+							{splatForce}
+							{densityDissipation}
+							{velocityDissipation}
+							{pressure}
+							{pressureIterations}
+							{splatOnHover}
+							{transparent}
+						/>
+					{/key}
+				{:else if mode === 'flow'}
+					{#key flowScene}
+						{#if flowScene === 'GasFlare'}
+							<GasFlare lazy="once" maxPixelRatio={1.5} seed={717} aria-label="GasFlare playground scene" />
+						{:else if flowScene === 'Karman'}
+							<Karman lazy="once" maxPixelRatio={1.5} seed={737} aria-label="Karman playground scene" />
+						{:else if flowScene === 'TeslaValve'}
+							<TeslaValve lazy="once" maxPixelRatio={1.5} seed={747} aria-label="TeslaValve playground scene" />
+						{:else if flowScene === 'CustomFlow'}
+							<Fluid
+								lazy="once"
+								maxPixelRatio={1.5}
+								seed={757}
+								flow={customFlowConfig}
+								openBoundary
+								pointerInput={false}
+								splatOnHover={false}
+								initialSplatCount={0}
+								{curl}
+								{splatRadius}
+								{splatForce}
+								{densityDissipation}
+								{velocityDissipation}
+								{maxTimeStep}
+								{substeps}
+								{viscosity}
+								{viscosityIterations}
+								{wallFriction}
+								{wallFrictionWidth}
+								{pressure}
+								{pressureIterations}
+								shading={false}
+								colorful={false}
+								bloom={false}
+								sunrays={false}
+								simResolution={128}
+								dyeResolution={512}
+								backColor={{ r: 6, g: 10, b: 14 }}
+								aria-label="Custom FlowConfig playground scene"
+							/>
+						{:else}
+							<Venturi lazy="once" maxPixelRatio={1.5} seed={727} backColor={cardColor} aria-label="Venturi playground scene" />
+						{/if}
+					{/key}
+				{:else}
+					<Fluid
+						lazy="once"
+						maxPixelRatio={1.5}
+						seed={4242}
+						initialSplatCount={20}
+						autoSplatRate={stickyAutoAnimate ? autoSplatRate : 0}
+						{autoSplatCount}
+						{autoSplatSwirl}
+						autoSplatBandHeight={1.6}
+						{curl}
+						{splatRadius}
+						{splatForce}
+						{densityDissipation}
+						{velocityDissipation}
+						{maxTimeStep}
+						{substeps}
+						{viscosity}
+						{viscosityIterations}
+						{wallFriction}
+						{wallFrictionWidth}
+						{pressure}
+						{pressureIterations}
+						{bloom}
+						{shading}
+						{sunrays}
+						{colorful}
+						{splatOnHover}
+						{transparent}
+						{backColor}
+						containerShape={containerType !== 'none' ? containerShape : undefined}
+						{glass}
+						aria-label="Interactive playground"
+					/>
+				{/if}
+			</div>
+		</div>
+
+		<aside class="panel" aria-label="Playground controls">
+			{#if mode === 'flow'}
+				<div class="knob-group">
+					<div class="knob-group-title">Flow Scene</div>
+					<label class="knob-row">
+						<span class="knob-label">scene</span>
+						<select
+							value={flowScene}
+							onchange={(e) => {
+								presetView = null;
+								flowScene = (e.currentTarget as HTMLSelectElement).value as FlowScene;
+								activeQuick = flowScene === 'TeslaValve' ? 'TeslaValve' : null;
+							}}
+							class="select"
+						>
+							<option value="TeslaValve">TeslaValve</option>
+							<option value="GasFlare">GasFlare</option>
+							<option value="Venturi">Venturi</option>
+							<option value="Karman">Karman</option>
+							<option value="CustomFlow">Custom FlowConfig</option>
+						</select>
+					</label>
+
+					{#if flowScene !== 'CustomFlow'}
+						<p class="flow-note">
+							{PRESET_BY_ID[flowScene]?.blurb} Move your cursor through the canvas to stir the flow.
+						</p>
+						<div class="flow-cta-row">
+							<FluidButton
+								variant="secondary"
+								shape="pill"
+								size="xs"
+								motion="hover"
+								onclick={() => {
+									presetView = null;
+									flowScene = 'CustomFlow';
+								}}
+							>
+								Edit Custom FlowConfig
+							</FluidButton>
+							<FluidButton
+								variant={showFullRecipe ? 'paper' : 'subtle'}
+								shape="pill"
+								size="xs"
+								motion="hover"
+								active={showFullRecipe}
+								onclick={() => (showFullRecipe = !showFullRecipe)}
+							>
+								{showFullRecipe ? 'Show preset tag' : 'Show full recipe'}
+							</FluidButton>
+						</div>
+					{/if}
+				</div>
+
+				{#if flowScene === 'CustomFlow'}
+					<div class="knob-group">
+						<div class="knob-group-title">Sources &amp; Boundary</div>
+						<label class="knob-row">
+							<span class="knob-label">boundary</span>
+							<select bind:value={flowBoundaryPreset} onchange={markCustom} class="select">
+								<option value="channel">channel</option>
+								<option value="open">open</option>
+								<option value="box">box</option>
+							</select>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">source rate</span>
+							<input type="range" min="5" max="80" step="1" bind:value={flowSourceRate} oninput={markCustom} />
+							<span class="knob-value">{flowSourceRate}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">velocity</span>
+							<input type="range" min="80" max="720" step="10" bind:value={flowSourceVelocity} oninput={markCustom} />
+							<span class="knob-value">{flowSourceVelocity}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">source height</span>
+							<input type="range" min="0.1" max="0.9" step="0.02" bind:value={flowSourceWidth} oninput={markCustom} />
+							<span class="knob-value">{flowSourceWidth.toFixed(2)}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">temperature</span>
+							<input type="range" min="0" max="3" step="0.05" bind:value={flowScalarHeat} oninput={markCustom} />
+							<span class="knob-value">{flowScalarHeat.toFixed(2)}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">pressureGrad</span>
+							<input type="range" min="0" max="80" step="1" bind:value={flowPressureForce} oninput={markCustom} />
+							<span class="knob-value">{flowPressureForce}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">buoyancy</span>
+							<input type="range" min="0" max="180" step="5" bind:value={flowBuoyancy} oninput={markCustom} />
+							<span class="knob-value">{flowBuoyancy}</span>
+						</label>
+					</div>
+
+					<div class="knob-group">
+						<div class="knob-group-title">Visualization</div>
+						<label class="knob-row">
+							<span class="knob-label">colorBy</span>
+							<select bind:value={flowVisualization} onchange={markCustom} class="select">
+								<option value="dye">dye</option>
+								<option value="speed">speed</option>
+								<option value="temperature">temperature</option>
+							</select>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">transfer</span>
+							<select bind:value={flowTransfer} onchange={markCustom} class="select">
+								<option value="ink">ink</option>
+								<option value="water">water</option>
+								<option value="fire">fire</option>
+								<option value="cfd">cfd</option>
+							</select>
+						</label>
+					</div>
+				{/if}
+			{:else}
+				<div class="knob-group">
+					<div class="knob-group-title">Physics</div>
+					<label class="knob-row">
+						<span class="knob-label">curl</span>
+						<input type="range" min="0" max="50" step="1" bind:value={curl} oninput={markCustom} />
+						<span class="knob-value">{curl}</span>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">splatRadius</span>
+						<input type="range" min="0.05" max="1" step="0.01" bind:value={splatRadius} oninput={markCustom} />
+						<span class="knob-value">{splatRadius.toFixed(2)}</span>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">splatForce</span>
+						<input type="range" min="1000" max="9000" step="100" bind:value={splatForce} oninput={markCustom} />
+						<span class="knob-value">{splatForce}</span>
+					</label>
+					{#if mode !== 'reveal'}
+						<label class="knob-row">
+							<span class="knob-label">densityDissip.</span>
+							<input type="range" min="0" max="1" step="0.01" bind:value={densityDissipation} oninput={markCustom} />
+							<span class="knob-value">{densityDissipation.toFixed(2)}</span>
+						</label>
+					{/if}
+					<label class="knob-row">
+						<span class="knob-label">velocityDissip.</span>
+						<input type="range" min="0" max="1" step="0.01" bind:value={velocityDissipation} oninput={markCustom} />
+						<span class="knob-value">{velocityDissipation.toFixed(2)}</span>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">viscosity</span>
+						<input type="range" min="0" max="0.08" step="0.002" bind:value={viscosity} oninput={markCustom} />
+						<span class="knob-value">{viscosity.toFixed(3)}</span>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">pressure</span>
+						<input type="range" min="0" max="1" step="0.01" bind:value={pressure} oninput={markCustom} />
+						<span class="knob-value">{pressure.toFixed(2)}</span>
+					</label>
+				</div>
+
+				{#if mode === 'fluid'}
+					<div class="knob-group">
+						<div class="knob-group-title">Ambient Motion</div>
+						<label class="knob-row">
+							<span class="knob-label">autoSplatRate</span>
+							<input type="range" min="0" max="3" step="0.05" bind:value={autoSplatRate} oninput={markCustom} />
+							<span class="knob-value">{autoSplatRate.toFixed(2)}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">autoSplatSwirl</span>
+							<input type="range" min="0" max="900" step="25" bind:value={autoSplatSwirl} oninput={markCustom} />
+							<span class="knob-value">{autoSplatSwirl}</span>
+						</label>
+					</div>
+				{/if}
+
+				{#if mode === 'reveal'}
+					<div class="knob-group">
+						<div class="knob-group-title">Reveal</div>
+						<label class="knob-row">
+							<span class="knob-label">sensitivity</span>
+							<input type="range" min="0" max="1" step="0.01" bind:value={revealSensitivity} oninput={markCustom} />
+							<span class="knob-value">{revealSensitivity.toFixed(2)}</span>
+						</label>
+						<div class="toggle-grid">
+							<label class="toggle-row">
+								<input type="checkbox" bind:checked={revealAutoReveal} onchange={() => { revealKey++; markCustom(); }} />
+								<span class="toggle-pill" aria-hidden="true"></span>
+								<span>autoAnimate</span>
+							</label>
+							<label class="toggle-row">
+								<input type="checkbox" bind:checked={revealFadeBack} onchange={() => { revealKey++; markCustom(); }} />
+								<span class="toggle-pill" aria-hidden="true"></span>
+								<span>fadeBack</span>
+							</label>
+						</div>
+					</div>
+				{/if}
+
+				{#if mode === 'sticky'}
+					<div class="knob-group">
+						<div class="knob-group-title">Sticky Mask</div>
+						<label class="knob-row">
+							<span class="knob-label">text</span>
+							<input
+								type="text"
+								class="text-input"
+								bind:value={stickyText}
+								oninput={() => { stickyKey++; markCustom(); }}
+								maxlength="16"
+							/>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={stickyAutoAnimateOn} onchange={markCustom} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>autoAnimate</span>
+						</label>
+					</div>
+				{/if}
+
+				{#if mode === 'distortion'}
+					<div class="knob-group">
+						<div class="knob-group-title">Distortion</div>
+						<label class="knob-row">
+							<span class="knob-label">power</span>
+							<input type="range" min="0" max="0.5" step="0.01" bind:value={distortionStrength} oninput={() => { distortKey++; markCustom(); }} />
+							<span class="knob-value">{distortionStrength.toFixed(2)}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">intensity</span>
+							<input type="range" min="0" max="60" step="1" bind:value={distortionIntensity} oninput={() => { distortKey++; markCustom(); }} />
+							<span class="knob-value">{distortionIntensity}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">field</span>
+							<select bind:value={distortionField} onchange={() => { distortKey++; markCustom(); }} class="select">
+								<option value="pressure">pressure</option>
+								<option value="acceleration">acceleration</option>
+								<option value="velocity">velocity</option>
+							</select>
+						</label>
+					</div>
+				{/if}
+
+				<div class="knob-group">
+					<div class="knob-group-title">Visuals &amp; Shape</div>
+					<label class="knob-row">
+						<span class="knob-label">container</span>
+						<select bind:value={containerType} onchange={markCustom} class="select">
+							<option value="none">none</option>
+							<option value="circle">circle</option>
+							<option value="roundedRect">roundedRect</option>
+							<option value="frame">frame</option>
+							<option value="annulus">annulus</option>
+						</select>
+					</label>
+					{#if mode !== 'reveal'}
+						<label class="color-row">
+							<span class="knob-label">backColor</span>
+							<input
+								type="color"
+								class="color-picker"
+								value={backColorHex}
+								oninput={(e) => onColorChange((e.currentTarget as HTMLInputElement).value)}
+								aria-label="Pick background color"
+							/>
+							<input
+								type="text"
+								class="text-input color-text"
+								value={backColorHex}
+								oninput={(e) => onColorChange((e.currentTarget as HTMLInputElement).value)}
+								maxlength="7"
+								spellcheck="false"
+								aria-label="Background color hex"
+							/>
+						</label>
+					{/if}
+					<div class="toggle-grid">
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={bloom} onchange={markCustom} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>bloom</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={shading} onchange={markCustom} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>shading</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={sunrays} onchange={markCustom} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>sunrays</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={colorful} onchange={markCustom} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>colorful</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={glass} onchange={markCustom} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>glass</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={transparent} onchange={markCustom} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>transparent</span>
+						</label>
+					</div>
+				</div>
+			{/if}
+
+			<div class="snippet-box">
+				<div class="snippet-head">
+					<span>{activeRegistryId && showFullRecipe ? 'Full <Fluid> recipe' : 'Snippet'}</span>
+					<CopyButton text={playgroundSnippet} label="Copy playground snippet" />
+				</div>
+				<pre class="snippet-code"><code>{playgroundSnippet}</code></pre>
+			</div>
+		</aside>
+	</div>
+</section>
+
+<style>
+	.section {
+		position: relative;
+		pointer-events: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+	}
+	.section-head {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.section-head h2 {
+		margin: 0;
+		font-size: clamp(22px, 2.4vw, 28px);
+		font-weight: 600;
+		letter-spacing: -0.025em;
+		color: var(--ink);
+		line-height: 1.15;
+	}
+	.section-head p {
+		margin: 0;
+		font-size: 14px;
+		color: var(--ink-soft);
+	}
+
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 16px;
+	}
+	.mode-tabs {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		padding: 4px;
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		border-radius: 999px;
+	}
+	.preset-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.library-select {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 3px 10px 3px 12px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline);
+		background: var(--card);
+		font-size: 11.5px;
+		color: var(--ink-soft);
+	}
+	.library-select select {
+		border: 0;
+		background: transparent;
+		color: var(--ink);
+		font-family: var(--mono);
+		font-size: 11.5px;
+		cursor: pointer;
+	}
+	.quick-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+	.preset-banner {
+		padding: 10px 14px;
+		border-radius: 10px;
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+	.preset-banner strong,
+	.preset-banner code {
+		color: var(--ink);
+	}
+
+	.playground-grid {
+		display: grid;
+		grid-template-columns: 1fr 332px;
+		gap: 18px;
+		align-items: start;
+		min-width: 0;
+	}
+	.stage-card {
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		border-radius: 14px;
+		overflow: hidden;
+		min-width: 0;
+	}
+	.stage-canvas {
+		position: relative;
+		width: 100%;
+		height: 520px;
+		min-width: 0;
+	}
+	.reveal-content {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+		font-weight: 600;
+		font-size: 1.4rem;
+		color: var(--ink);
+		background: var(--paper);
+	}
+
+	.panel {
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		border-radius: 14px;
+		padding: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+	}
+	.knob-group {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.knob-group-title {
+		font-family: var(--mono);
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+		padding-bottom: 5px;
+		border-bottom: 1px solid var(--hairline);
+	}
+	.knob-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.knob-label {
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--ink-soft);
+		min-width: 96px;
+	}
+	.knob-row input[type='range'] {
+		flex: 1;
+		min-width: 0;
+		accent-color: var(--accent);
+	}
+	.knob-value {
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--ink-soft);
+		min-width: 38px;
+		text-align: right;
+	}
+	.flow-note {
+		margin: 2px 0;
+		font-size: 12.5px;
+		line-height: 1.5;
+		color: var(--ink-soft);
+	}
+	.flow-cta-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.toggle-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px 10px;
+		padding-top: 2px;
+	}
+	.toggle-row {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		cursor: pointer;
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--ink);
+	}
+	.toggle-row input[type='checkbox'] {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.toggle-row:has(input:focus-visible) .toggle-pill {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.toggle-pill {
+		width: 28px;
+		height: 16px;
+		border-radius: 999px;
+		background: transparent;
+		border: 1px solid var(--rule);
+		position: relative;
+		transition: background 0.18s;
+		flex-shrink: 0;
+	}
+	.toggle-pill::after {
+		content: '';
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 10px;
+		height: 10px;
+		border-radius: 999px;
+		background: var(--ink);
+		transition: transform 0.18s, background 0.18s;
+	}
+	.toggle-row input:checked + .toggle-pill {
+		background: var(--ink);
+		border-color: var(--ink);
+	}
+	.toggle-row input:checked + .toggle-pill::after {
+		transform: translateX(12px);
+		background: var(--paper);
+	}
+
+	.select,
+	.text-input {
+		flex: 1;
+		min-width: 0;
+		background: var(--paper);
+		color: var(--ink);
+		border: 1px solid var(--hairline);
+		border-radius: 7px;
+		font-family: var(--mono);
+		font-size: 11px;
+		padding: 5px 8px;
+	}
+	.color-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.color-picker {
+		width: 28px;
+		height: 26px;
+		padding: 1px;
+		border: 1px solid var(--hairline);
+		border-radius: 6px;
+		background: var(--paper);
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+	.color-text {
+		max-width: 96px;
+		text-transform: lowercase;
+	}
+
+	.snippet-box {
+		border: 1px solid var(--hairline);
+		border-radius: 10px;
+		overflow: hidden;
+		background: var(--code-bg);
+	}
+	.snippet-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 6px 8px 6px 12px;
+		border-bottom: 1px solid var(--hairline);
+		background: var(--paper);
+		font-family: var(--mono);
+		font-size: 10px;
+		font-weight: 600;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--ink-soft);
+	}
+	.snippet-code {
+		margin: 0;
+		padding: 12px;
+		max-height: 240px;
+		overflow: auto;
+		tab-size: 2;
+		-moz-tab-size: 2;
+		font-family: var(--mono);
+		font-size: 11px;
+		line-height: 1.55;
+		color: var(--ink);
+	}
+
+	@media (max-width: 980px) {
+		.playground-grid {
+			grid-template-columns: 1fr;
+		}
+		.stage-canvas {
+			height: 360px;
+		}
+	}
+</style>

@@ -46,7 +46,7 @@ function propTable(typeName: string, names?: string[]): string[] {
 }
 
 const FALLBACK_PROPS = ['fallback', 'poster', 'posterAlt', 'fallbackText', 'onReady', 'onError'];
-const SIZING_PROPS = ['width', 'height', 'class', 'style', 'maxPixelRatio', 'lazy', 'autoPause'];
+const SIZING_PROPS = ['width', 'height', 'class', 'style', 'maxPixelRatio', 'lazy', 'autoPause', 'preferSharedContext'];
 const FLUID_COMPONENTS = ['Fluid', 'FluidBackground', 'FluidReveal', 'FluidDistortion', 'FluidStick', 'FluidText'];
 
 function componentPropReference(): string[] {
@@ -86,8 +86,8 @@ function componentPropReference(): string[] {
 }
 
 function structuredTypeReference(): string[] {
-	const names = ['RGB', 'Vec2', 'PresetSplat', 'FlowConfig', 'FlowBoundary', 'FlowOutlet', 'FlowScalarField', 'FlowGridField', 'FlowPulse', 'FlowDyeCycle', 'FlowVisualization', 'Obstruction', 'StickyMask', 'InkBrush', 'LiquidSegmentedOption'];
-	const aliases = ['ToneMapping', 'LiquidTone', 'FlowMode', 'FlowBoundaryKind', 'FlowSourceKind', 'FlowProfile', 'FlowScalarName', 'FlowAdvection', 'FlowVisualizationField', 'FlowTransfer', 'ContainerShape', 'FlowSource', 'FlowForce', 'PrescribedFlowField', 'PresetBaseProps', 'InteractivePresetProps'];
+	const names = ['RGB', 'Vec2', 'PresetSplat', 'FlowConfig', 'FlowBoundary', 'FlowOutlet', 'FlowScalarField', 'FlowGridField', 'FlowPulse', 'FlowDyeCycle', 'FlowVisualization', 'Obstruction', 'StickyMask', 'FluidButtonFilter', 'InkBrush', 'LiquidSegmentedOption'];
+	const aliases = ['ToneMapping', 'LiquidTone', 'FluidButtonVariant', 'FluidButtonShape', 'FluidButtonSize', 'FluidButtonMotion', 'FluidButtonPalette', 'FlowMode', 'FlowBoundaryKind', 'FlowSourceKind', 'FlowProfile', 'FlowScalarName', 'FlowAdvection', 'FlowVisualizationField', 'FlowTransfer', 'ContainerShape', 'FlowSource', 'FlowForce', 'PrescribedFlowField', 'PresetBaseProps', 'InteractivePresetProps'];
 	return [
 		'## Structured values (nested config types)', '',
 		'Coordinates are normalized x left→right, y bottom→top; DOM y must be flipped once. `backColor`, `contrastColor`, `obstructionColor` use RGB 0–255; splats, flow dye, reveal colours and autoSplatColor use 0–1 linear/HDR. `autoSplatColor` receives an engine 10× multiplier. RGB is an object, not a CSS colour string or array.', '',
@@ -135,6 +135,7 @@ const COMPONENTS: Array<{ name: string; summary: string }> = [
 	{ name: 'FluidDistortion', summary: 'Fluid-driven image warping of a supplied src image; `distortionField` picks pressure (default), acceleration or velocity.' },
 	{ name: 'FluidStick', summary: 'Physics-level dye sticking to text/shape masks (e.g. a word).' },
 	{ name: 'FluidText', summary: 'Fluid confined inside text letterforms — wraps Fluid with an svgPath text-mode container and auto aspect-ratio via measureText().' },
+	{ name: 'FluidButton', summary: 'Liquid-glass fluid-filled native <button> or <a href> on the shared WebGL2 host. Ten material/filter variants (glass, primary, secondary, frosted, paper, obsidian, prismatic, milk, neon, subtle), five shapes, hover wakes and click bursts.' },
 	{ name: 'InkPaper', summary: 'Interface primitive. A div whose background is paper taking watercolour from pointer/touch/pen strokes; children render above (`data-ink-resist` keeps a box dry, `data-ink-wick` blooms pigment on focus/hover). Props: paper, pigments, brush, seed.' },
 	{ name: 'LiquidButton', summary: 'Interface primitive. Native <button> with a lit liquid surface that ripples on press. Props: tone, plus every button attribute.' },
 	{ name: 'LiquidSegmented', summary: 'Interface primitive. Native radio group (fieldset/legend) whose selected option sits on a liquid lens. Props: options, bind:value, name, legend, tone, disabled, onchange, plus fieldset attributes.' },
@@ -372,7 +373,7 @@ export function buildSkillMd(site = DEFAULT_SITE): string {
 		'',
 		'## Presets (zero-config wrappers)',
 		'',
-		'Import and drop in — each pins a tuned `<Fluid>` config. Presets accept ONLY their narrow common props, NOT all FluidConfig, fallback or lifecycle props. Common: `width?: number`, `height?: number` (CSS pixels, braces, never CSS strings), `class?: string`, `style?: string`, `seed?: number`, `lazy?: boolean`, `maxPixelRatio?: number | null`, `maxFps?: number | null` (presentation only; solver keeps RAF cadence), `splatOnHover?: boolean`, `aria-label?: string`, `backColor?: RGB`. GasFlare/Venturi/TeslaValve/Karman additionally accept `pointerInput?: boolean`; FrameFluid additionally accepts `innerCornerRadius?: number` and `outerCornerRadius?: number`. Fork a raw Fluid recipe below when you need other controls.',
+		'Import and drop in — each pins a tuned `<Fluid>` config. Presets accept ONLY their narrow common props, NOT all FluidConfig, fallback or lifecycle props. Common: `width?: number`, `height?: number` (CSS pixels, braces, never CSS strings), `class?: string`, `style?: string`, `seed?: number`, `lazy?: boolean | \'once\'`, `maxPixelRatio?: number | null`, `maxFps?: number | null` (presentation only; solver keeps RAF cadence), `splatOnHover?: boolean`, `aria-label?: string`, `backColor?: RGB`. GasFlare/Venturi/TeslaValve/Karman additionally accept `pointerInput?: boolean`; TeslaValve additionally accepts `wallColor?: string` (default `\'transparent\'`); FrameFluid additionally accepts `innerCornerRadius?: number` and `outerCornerRadius?: number`. Fork a raw Fluid recipe below when you need other controls.',
 		'',
 		...PRESETS.map((p) => `- **${p.id}** (${p.category}) — ${p.blurb}`),
 		'',

@@ -190,14 +190,18 @@ export function mix01(hexA: string, hexB: string, t: number): RGB {
 
 /** Inline style string that overrides the page's themable CSS vars. */
 export function themeStyle(t: DemoTheme): string {
+	const isDark = t.group === 'Dark' || t.group === 'Mid';
 	return [
 		`--paper: ${t.paper}`,
 		`--card: ${t.card}`,
+		`--surface: ${rgbaFromHex(t.card, isDark ? 0.78 : 0.72)}`,
+		`--code-bg: ${rgbaFromHex(t.ink, isDark ? 0.08 : 0.04)}`,
 		`--ink: ${t.ink}`,
 		`--ink-soft: ${rgbaFromHex(t.ink, 0.62)}`,
-		`--ink-faint: ${rgbaFromHex(t.ink, 0.16)}`,
-		`--rule: ${rgbaFromHex(t.ink, 0.88)}`,
-		`--hover: ${rgbaFromHex(t.ink, 0.05)}`,
+		`--ink-faint: ${rgbaFromHex(t.ink, 0.14)}`,
+		`--hairline: ${rgbaFromHex(t.ink, isDark ? 0.14 : 0.11)}`,
+		`--rule: ${rgbaFromHex(t.ink, isDark ? 0.24 : 0.18)}`,
+		`--hover: ${rgbaFromHex(t.ink, isDark ? 0.07 : 0.045)}`,
 		`--accent: ${t.accent}`
 	].join('; ');
 }

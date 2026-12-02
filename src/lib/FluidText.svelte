@@ -34,6 +34,7 @@
 		height,
 		lazy = false,
 		autoPause = true,
+		preferSharedContext = true,
 		transparent = true,
 		minContrast = 4.5,
 		contrastColor,
@@ -101,6 +102,7 @@
 		contrastColor={contrastColor ?? pageColor}
 		{lazy}
 		{autoPause}
+		{preferSharedContext}
 		{...fluidProps}
 	/>
 </div>

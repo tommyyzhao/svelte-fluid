@@ -2,11 +2,21 @@
 	import { page } from '$app/stores';
 	import { base } from '$app/paths';
 	import { tick } from 'svelte';
+	import {
+		DEFAULT_THEME_ID,
+		THEME_GROUPS,
+		THEME_STORAGE_KEY,
+		THEMES,
+		themeById,
+		themeStyle
+	} from '../components/themes.js';
 
 	let { children } = $props();
 
 	let menuOpen = $state(false);
 	let contentEl: HTMLElement | undefined = $state();
+	let themeId = $state(DEFAULT_THEME_ID);
+	const theme = $derived(themeById(themeId));
 
 	const nav = [
 		{ label: 'Getting Started', href: `${base}/docs` },
@@ -19,12 +29,45 @@
 		{ label: 'For Agents', href: `${base}/for-agents` }
 	];
 
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+		if (saved && THEMES.some((t) => t.id === saved) && saved !== themeId) {
+			themeId = saved;
+		}
+	});
+
+	function selectTheme(e: Event) {
+		const next = (e.currentTarget as HTMLSelectElement).value;
+		themeId = next;
+		try {
+			window.localStorage.setItem(THEME_STORAGE_KEY, next);
+		} catch {}
+	}
+
+	$effect(() => {
+		if (typeof document === 'undefined') return;
+		document.documentElement.style.background = theme.paper;
+		document.body.style.background = theme.paper;
+		document.body.style.color = theme.ink;
+		return () => {
+			document.documentElement.style.background = '';
+			document.body.style.background = '';
+			document.body.style.color = '';
+		};
+	});
+
 	function isActive(href: string, path: string): boolean {
 		if (href === `${base}/docs`) return path === `${base}/docs` || path === `${base}/docs/`;
 		return path.startsWith(href);
 	}
 
-	function labelDocsTables() {
+	const COPY_SVG =
+		'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="5.5" width="7.75" height="8.25" rx="1.75" stroke="currentColor" stroke-width="1.35"/><path d="M10.5 5.5V3.75A1.5 1.5 0 0 0 9 2.25H4.25A1.5 1.5 0 0 0 2.75 3.75v6A1.5 1.5 0 0 0 4.25 11.25H5.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
+	const CHECK_SVG =
+		'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.25 8.5 6.5 11.75 12.75 4.75" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+	function enhanceDocsDom() {
 		if (!contentEl) return;
 		for (const table of contentEl.querySelectorAll<HTMLTableElement>('table')) {
 			const headers = Array.from(table.querySelectorAll('thead th'), (header) => header.textContent?.trim() ?? '');
@@ -36,15 +79,45 @@
 				});
 			}
 		}
+
+		// Enhance plain <pre><code> blocks with a clean top-right SVG copy button.
+		for (const pre of contentEl.querySelectorAll<HTMLPreElement>('pre')) {
+			if (pre.closest('.preset-ref-code') || pre.querySelector('.docs-copy-btn')) continue;
+			const code = pre.querySelector('code');
+			if (!code) continue;
+			pre.classList.add('has-copy-btn');
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'docs-copy-btn';
+			btn.setAttribute('aria-label', 'Copy code');
+			btn.title = 'Copy code';
+			btn.innerHTML = COPY_SVG;
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			btn.addEventListener('click', async () => {
+				try {
+					await navigator.clipboard.writeText(code.textContent ?? '');
+					btn.innerHTML = CHECK_SVG;
+					btn.classList.add('copied');
+					btn.setAttribute('aria-label', 'Copied');
+					clearTimeout(timer);
+					timer = setTimeout(() => {
+						btn.innerHTML = COPY_SVG;
+						btn.classList.remove('copied');
+						btn.setAttribute('aria-label', 'Copy code');
+					}, 1600);
+				} catch {}
+			});
+			pre.appendChild(btn);
+		}
 	}
 
 	$effect(() => {
 		$page.url.pathname;
-		void tick().then(labelDocsTables);
+		void tick().then(enhanceDocsDom);
 	});
 </script>
 
-<div class="docs-shell">
+<div class="docs-shell" style={themeStyle(theme)}>
 	<button class="mobile-menu-btn" onclick={() => (menuOpen = !menuOpen)} aria-label="Toggle menu">
 		{#if menuOpen}✕{:else}☰{/if}
 	</button>
@@ -54,7 +127,10 @@
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<aside class="sidebar" class:open={menuOpen} onclick={() => (menuOpen = false)}>
 		<div class="sidebar-header">
-			<a href="{base}/" class="sidebar-logo">svelte-fluid</a>
+			<a href="{base}/" class="sidebar-brand">
+				<img src="{base}/favicon.svg" alt="" width="18" height="18" />
+				<span class="sidebar-logo">svelte-fluid</span>
+			</a>
 			<span class="sidebar-version">docs</span>
 		</div>
 
@@ -72,9 +148,21 @@
 		</nav>
 
 		<div class="sidebar-footer">
-			<a href="{base}/" class="back-link">← Back to demo</a>
+			<label class="sidebar-theme" title="Color theme" onclick={(e) => e.stopPropagation()}>
+				<span class="theme-dot" style:background={theme.accent} aria-hidden="true"></span>
+				<select value={themeId} onchange={selectTheme} aria-label="Color theme">
+					{#each THEME_GROUPS as group (group)}
+						<optgroup label={group}>
+							{#each THEMES.filter((t) => t.group === group) as t (t.id)}
+								<option value={t.id}>{t.name}</option>
+							{/each}
+						</optgroup>
+					{/each}
+				</select>
+			</label>
+			<a href="{base}/" class="back-link">← Back to home</a>
 			<a href="https://github.com/tommyyzhao/svelte-fluid" rel="noreferrer" target="_blank" class="back-link">
-				GitHub
+				GitHub ↗
 			</a>
 		</div>
 	</aside>
@@ -86,48 +174,74 @@
 
 <style>
 	.docs-shell {
+		--paper: #f4ede0;
+		--card: #ebe3d2;
+		--surface: rgba(235, 227, 210, 0.72);
+		--code-bg: rgba(26, 24, 20, 0.045);
+		--ink: #1a1814;
+		--ink-soft: rgba(26, 24, 20, 0.64);
+		--hairline: rgba(26, 24, 20, 0.11);
+		--rule: rgba(26, 24, 20, 0.18);
+		--hover: rgba(26, 24, 20, 0.05);
+		--accent: #8c2a1d;
+		--mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 		display: flex;
 		min-height: 100vh;
-		background: #0a0a0a;
-		color: #e8e8e8;
+		background: var(--paper);
+		color: var(--ink);
+		font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 	}
 
 	/* ---- Sidebar ---- */
-
 	.sidebar {
 		position: fixed;
 		top: 0;
 		left: 0;
-		width: 240px;
+		width: 244px;
 		height: 100vh;
 		display: flex;
 		flex-direction: column;
-		padding: 24px 0;
-		background: #0f1117;
-		border-right: 1px solid #1e2330;
+		padding: 22px 0;
+		background: var(--card);
+		border-right: 1px solid var(--hairline);
 		overflow-y: auto;
 		z-index: 50;
 	}
 
 	.sidebar-header {
-		padding: 0 20px 20px;
-		border-bottom: 1px solid #1e2330;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 18px 18px;
+		border-bottom: 1px solid var(--hairline);
 		margin-bottom: 12px;
 	}
 
-	.sidebar-logo {
-		font-size: 0.95rem;
-		font-weight: 700;
-		color: #e8e8e8;
+	.sidebar-brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
 		text-decoration: none;
+		color: var(--ink);
+	}
+	.sidebar-brand img {
+		border-radius: 4px;
+		display: block;
+	}
+
+	.sidebar-logo {
+		font-size: 0.92rem;
+		font-weight: 600;
 		letter-spacing: -0.02em;
 	}
 
 	.sidebar-version {
-		font-size: 0.65rem;
-		color: #556;
-		margin-left: 6px;
-		vertical-align: middle;
+		font-family: var(--mono);
+		font-size: 0.68rem;
+		color: var(--ink-soft);
+		padding: 2px 7px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline);
 	}
 
 	.sidebar-nav {
@@ -135,61 +249,90 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 0 8px;
+		padding: 0 10px;
 	}
 
 	.nav-link {
 		display: block;
-		padding: 7px 12px;
-		font-size: 0.82rem;
-		color: #8892a8;
+		padding: 7px 11px;
+		font-size: 0.84rem;
+		color: var(--ink-soft);
 		text-decoration: none;
-		border-radius: 6px;
-		transition: all 100ms;
+		border-radius: 8px;
+		transition: color 0.14s ease, background 0.14s ease;
 	}
 
 	.nav-link:hover {
-		color: #c8d0e0;
-		background: rgba(255, 255, 255, 0.04);
+		color: var(--ink);
+		background: var(--hover);
 	}
 
 	.nav-link.active {
-		color: #e8ecf4;
-		background: rgba(99, 140, 255, 0.1);
-		font-weight: 500;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: inset 0 0 0 1px var(--hairline);
+		font-weight: 600;
 	}
 
 	.sidebar-footer {
-		padding: 16px 20px 0;
-		border-top: 1px solid #1e2330;
+		padding: 14px 16px 0;
+		border-top: 1px solid var(--hairline);
 		margin-top: 12px;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 8px;
+	}
+
+	.sidebar-theme {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 5px 10px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline);
+		background: var(--paper);
+		cursor: pointer;
+		margin-bottom: 4px;
+	}
+	.theme-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		flex: none;
+	}
+	.sidebar-theme select {
+		appearance: none;
+		-webkit-appearance: none;
+		border: 0;
+		background: transparent;
+		color: var(--ink);
+		font: inherit;
+		font-size: 12px;
+		font-weight: 500;
+		cursor: pointer;
+		width: 100%;
 	}
 
 	.back-link {
-		font-size: 0.75rem;
-		color: #556;
+		font-size: 0.78rem;
+		color: var(--ink-soft);
 		text-decoration: none;
-		transition: color 100ms;
+		transition: color 0.14s;
 	}
 	.back-link:hover {
-		color: #8892a8;
+		color: var(--ink);
 	}
 
 	/* ---- Content ---- */
-
 	.docs-content {
-		margin-left: 240px;
+		margin-left: 244px;
 		flex: 1;
 		min-width: 0;
-		padding: 48px 56px 80px;
-		max-width: calc(740px + 240px + 112px);
+		padding: 48px 56px 88px;
+		max-width: calc(760px + 244px + 112px);
 	}
 
 	/* ---- Mobile ---- */
-
 	.mobile-menu-btn {
 		display: none;
 		position: fixed;
@@ -198,11 +341,11 @@
 		z-index: 60;
 		width: 36px;
 		height: 36px;
-		font-size: 1.2rem;
-		background: #0f1117;
-		border: 1px solid #1e2330;
-		border-radius: 8px;
-		color: #8892a8;
+		font-size: 1.1rem;
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		border-radius: 10px;
+		color: var(--ink);
 		cursor: pointer;
 	}
 
@@ -212,7 +355,6 @@
 			align-items: center;
 			justify-content: center;
 		}
-
 		.sidebar {
 			transform: translateX(-100%);
 			transition: transform 200ms ease;
@@ -220,84 +362,116 @@
 		.sidebar.open {
 			transform: translateX(0);
 		}
-
 		.docs-content {
 			margin-left: 0;
-			padding: 56px 20px 60px;
+			padding: 60px 20px 64px;
 		}
 	}
 
-	/* ---- Prose styling ---- */
-
+	/* ---- Prose styling (unified with Paper Glass & themes) ---- */
 	.docs-content :global(h1) {
-		font-size: 1.85rem;
-		font-weight: 700;
+		font-size: 2rem;
+		font-weight: 600;
 		letter-spacing: -0.03em;
 		margin: 0 0 8px;
-		color: #f0f0f0;
+		color: var(--ink);
 	}
 
 	.docs-content :global(.subtitle) {
 		font-size: 1rem;
-		color: #6b7a90;
-		margin: 0 0 40px;
+		color: var(--ink-soft);
+		margin: 0 0 36px;
 		line-height: 1.6;
 	}
 
 	.docs-content :global(h2) {
-		font-size: 1.3rem;
-		font-weight: 650;
-		margin: 48px 0 16px;
-		color: #e0e4ec;
+		font-size: 1.32rem;
+		font-weight: 600;
+		margin: 44px 0 14px;
+		color: var(--ink);
 		letter-spacing: -0.02em;
 	}
 
 	.docs-content :global(h3) {
-		font-size: 1.05rem;
+		font-size: 1.04rem;
 		font-weight: 600;
-		margin: 32px 0 12px;
-		color: #ccd2de;
+		margin: 28px 0 10px;
+		color: var(--ink);
 	}
 
 	.docs-content :global(p) {
-		font-size: 0.9rem;
+		font-size: 0.92rem;
 		line-height: 1.7;
-		color: #9aa5b8;
+		color: var(--ink-soft);
 		margin: 0 0 16px;
 	}
 
+	.docs-content :global(strong) {
+		color: var(--ink);
+	}
+
 	.docs-content :global(a) {
-		color: #7ba4d9;
+		color: var(--accent);
 		text-decoration: none;
+		text-underline-offset: 2px;
 	}
 	.docs-content :global(a:hover) {
 		text-decoration: underline;
 	}
 
 	.docs-content :global(code) {
-		font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
-		font-size: 0.82em;
-		background: rgba(255, 255, 255, 0.06);
+		font-family: var(--mono);
+		font-size: 0.83em;
+		background: var(--code-bg);
 		padding: 2px 6px;
-		border-radius: 4px;
-		color: #c4cee0;
+		border-radius: 5px;
+		color: var(--ink);
 	}
 
 	.docs-content :global(pre) {
-		background: #0a0c12;
-		border: 1px solid #1a1e2a;
-		border-radius: 8px;
-		padding: 16px 20px;
+		position: relative;
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		border-radius: 12px;
+		padding: 14px 44px 14px 18px;
 		overflow-x: auto;
 		margin: 0 0 20px;
 		line-height: 1.6;
+		tab-size: 2;
+		-moz-tab-size: 2;
 	}
 
 	.docs-content :global(pre code) {
 		background: none;
 		padding: 0;
 		font-size: 0.8rem;
-		color: #b0bcd0;
+		color: var(--ink);
+	}
+
+	.docs-content :global(.docs-copy-btn) {
+		position: absolute;
+		top: 9px;
+		right: 9px;
+		width: 28px;
+		height: 28px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+		border-radius: 8px;
+		border: 1px solid var(--hairline);
+		background: var(--paper);
+		color: var(--ink-soft);
+		cursor: pointer;
+		transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+	}
+	.docs-content :global(.docs-copy-btn:hover) {
+		color: var(--ink);
+		border-color: var(--rule);
+	}
+	.docs-content :global(.docs-copy-btn.copied) {
+		color: var(--accent);
+		border-color: var(--accent);
 	}
 
 	.docs-content :global(table) {
@@ -305,22 +479,22 @@
 		max-width: 100%;
 		border-collapse: collapse;
 		margin: 0 0 24px;
-		font-size: 0.82rem;
+		font-size: 0.84rem;
 	}
 
 	.docs-content :global(th) {
 		text-align: left;
 		padding: 8px 12px;
 		font-weight: 600;
-		color: #a0aab8;
-		border-bottom: 1px solid #1e2330;
+		color: var(--ink);
+		border-bottom: 1px solid var(--rule);
 		white-space: nowrap;
 	}
 
 	.docs-content :global(td) {
 		padding: 8px 12px;
-		color: #8892a8;
-		border-bottom: 1px solid rgba(30, 35, 48, 0.5);
+		color: var(--ink-soft);
+		border-bottom: 1px solid var(--hairline);
 		vertical-align: top;
 	}
 
@@ -336,31 +510,31 @@
 	}
 
 	.docs-content :global(li) {
-		font-size: 0.9rem;
+		font-size: 0.92rem;
 		line-height: 1.7;
-		color: #9aa5b8;
+		color: var(--ink-soft);
 		margin-bottom: 6px;
 	}
 
 	.docs-content :global(hr) {
 		border: none;
-		border-top: 1px solid #1e2330;
+		border-top: 1px solid var(--hairline);
 		margin: 40px 0;
 	}
 
 	.docs-content :global(.callout) {
-		background: rgba(99, 140, 255, 0.06);
-		border: 1px solid rgba(99, 140, 255, 0.15);
-		border-radius: 8px;
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		border-radius: 12px;
 		padding: 14px 18px;
 		margin: 0 0 20px;
-		font-size: 0.85rem;
-		color: #9aa5b8;
-		line-height: 1.6;
+		font-size: 0.86rem;
+		color: var(--ink-soft);
+		line-height: 1.65;
 	}
 
 	.docs-content :global(.callout strong) {
-		color: #b8c4d8;
+		color: var(--ink);
 	}
 
 	@media (max-width: 640px) {
@@ -370,31 +544,26 @@
 			overscroll-behavior-x: contain;
 			-webkit-overflow-scrolling: touch;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true']) {
 			display: block;
 			margin: 0 0 24px;
 			border-collapse: separate;
 			border-spacing: 0;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] thead) {
 			display: none;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] tbody) {
 			display: block;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] tr) {
 			display: block;
 			padding: 10px 12px;
 			margin: 0 0 12px;
-			background: rgba(255, 255, 255, 0.025);
-			border: 1px solid rgba(30, 35, 48, 0.9);
-			border-radius: 8px;
+			background: var(--card);
+			border: 1px solid var(--hairline);
+			border-radius: 10px;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] td) {
 			display: grid;
 			grid-template-columns: minmax(5.5rem, 34%) minmax(0, 1fr);
@@ -402,27 +571,23 @@
 			padding: 6px 0;
 			border: 0;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] td::before) {
 			content: attr(data-label);
-			color: #6f7a8e;
+			color: var(--ink-soft);
 			font-size: 0.72rem;
 			font-weight: 600;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] td:first-child) {
 			grid-template-columns: 1fr;
 			gap: 4px;
 			padding-bottom: 8px;
 			margin-bottom: 2px;
-			border-bottom: 1px solid rgba(30, 35, 48, 0.7);
+			border-bottom: 1px solid var(--hairline);
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] td code) {
 			white-space: normal;
 			overflow-wrap: anywhere;
 		}
-
 		.docs-content :global(table[data-mobile-labels='true'] td:first-child code) {
 			width: max-content;
 			max-width: 100%;

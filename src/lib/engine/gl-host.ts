@@ -117,6 +117,8 @@ class Host implements GlHost {
 	private surface: Surface;
 	private programs = new Map<string, ProgramWrap>();
 	private quad: Quad | null;
+	private activeWidth = 1;
+	private activeHeight = 1;
 
 	constructor() {
 		({ surface: this.surface, gl: this.gl, ext: this.ext } = createSurface());
@@ -158,8 +160,24 @@ class Host implements GlHost {
 
 	blit(target: FBO | null, clear?: boolean): void {
 		if (!this.quad) return;
+		const gl = this.gl;
 		// Rebind: an instance may have bound its own VAO inside run().
-		this.gl.bindVertexArray(this.quad.vao);
+		gl.bindVertexArray(this.quad.vao);
+		if (target == null) {
+			// Draw strictly into the active instance's bottom-left region of the
+			// high-water-mark surface so gl_FragCoord.xy stays origin-(0,0).
+			gl.viewport(0, 0, this.activeWidth, this.activeHeight);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			if (clear) {
+				gl.enable(gl.SCISSOR_TEST);
+				gl.scissor(0, 0, this.activeWidth, this.activeHeight);
+				gl.clearColor(0.0, 0.0, 0.0, 1.0);
+				gl.clear(gl.COLOR_BUFFER_BIT);
+				gl.disable(gl.SCISSOR_TEST);
+			}
+			gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+			return;
+		}
 		this.quad.blit(target, clear);
 	}
 
@@ -168,14 +186,26 @@ class Host implements GlHost {
 		if (!this.quad || gl.isContextLost() || !this.instances.has(instance)) return false;
 		const width = Math.max(1, instance.canvas.width);
 		const height = Math.max(1, instance.canvas.height);
-		if (this.surface.width !== width) this.surface.width = width;
-		if (this.surface.height !== height) this.surface.height = height;
+		// Grow monotonically to the high-water mark: shrinking per instance
+		// reallocates the Metal/ANGLE backing store on every sibling draw.
+		if (this.surface.width < width) this.surface.width = width;
+		if (this.surface.height < height) this.surface.height = height;
+		// Respect WebGL drawing-buffer clamping if the driver caps below requested size.
+		const drawW = Math.max(1, Math.min(width, gl.drawingBufferWidth));
+		const drawH = Math.max(1, Math.min(height, gl.drawingBufferHeight));
+		this.activeWidth = drawW;
+		this.activeHeight = drawH;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+		gl.disable(gl.SCISSOR_TEST);
+		gl.viewport(0, 0, drawW, drawH);
 		gl.disable(gl.BLEND);
 		gl.useProgram(null);
 		gl.bindVertexArray(this.quad.vao);
-		fn(gl);
+		try {
+			fn(gl);
+		} finally {
+			gl.disable(gl.SCISSOR_TEST);
+		}
 		return true;
 	}
 
@@ -187,9 +217,17 @@ class Host implements GlHost {
 		// (ADR-0088). createImageBitmap snapshots the drawing buffer now and
 		// resolves later; only a newer successful transfer may supersede it.
 		const seq = ++presenter.seq;
-		// The sRGB, premultiplied snapshot needs no transform. Chrome's 'none'
-		// option forces another raster blit merely to strip its colour-space tag.
-		return createImageBitmap(this.surface).then(
+		// Crop the active bottom-left viewport (top-down sy = surfaceH - h) when
+		// the high-water backing surface is larger than this instance.
+		const width = Math.max(1, instance.canvas.width);
+		const height = Math.max(1, instance.canvas.height);
+		const sw = this.surface.width;
+		const sh = this.surface.height;
+		const snapshot =
+			width < sw || height < sh
+				? createImageBitmap(this.surface, 0, Math.max(0, sh - height), Math.min(width, sw), Math.min(height, sh))
+				: createImageBitmap(this.surface);
+		return snapshot.then(
 			(bitmap) => {
 				if (seq <= presenter.presentedFloor || this.instances.get(instance) !== presenter || this.gl.isContextLost()) {
 					bitmap.close();
@@ -233,6 +271,20 @@ class Host implements GlHost {
 			if (this.instances.has(instance)) notifyHost(() => instance.onContextRestored?.(), 'onContextRestored');
 		}
 	};
+
+	compactSurface(): void {
+		if (this.gl.isContextLost() || this.instances.size === 0) return;
+		let maxW = 1;
+		let maxH = 1;
+		for (const inst of this.instances.keys()) {
+			if (inst.canvas.width > maxW) maxW = inst.canvas.width;
+			if (inst.canvas.height > maxH) maxH = inst.canvas.height;
+		}
+		if (this.surface.width * this.surface.height > Math.max(256 * 256, maxW * maxH * 4)) {
+			this.surface.width = maxW;
+			this.surface.height = maxH;
+		}
+	}
 
 	dispose(): void {
 		const gl = this.gl;
@@ -286,7 +338,10 @@ export function acquireGlHost(instance: GlHostInstance): GlHost {
 /** Unregister `instance`; the last release disposes the context and cache. */
 export function releaseGlHost(instance: GlHostInstance): void {
 	if (!host?.instances.delete(instance)) return;
-	if (host.instances.size > 0) return;
+	if (host.instances.size > 0) {
+		host.compactSurface();
+		return;
+	}
 	host.dispose();
 	host = null;
 }
