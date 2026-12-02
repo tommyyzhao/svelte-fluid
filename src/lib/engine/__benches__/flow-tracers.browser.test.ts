@@ -128,12 +128,12 @@ const command = commands as unknown as {
 	writeBenchJson(p: string, s: string): Promise<void>;
 	writeBenchBase64(p: string, s: string): Promise<void>;
 };
-// ANGLE Metal captures, verified on ANGLE Metal; other drivers need portable invariant gates below.
+// ANGLE Metal captures; other drivers use the portable invariant gates below.
 it.runIf(/ANGLE Metal/.test(renderer))(
 	'default fields/canvas match frozen pre-tracer snapshot',
 	async () => {
 		// Captured by direct byte comparison with the pre-edit snapshot on ANGLE Metal;
-		// repeated unchanged after the labelled harness fixes before removing the snapshot.
+		// repeated unchanged after the harness fixes before removing the snapshot.
 		const e = create();
 		e.splat(0.1, 0.5, 0, 0, { r: 0.3, g: 0.6, b: 0.9 });
 		e.advance(48, 1 / 120);
@@ -454,8 +454,7 @@ it('forced blend-probe fallback warns once, preserves grid and retries after rem
 	const probe = vi.spyOn(gl, 'readPixels').mockImplementation(((
 		...args: unknown[]
 	) => {
-		// Post-hoc test correction: readPixels destination is argument 6, not 7.
-		// The first M2 run never forced the probe failure; thresholds unchanged.
+		// readPixels destination buffer is argument index 6; force probe failure.
 		if (args[2] === 1 && args[3] === 1 && args[6] instanceof Float32Array)
 			(args[6] as Float32Array).fill(0);
 		else Reflect.apply(readPixels, gl, args);
@@ -496,9 +495,8 @@ it('context restoration rebuilds tracers without GL errors', async () => {
 	);
 	ext.loseContext();
 	await lost;
-	// Post-hoc harness correction: Chromium ignores restoreContext while the
-	// loss-event task is unwinding; match context-restore.browser.test.ts.
-	// The first M2 run timed out; the 60 s timeout and restore assertions stay fixed.
+	// Chromium ignores restoreContext while the loss-event task is unwinding;
+	// yield a macrotask before restoring, matching context-restore.browser.test.ts.
 	await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 	const restored = new Promise<void>((r) =>
 		c.addEventListener('webglcontextrestored', () => r(), { once: true })
@@ -573,9 +571,7 @@ it(
 			'.svelte-kit/public-tracers/perf.json',
 			JSON.stringify({ renderer, medians, timings })
 		);
-		// Post-hoc visual-setup correction: the first M2 screenshot advanced
-		// only ~5.6 cells at 4 cells/s, showing a source bar, not developed streaks.
-		// Timing scene/measurements above and all registered thresholds are unchanged.
+		// Advance enough cells to produce developed streaks for the absorption visual check.
 		b.setConfig({ flow: config.flow });
 		b.setConfig({
 			flow: {

@@ -44,7 +44,7 @@ function advance(engine: FluidEngine, n = 48) {
 }
 
 describe('opt-in disturbance hardware gates', () => {
-	// Pins are ANGLE Metal captures (identical on ANGLE Metal); other backends round differently.
+	// Pins are ANGLE Metal captures; other backends round differently.
 	it.runIf(/ANGLE Metal/.test(renderer))('keeps velocity/dye byte-identical to the frozen pre-change engine', async () => {
 		// Captured from a pre-edit engine/shader snapshot, directly compared to
 		// current bytes on ANGLE Metal; snapshot deleted after the passing capture.

@@ -107,7 +107,7 @@ yarn add svelte-fluid</code></pre>
 
 <h2>Beyond the basics</h2>
 
-<p>svelte-fluid ships six fluid components and seven interface primitives:</p>
+<p>svelte-fluid ships seven fluid components and seven interface primitives:</p>
 
 <table>
 	<thead>
@@ -120,6 +120,10 @@ yarn add svelte-fluid</code></pre>
 		<tr>
 			<td><code><a href="{base}/docs/components#fluid">&lt;Fluid&gt;</a></code></td>
 			<td>Core simulation canvas. 90+ props for physics, flow, and visuals.</td>
+		</tr>
+		<tr>
+			<td><code><a href="{base}/docs/components#fluidbutton">&lt;FluidButton&gt;</a></code></td>
+			<td>Liquid-glass fluid-filled native button or link with optical filters, shapes, hover wakes, and click bursts.</td>
 		</tr>
 		<tr>
 			<td><code><a href="{base}/docs/components#fluidbackground">&lt;FluidBackground&gt;</a></code></td>

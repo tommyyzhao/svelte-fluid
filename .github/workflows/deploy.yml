@@ -8,7 +8,6 @@ on:
       - '.githooks/**'
       - '.github/workflows/ci.yml'
       - '.github/workflows/release.yml'
-      - 'dev-docs/**'
       - 'scripts/**'
       - 'src/**/*.test.ts'
       - 'src/**/*.browser.test.ts'

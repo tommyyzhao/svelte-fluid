@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
-	import { LiquidToggle, LiquidButton, LiquidCaustics, LiquidDropZone, LiquidSegmented, InkPaper, EnamelText } from '$lib/index.js';
+	import { FluidButton, LiquidToggle, LiquidButton, LiquidCaustics, LiquidDropZone, LiquidSegmented, InkPaper, EnamelText } from '$lib/index.js';
 
 	let segmented = $state('week');
 	let toggleOn = $state(false);
@@ -8,6 +8,13 @@
 
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
 	const SCRIPT_CLOSE = '</' + 'script>';
+	const FLUID_BTN_EXAMPLE = `${SCRIPT_OPEN}
+  import { FluidButton } from 'svelte-fluid';
+${SCRIPT_CLOSE}
+
+<FluidButton variant="primary" motion="ambient">Get started</FluidButton>
+<FluidButton variant="secondary">Washed-out secondary</FluidButton>
+<FluidButton variant="frosted" shape="squircle">Frosted glass</FluidButton>`;
 	const INK_EXAMPLE = `${SCRIPT_OPEN}
   import { InkPaper } from 'svelte-fluid';
 ${SCRIPT_CLOSE}
@@ -100,14 +107,14 @@ ${SCRIPT_CLOSE}
 
 <svelte:head>
 	<title>Components — svelte-fluid</title>
-	<meta name="description" content="All thirteen svelte-fluid components — the six fluid components plus InkPaper, LiquidButton, LiquidSegmented, LiquidDropZone, LiquidCaustics, LiquidToggle and EnamelText." />
+	<meta name="description" content="All fourteen svelte-fluid components — Fluid, FluidButton, FluidBackground, FluidReveal, FluidDistortion, FluidStick, FluidText plus InkPaper, LiquidButton, LiquidSegmented, LiquidDropZone, LiquidCaustics, LiquidToggle and EnamelText." />
 </svelte:head>
 
 <h1>Components</h1>
-<p class="subtitle">Thirteen components. Six wrap the fluid engine; seven are interface primitives on a shared WebGL2 context.</p>
+<p class="subtitle">Fourteen components. Seven wrap the fluid engine; seven are interface primitives on a shared WebGL2 context.</p>
 
 <ul class="component-index">
-	<li>Fluid: <a href="#fluid">Fluid</a>, <a href="#fluidbackground">FluidBackground</a>, <a href="#fluidreveal">FluidReveal</a>, <a href="#fluiddistortion">FluidDistortion</a>, <a href="#fluidstick">FluidStick</a>, <a href="#fluidtext">FluidText</a></li>
+	<li>Fluid: <a href="#fluid">Fluid</a>, <a href="#fluidbutton">FluidButton</a>, <a href="#fluidbackground">FluidBackground</a>, <a href="#fluidreveal">FluidReveal</a>, <a href="#fluiddistortion">FluidDistortion</a>, <a href="#fluidstick">FluidStick</a>, <a href="#fluidtext">FluidText</a></li>
 	<li>Interface primitives: <a href="#inkpaper">InkPaper</a>, <a href="#liquidbutton">LiquidButton</a>, <a href="#liquidsegmented">LiquidSegmented</a>, <a href="#liquiddropzone">LiquidDropZone</a>, <a href="#liquidcaustics">LiquidCaustics</a>, <a href="#liquidtoggle">LiquidToggle</a>, <a href="#enameltext">EnamelText</a></li>
 </ul>
 
@@ -141,8 +148,9 @@ ${SCRIPT_CLOSE}
 		<tr><td><code>maxPixelRatio</code></td><td><code>number | null</code></td><td><code>null</code></td><td>Cap physical pixels per CSS pixel. The default, <code>null</code>, uses native device DPR; pass e.g. <code>2</code> to cap on DPR 3+ displays. CSS quality tiers are unchanged.</td></tr>
 		<tr><td><code>class</code></td><td><code>string</code></td><td>—</td><td>Class on wrapper div.</td></tr>
 		<tr><td><code>style</code></td><td><code>string</code></td><td>—</td><td>Inline style on wrapper div.</td></tr>
-		<tr><td><code>lazy</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Defer engine until the element enters the viewport. Frees the WebGL context slot. Recommended when you have 6+ instances on one page.</td></tr>
+		<tr><td><code>lazy</code></td><td><code>boolean | 'once'</code></td><td><code>false</code></td><td>Defer engine until the element enters the viewport. <code>true</code> tears down when scrolled away; <code>'once'</code> constructs on first entry and keeps the simulation alive (auto-paused offscreen).</td></tr>
 		<tr><td><code>autoPause</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Pause the RAF loop when not visible or tab is hidden.</td></tr>
+		<tr><td><code>preferSharedContext</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Opt directly into the shared WebGL2 host context instead of claiming a dedicated context slot. Ideal for small accents and micro-widgets.</td></tr>
 		<tr><td><code>fallback</code></td><td><code>Snippet&lt;[{'{'} reason {'}'}]&gt;</code></td><td>—</td><td>Custom UI rendered when WebGL is permanently unavailable. Receives the typed failure <code>reason</code>. Takes precedence over <code>poster</code>.</td></tr>
 		<tr><td><code>poster</code></td><td><code>string</code></td><td>—</td><td>Static image (object-fit: cover) shown when WebGL is unavailable and no <code>fallback</code> is given. A graceful still of the animation.</td></tr>
 		<tr><td><code>posterAlt</code></td><td><code>string</code></td><td><code>''</code></td><td>Alt text for the <code>poster</code> image. Defaults to empty (decorative) — set it when the poster conveys meaning.</td></tr>
@@ -402,9 +410,37 @@ ${SCRIPT_CLOSE}
 </div>
 
 <!-- ============================================================ -->
+<h2 id="fluidbutton">&lt;FluidButton&gt;</h2>
+
+<p>A native <code>&lt;button&gt;</code> (or <code>&lt;a href&gt;</code>) backed by a live glass-refracted Navier–Stokes fluid core on the shared WebGL2 host. Supports ten material &amp; optical filter variants (including washed-out secondary, frosted blur, milk, obsidian, and prismatic), five contour shapes, and composable CSS optical filter overrides.</p>
+
+<div class="example example-row">
+	<FluidButton variant="primary" motion="ambient">Primary</FluidButton>
+	<FluidButton variant="secondary">Washed-out</FluidButton>
+	<FluidButton variant="frosted" shape="squircle" motion="ambient">Frosted</FluidButton>
+	<FluidButton variant="prismatic" palette="copper" motion="ambient">Prismatic</FluidButton>
+</div>
+
+<pre><code>{FLUID_BTN_EXAMPLE}</code></pre>
+
+<table>
+	<thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+	<tbody>
+		<tr><td><code>variant</code></td><td><code>FluidButtonVariant</code></td><td><code>'glass'</code></td><td><code>'glass' | 'primary' | 'secondary' | 'frosted' | 'paper' | 'obsidian' | 'prismatic' | 'milk' | 'neon' | 'subtle'</code></td></tr>
+		<tr><td><code>shape</code></td><td><code>FluidButtonShape</code></td><td><code>'pill'</code></td><td><code>'pill' | 'squircle' | 'rounded' | 'square' | 'circle'</code></td></tr>
+		<tr><td><code>size</code></td><td><code>FluidButtonSize</code></td><td><code>'md'</code></td><td><code>'xs' | 'sm' | 'md' | 'lg' | 'icon'</code></td></tr>
+		<tr><td><code>motion</code></td><td><code>FluidButtonMotion</code></td><td><code>'hover'</code></td><td><code>'hover'</code> (calm at rest, wakes on pointer), <code>'ambient'</code>, <code>'energetic'</code>, or <code>'still'</code>.</td></tr>
+		<tr><td><code>palette</code></td><td><code>FluidButtonPalette</code></td><td><code>'auto'</code></td><td><code>'auto' | 'amber' | 'copper' | 'ocean' | 'aurora' | 'sunset' | 'monochrome' | 'prismatic'</code></td></tr>
+		<tr><td><code>filter</code></td><td><code>FluidButtonFilter</code></td><td>variant default</td><td>Composable overrides: <code>blur</code>, <code>saturate</code>, <code>brightness</code>, <code>contrast</code>, <code>opacity</code>, <code>backdropBlur</code>, <code>hueRotate</code>.</td></tr>
+		<tr><td><code>href</code></td><td><code>string</code></td><td>—</td><td>Renders a native <code>&lt;a&gt;</code> link instead of <code>&lt;button&gt;</code>.</td></tr>
+		<tr><td><code>active</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Selected / pressed state for tabs, toggles, and filter chips.</td></tr>
+	</tbody>
+</table>
+
+<!-- ============================================================ -->
 <h2 id="liquidbutton">&lt;LiquidButton&gt;</h2>
 
-<p>A button for primary actions, with a lit liquid surface that ripples when pressed.</p>
+<p><em>Deprecated:</em> prefer <a href="#fluidbutton"><code>&lt;FluidButton&gt;</code></a> for new liquid-glass buttons. Retained for backwards compatibility — a native button with a lit height-field ripple surface.</p>
 
 <div class="example">
 	<LiquidButton>Save changes</LiquidButton>
@@ -600,9 +636,15 @@ ${SCRIPT_CLOSE}
 	.example {
 		margin: 1rem 0;
 		padding: 1.25rem;
-		border: 1px solid rgba(255, 255, 255, 0.1);
+		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
 		border-radius: 12px;
-		background: #151823;
+		background: var(--card, #ebe3d2);
+	}
+	.example-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
 	}
 	.example-out {
 		margin: 0.75rem 0 0;

@@ -78,7 +78,7 @@ describe('outlet relaxation hardware gates', () => {
 		['VENTURI', VENTURI_CONFIG, { velocity: '826bc02f8a0c00a69a7b8c0b4639082f7ce1082aca4f2cd71cae5577ac5dac30', dye: '248d5c058df5371ee94465d55fc9361a8e2beb8ab9e71bc5b90e8af0e0cb4170' }],
 		['CHANNEL_OPEN_OUTLET', CHANNEL, { velocity: '2259e9e71aec753185a08cc964fcb30eb21c0ea4781babd5d146a549182870dc', dye: '51d76318ce97eb34c050a919c053d424424bbfff74363c1e6067fe7b0209d7e1' }]
 	] as const) {
-		// Pins are ANGLE Metal captures (identical on ANGLE Metal); other backends round differently.
+		// Pins are ANGLE Metal captures; other backends round differently.
 		it.runIf(/ANGLE Metal/.test(renderer))(`${name} default velocity/dye bytes match frozen pre-change hashes`, async () => {
 			// Direct frozen/current byte equality passed on ANGLE Metal before snapshot removal.
 			const engine = create(config);

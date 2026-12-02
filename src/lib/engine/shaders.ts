@@ -931,7 +931,7 @@ export const glassShaderSource: string = `
         return 1.0;
     }
 
-    // Normal via central differences (rim model only)
+    // Normal via central differences (fallback for annulus and WebGL1 svgPath)
     vec2 containerNormal(vec2 uv) {
         float eps = 0.002;
         float dx = containerSDF(uv + vec2(eps, 0.0)) - containerSDF(uv - vec2(eps, 0.0));
@@ -941,6 +941,19 @@ export const glassShaderSource: string = `
         return len > 0.0001 ? g / len : vec2(0.0);
     }
 
+    // Smooth corner-turning outward normal for rounded boxes/frames: rounds corners
+    // to at least the bezel width so refraction never creases along diagonals.
+    vec2 smoothBoxOutNormal(vec2 p, vec2 halfSize, float cr, float bezelW, float aspect) {
+        vec2 pa = vec2(p.x * aspect, p.y);
+        vec2 ha = vec2(halfSize.x * aspect, halfSize.y);
+        float turn = clamp(max(cr, bezelW), 0.0, min(ha.x, ha.y));
+        vec2 q = abs(pa) - ha + turn;
+        if (q.x > 0.0 && q.y > 0.0) {
+            return sign(pa) * normalize(q);
+        }
+        return q.x > q.y ? vec2(sign(pa.x), 0.0) : vec2(0.0, sign(pa.y));
+    }
+
     // No new target: refract the existing scene with the dye surface before
     // the container's glass optics. Never sample the framebuffer being written.
     vec4 layerScene (vec2 uv) {
@@ -948,6 +961,25 @@ export const glassShaderSource: string = `
         float h = dyeHeight(texture2D(uHeightTexture, uv).a);
         vec2 shift = uRefraction * dyeRefraction(uv, dyeNormal(uv), h);
         return texture2D(uScene, clamp(uv + shift, 0.0, 1.0));
+    }
+
+    // 5-tap continuous spectral dispersion along a refracted displacement vector:
+    // eliminates harsh 3-stripe RGB banding while staying fast in WebGL1 & WebGL2.
+    vec4 sampleSpectral(vec2 uv, vec2 disp, float spread) {
+        if (dot(disp, disp) < 1e-8) return layerScene(uv);
+        if (spread < 0.005) return layerScene(clamp(uv + disp, 0.0, 1.0));
+        vec2 s = disp * spread;
+        vec4 a = layerScene(clamp(uv + disp + s, 0.0, 1.0));
+        vec4 b = layerScene(clamp(uv + disp + s * 0.5, 0.0, 1.0));
+        vec4 c = layerScene(clamp(uv + disp, 0.0, 1.0));
+        vec4 d = layerScene(clamp(uv + disp - s * 0.5, 0.0, 1.0));
+        vec4 e = layerScene(clamp(uv + disp - s, 0.0, 1.0));
+        return vec4(
+            (a.r * 0.6 + b.r * 0.4),
+            (b.g * 0.25 + c.g * 0.5 + d.g * 0.25),
+            (d.b * 0.4 + e.b * 0.6),
+            (a.a + b.a + c.a + d.a + e.a) * 0.2
+        );
     }
 
     float glassSdf(vec2 uv) {
@@ -967,7 +999,7 @@ export const glassShaderSource: string = `
 
         // Obstructed pixels read as a clean cutout: transparent (transparent
         // mode) or the untouched scene color. Glass rim around obstacles is
-        // future work — see ADR-0034.
+        // future work.
         if (uHasObstruction > 0.5) {
             float obstruct = texture2D(uObstructionMask, vec2(vUv.x, 1.0 - vUv.y)).r;
             if (obstruct > 0.5) {
@@ -977,6 +1009,7 @@ export const glassShaderSource: string = `
         }
 
         if (uContainerShapeType == 4 && uGlassHasSdf > 0.5) {
+            // ======== UNIFIED BEZEL MODEL (svgPath with JFA SDF) ========
             float sdf = glassSdf(vUv);
             if (sdf >= 0.0) {
                 gl_FragColor = uTransparent > 0.5 ? vec4(0.0) : scene;
@@ -1013,7 +1046,7 @@ export const glassShaderSource: string = `
             float edge = exp(-d / max(uGlassPixelWidth * 0.7, 0.001));
             float edgeLight = 0.12 + 0.22 * max(dot(normalize(vec3(-gradD, 0.2)), light), 0.0);
             vec3 color = refracted * (1.0 - fresnel) + environment * fresnel + vec3(specular + edge * edgeLight);
-            // Fade entirely inside the SDF: no glass band on the white SVG walls.
+            // Fade entirely inside the SDF: no glass band on the outer walls.
             float cover = smoothstep(0.0, max(uGlassPixelWidth, 0.001), d);
             float alpha = uTransparent > 0.5 ? cover : scene.a;
             gl_FragColor = uTransparent > 0.5
@@ -1032,7 +1065,7 @@ export const glassShaderSource: string = `
         if (uContainerShapeType == 0) {
             // ======== HEMISPHERE ORB MODEL (circles) ========
             // Full-surface glass dome: Snell's law refraction, Fresnel,
-            // focused specular, chromatic aberration, rim glow.
+            // focused specular, smooth 5-tap spectral dispersion, rim glow.
             vec2 p = vec2((vUv.x - uContainerCenter.x) * uContainerAspect,
                            vUv.y - uContainerCenter.y);
             float d = length(p);
@@ -1042,126 +1075,144 @@ export const glassShaderSource: string = `
                 return;
             }
 
-            // Normalized position on unit disk and hemisphere normal
             vec2 pn = p / uContainerRadius;
             float r2 = dot(pn, pn);
-            // Clamp to avoid NaN at the extreme boundary
             float r2c = min(r2, 0.99);
             float nz = sqrt(1.0 - r2c);
             vec3 N = vec3(pn, nz);
 
             float cosI = nz;
-
-            // Fresnel across the entire dome surface
             float fresnel = uGlassReflectivity
                 + (1.0 - uGlassReflectivity) * pow(1.0 - cosI, 5.0);
 
-            // Snell's law refraction with chromatic aberration.
-            // Spread is large enough to produce visible color separation.
             vec3 I = vec3(0.0, 0.0, -1.0);
-            float spread = uGlassChromatic * 0.15;
-            vec3 Tr = refract(I, N, eta * (1.0 + spread));
             vec3 Tg = refract(I, N, eta);
-            vec3 Tb = refract(I, N, eta * (1.0 - spread));
 
-            // Scale refraction to produce visible lens distortion.
-            // Base magnification is uniform across the dome. glassThickness
-            // adds extra refraction at the rim (thicker glass = stronger
-            // rim band) without changing the center distortion.
-            float rimFactor = 1.0 - cosI; // 0 at center, 1 at rim
+            float rimFactor = 1.0 - cosI;
             float rimBoost = smoothstep(0.3, 0.95, rimFactor) * uGlassThickness * 5.0;
             float scale = uContainerRadius * 0.5 * (1.0 + rimBoost);
             vec2 afix = vec2(1.0 / uContainerAspect, 1.0);
+            vec2 disp = Tg.xy * scale * afix;
 
-            vec2 uvR = clamp(vUv + Tr.xy * scale * afix, 0.0, 1.0);
-            vec2 uvG = clamp(vUv + Tg.xy * scale * afix, 0.0, 1.0);
-            vec2 uvB = clamp(vUv + Tb.xy * scale * afix, 0.0, 1.0);
+            vec4 refracted = sampleSpectral(vUv, disp, uGlassChromatic * 0.34);
 
-            vec3 refracted = vec3(
-                layerScene(uvR).r,
-                layerScene(uvG).g,
-                layerScene(uvB).b
-            );
-
-            // Light from the fluid that the glass surface can catch.
-            // No fluid = no light = no highlights (no phantom outline).
-            float fluidLight = dot(refracted, vec3(0.299, 0.587, 0.114));
-
-            // Focused specular (bright point on dome where light reflects)
+            float fluidLight = dot(refracted.rgb, vec3(0.299, 0.587, 0.114));
             float specFocused = pow(max(dot(N, halfVec), 0.0), 128.0);
-
-            // Broad rim specular (visible shine along the glass wall)
             float thicknessFactor = 1.0 + uGlassThickness * 8.0;
             float specBroad = pow(max(dot(N, halfVec), 0.0), 8.0)
                 * smoothstep(0.3, 0.9, rimFactor);
 
-            float spec = (specFocused + specBroad * 0.35 * thicknessFactor)
-                * fresnel * fluidLight;
+            // Key + fill rim highlight so clear liquid-glass orbs also read crisply
+            float key = max(dot(pn, vec2(-0.7071, 0.7071)), 0.0);
+            float fill = max(dot(pn, vec2(0.7071, -0.7071)), 0.0);
+            float rimDir = 0.25 + 0.75 * max(key, 0.55 * fill);
+            float rimSpec = smoothstep(0.72, 0.99, sqrt(r2)) * rimDir * fresnel * 0.55;
 
-            // Rim glow: caustic light at the glass wall, driven by fluid
+            float spec = (specFocused + specBroad * 0.35 * thicknessFactor)
+                * fresnel * max(fluidLight, 0.18);
             float rimGlow = smoothstep(0.4, 0.95, rimFactor)
                 * (0.25 + uGlassThickness * 3.0) * fresnel * fluidLight;
 
-            // Fresnel-darkened refraction + fluid-driven highlights
-            vec3 glassColor = refracted * (1.0 - fresnel * 0.25)
-                + vec3(spec + rimGlow);
+            vec3 glassColor = refracted.rgb * (1.0 - fresnel * 0.22)
+                + vec3(spec + rimGlow + rimSpec);
 
-            // Narrow anti-aliasing fade at the very boundary only.
-            // The refracted UVs pull from inside the circle (valid fluid),
-            // so the glass effect should extend all the way to the rim —
-            // that's where the fishbowl wall is most visible.
             float nr = sqrt(r2);
-            float edgeFade = 1.0 - smoothstep(0.99, 1.0, nr);
-            float alpha = uTransparent > 0.5 ? edgeFade : scene.a;
-            gl_FragColor = vec4(clamp(mix(scene.rgb, glassColor, edgeFade), 0.0, alpha), alpha);
+            float edgeFade = 1.0 - smoothstep(0.985, 1.0, nr);
+            if (uTransparent > 0.5) {
+                float glassAlpha = clamp(refracted.a + (fresnel * 0.22 + rimSpec) * (1.0 - refracted.a), 0.0, 1.0);
+                float alpha = glassAlpha * edgeFade;
+                vec3 premul = clamp(glassColor * edgeFade, 0.0, alpha);
+                gl_FragColor = vec4(premul, alpha);
+            } else {
+                gl_FragColor = vec4(clamp(mix(scene.rgb, glassColor, edgeFade), 0.0, scene.a), scene.a);
+            }
 
         } else {
-            // ======== RIM MODEL (frame, roundedRect, annulus, svgPath) ========
-            // Glass band at the container boundary with chromatic aberration.
+            // ======== UNIFIED LIQUID GLASS BEZEL MODEL (roundedRect, frame, annulus, WebGL1 svgPath) ========
+            // Physical convex bezel (Snell's law + smooth corner-turning normals + 5-tap
+            // spectral dispersion + dual-lobe directional key/fill specular rim).
             float sdf = containerSDF(vUv);
-            float glassMask = 1.0 - smoothstep(0.0, uGlassThickness, abs(sdf));
-
-            if (glassMask < 0.001) {
-                // Outside the container boundary: transparent in transparent mode
-                // Inside (fluid area): pass through scene content
-                gl_FragColor = (uTransparent > 0.5 && sdf > 0.0) ? vec4(0.0) : scene;
+            if (sdf >= 0.0) {
+                gl_FragColor = uTransparent > 0.5 ? vec4(0.0) : scene;
                 return;
             }
 
-            vec2 n2d = containerNormal(vUv);
-            float nz = sqrt(max(0.0, 1.0 - dot(n2d, n2d)));
-            vec3 N = vec3(n2d, nz);
+            float d = -sdf;
+            float w = max(uGlassThickness * 1.45, 0.012);
+            float x = clamp(d / w, 0.0, 1.0);
+            float bezelMask = 1.0 - x;
+            // Circular/convex bevel pull: strongest at outer rim, smooth 0 at interior
+            float pull = 1.0 - sqrt(max((2.0 - x) * x, 0.0));
+            float h = sqrt(max(1.0 - bezelMask * bezelMask, 0.0004));
+            float slope = min((bezelMask / h) * 0.72, 3.6);
 
-            float cosTheta = clamp(abs(sdf) / uGlassThickness, 0.0, 1.0);
-            float fresnel = uGlassReflectivity
-                + (1.0 - uGlassReflectivity) * pow(1.0 - cosTheta, 5.0);
+            // Smooth corner-turning outward normal eliminates diagonal creases
+            vec2 outDir;
+            if (uContainerShapeType == 2) {
+                outDir = smoothBoxOutNormal(
+                    vUv - uContainerCenter,
+                    vec2(uContainerHalfW, uContainerHalfH),
+                    uContainerInnerCornerRadius,
+                    w,
+                    uContainerAspect
+                );
+            } else if (uContainerShapeType == 1) {
+                vec2 p = vUv - uContainerCenter;
+                float innerDist = roundedBoxSDF(p, vec2(uContainerHalfW, uContainerHalfH), uContainerInnerCornerRadius, uContainerAspect);
+                float outerDist = roundedBoxSDF(p, vec2(uContainerOuterHalfW, uContainerOuterHalfH), uContainerOuterCornerRadius, uContainerAspect);
+                if (-innerDist > outerDist) {
+                    outDir = -smoothBoxOutNormal(p, vec2(uContainerHalfW, uContainerHalfH), uContainerInnerCornerRadius, w, uContainerAspect);
+                } else {
+                    outDir = smoothBoxOutNormal(p, vec2(uContainerOuterHalfW, uContainerOuterHalfH), uContainerOuterCornerRadius, w, uContainerAspect);
+                }
+            } else {
+                outDir = containerNormal(vUv);
+            }
 
-            // Chromatic rim refraction (red least, blue most displaced)
-            float spread = uGlassChromatic * 0.5;
-            float strBase = (ior - 1.0) * glassMask * 0.08;
+            // True 3D curved bezel normal (flat z=1 in interior, curving smoothly toward rim)
+            vec3 N = normalize(vec3(outDir * slope, 1.0));
+            float fresnel = uGlassReflectivity + (1.0 - uGlassReflectivity) * pow(1.0 - N.z, 5.0);
 
-            vec2 uvR = clamp(vUv - n2d * strBase * (1.0 - spread), 0.0, 1.0);
-            vec2 uvG = clamp(vUv - n2d * strBase, 0.0, 1.0);
-            vec2 uvB = clamp(vUv - n2d * strBase * (1.0 + spread), 0.0, 1.0);
+            // Snell's-law inward refraction + continuous 5-tap chromatic dispersion
+            vec3 T = refract(vec3(0.0, 0.0, -1.0), N, eta);
+            vec2 afix = vec2(1.0 / uContainerAspect, 1.0);
+            vec2 disp = T.xy * w * (0.65 + 1.25 * pull) * afix;
+            vec4 refracted = sampleSpectral(vUv, disp, uGlassChromatic * 0.56);
 
-            vec3 refracted = vec3(
-                layerScene(uvR).r,
-                layerScene(uvG).g,
-                layerScene(uvB).b
-            );
+            // Subtle optical thickness shading inside the bezel trough
+            float innerTrough = smoothstep(0.0, 0.35, x) * (1.0 - smoothstep(0.35, 1.0, x));
+            vec3 bodyRgb = refracted.rgb * (1.0 - innerTrough * 0.11 * (0.35 + uGlassRefraction));
 
-            // Light from the fluid — no fluid = no highlights
-            float fluidLight = dot(refracted, vec3(0.299, 0.587, 0.114));
+            // Dual-lobe directional key (upper-left) + fill (lower-right) specular rim
+            // (WebGL Y-up: upper-left is (-0.707, 0.707), lower-right is (0.707, -0.707))
+            float key = max(dot(outDir, vec2(-0.7071, 0.7071)), 0.0);
+            float fill = max(dot(outDir, vec2(0.7071, -0.7071)), 0.0);
+            float pointerLean = max(dot(outDir, normalize(lightDir.xy + vec2(1e-4))), 0.0);
+            float rimDir = 0.24 + 0.76 * max(max(key, 0.62 * fill), 0.82 * pointerLean);
 
-            // Specular + rim glow, driven by fluid brightness
-            float spec = pow(max(dot(N, halfVec), 0.0), 64.0)
-                * glassMask * fresnel * fluidLight;
-            float rimGlow = glassMask * fresnel * 0.15 * fluidLight;
+            // Crisp razor rim line + soft inner Fresnel bloom
+            float edgeLine = exp(-d / max(w * 0.16, 0.005));
+            float edgeBloom = exp(-d / max(w * 0.52, 0.014)) * 0.42;
+            float rimGlow = max(edgeLine, edgeBloom) * rimDir * (0.38 + fresnel * 1.15);
 
-            vec3 glassColor = refracted + vec3(spec + rimGlow);
-            // In transparent mode: opaque inside the shape, fade out outside
-            float alpha = uTransparent > 0.5 ? (sdf < 0.0 ? 1.0 : glassMask) : scene.a;
-            gl_FragColor = vec4(clamp(mix(scene.rgb, glassColor, glassMask), 0.0, alpha), alpha);
+            // Focused 3D Blinn-Phong highlight along the curved bevel
+            float spec = pow(max(dot(N, halfVec), 0.0), 36.0) * fresnel * (0.55 + 0.65 * bezelMask);
+
+            // Cool skylight Fresnel reflection on the steep bevel edge
+            vec3 skylight = vec3(0.94, 0.97, 1.0) * fresnel * pull * 0.44;
+            vec3 highlight = skylight + vec3(rimGlow * 0.58 + spec * 0.9);
+
+            // Smooth ~1px anti-aliasing fade inside the outer shape boundary
+            float cover = smoothstep(0.0, 0.004, d);
+            if (uTransparent > 0.5) {
+                float reflAlpha = clamp(fresnel * pull * 0.28 + rimGlow * 0.42 + spec * 0.38, 0.0, 0.85);
+                vec3 outRgb = bodyRgb * (1.0 - reflAlpha * 0.35) + highlight;
+                float outAlpha = clamp(refracted.a + reflAlpha * (1.0 - refracted.a), 0.0, 1.0) * cover;
+                gl_FragColor = vec4(clamp(outRgb * cover, 0.0, outAlpha), outAlpha);
+            } else {
+                vec3 outRgb = bodyRgb + highlight;
+                gl_FragColor = vec4(clamp(mix(scene.rgb, outRgb, cover), 0.0, scene.a), scene.a);
+            }
         }
     }
 `;
@@ -2744,141 +2795,6 @@ export const applyMaskShader: string = `
         }
 
         gl_FragColor = val * mask;
-    }
-`;
-
-// Internal MAC preflight only; legacy program selection never compiles these (ADR 0121).
-const staggeredCommon = `
-    precision highp float;
-    precision highp sampler2D;
-    varying vec2 vUv;
-    uniform sampler2D uFaces;
-    uniform sampler2D uPressure;
-    uniform sampler2D uDivergence;
-    uniform sampler2D uApertures;
-    uniform sampler2D uCells;
-    uniform vec2 uSize;
-    vec2 upack(vec2 q) { return vec2(q.x < 0.5 ? uSize.x : q.x - 1.0, q.y); }
-    vec2 vpack(vec2 q) { return vec2(q.x, q.y < 0.5 ? uSize.y : q.y - 1.0); }
-    vec2 uvface(vec2 q) { return (q + 0.5) / (uSize + 1.0); }
-    float apertureU(vec2 q) { return texture2D(uApertures, uvface(upack(q))).r; }
-    float apertureV(vec2 q) { return texture2D(uApertures, uvface(vpack(q))).g; }
-    float faceU(sampler2D s, vec2 q) { return texture2D(s, uvface(upack(q))).r; }
-    float faceV(sampler2D s, vec2 q) { return texture2D(s, uvface(vpack(q))).g; }
-    float p(vec2 q) { return texture2D(uPressure, (q + 0.5) / uSize).r; }
-    float fluid(vec2 q) { return texture2D(uCells, (q + 0.5) / uSize).r; }
-    vec4 openings(vec2 q) { return vec4(apertureU(q), apertureU(q + vec2(1,0)), apertureV(q), apertureV(q + vec2(0,1))); }
-    vec4 interior(vec2 q) { return vec4(q.x > 0.0 ? 1.0 : 0.0, q.x < uSize.x - 1.0 ? 1.0 : 0.0, q.y > 0.0 ? 1.0 : 0.0, q.y < uSize.y - 1.0 ? 1.0 : 0.0); }
-    float jacobi(vec2 q) {
-        vec4 a = openings(q), inside = interior(q);
-        float sum = dot(a * inside, vec4(p(q-vec2(1,0)),p(q+vec2(1,0)),p(q-vec2(0,1)),p(q+vec2(0,1))));
-        float diagonal = dot(a, 2.0 - inside);
-        return fluid(q) * (sum - texture2D(uDivergence,(q+0.5)/uSize).r) / max(diagonal,1.0);
-    }
-`;
-
-export const staggeredDivergenceShader: string = staggeredCommon + `
-    void main() {
-        vec2 q=floor(vUv*uSize);
-        float d=faceU(uFaces,q+vec2(1,0))-faceU(uFaces,q)+faceV(uFaces,q+vec2(0,1))-faceV(uFaces,q);
-        gl_FragColor=vec4(d*fluid(q),0,0,1);
-    }
-`;
-export const staggeredPressureShader: string = staggeredCommon + `
-    void main() { gl_FragColor=vec4(jacobi(floor(vUv*uSize)),0,0,1); }
-`;
-export const staggeredPressureJacobi2Shader: string = staggeredCommon + `
-    void main() {
-        vec2 q=floor(vUv*uSize);
-        vec4 a=openings(q), inside=interior(q);
-        float sum=dot(a*inside,vec4(jacobi(q-vec2(1,0)),jacobi(q+vec2(1,0)),jacobi(q-vec2(0,1)),jacobi(q+vec2(0,1))));
-        gl_FragColor=vec4(fluid(q)*(sum-texture2D(uDivergence,vUv).r)/max(dot(a,2.0-inside),1.0),0,0,1);
-    }
-`;
-export const staggeredGradientShader: string = staggeredCommon + `
-    void main() {
-        vec2 i=floor(vUv*(uSize+1.0));
-        vec2 qu=vec2(i.x>uSize.x-0.5?0.0:i.x+1.0,i.y);
-        vec2 qv=vec2(i.x,i.y>uSize.y-0.5?0.0:i.y+1.0);
-        float gx=qu.x<0.5?2.0*p(qu):qu.x>uSize.x-0.5?-2.0*p(qu-vec2(1,0)):p(qu)-p(qu-vec2(1,0));
-        float gy=qv.y<0.5?2.0*p(qv):qv.y>uSize.y-0.5?-2.0*p(qv-vec2(0,1)):p(qv)-p(qv-vec2(0,1));
-        gl_FragColor=vec4((texture2D(uFaces,vUv).rg-vec2(gx,gy))*texture2D(uApertures,vUv).rg,0,1);
-    }
-`;
-export const staggeredForceShader: string = staggeredCommon + `
-    uniform vec2 uImpulse;
-    void main() { gl_FragColor=vec4((texture2D(uFaces,vUv).rg+uImpulse)*texture2D(uApertures,vUv).rg,0,1); }
-`;
-
-const staggeredSampling = `
-    float componentAt(sampler2D s, vec2 q, int c) {
-        vec2 limit=c==0?vec2(uSize.x,uSize.y-1.0):vec2(uSize.x-1.0,uSize.y);
-        q=clamp(q,vec2(0),limit);
-        return c==0?faceU(s,q):faceV(s,q);
-    }
-    float sampleComponent(sampler2D s, vec2 position, int c) {
-        vec2 q=position-(c==0?vec2(0,0.5):vec2(0.5,0)), base=floor(q), f=fract(q);
-        return mix(mix(componentAt(s,base,c),componentAt(s,base+vec2(1,0),c),f.x),mix(componentAt(s,base+vec2(0,1),c),componentAt(s,base+vec2(1,1),c),f.x),f.y);
-    }
-    vec2 sampleVelocity(vec2 position) { return vec2(sampleComponent(uFaces,position,0),sampleComponent(uFaces,position,1)); }
-`;
-export const staggeredAdvectionShader: string = staggeredCommon + staggeredSampling + `
-    uniform sampler2D uPhiHat;
-    uniform float dt;
-    uniform float uCorrection;
-    uniform float dissipation;
-    uniform float uWallSafe;
-    float traceOpen(vec2 a,vec2 b) {
-        if(uWallSafe<0.5) return 1.0;
-        float steps=ceil(2.0*length(b-a));
-        if(steps>32.0) return 0.0;
-        for(int k=1;k<=32;k++) {
-            if(float(k)>steps) break;
-            vec2 q=clamp(floor(mix(a,b,float(k)/max(steps,1.0))),vec2(0),uSize-1.0);
-            if(fluid(q)<0.5) return 0.0;
-        }
-        return 1.0;
-    }
-    float advect(vec2 position, int c) {
-        vec2 departure=position-dt*sampleVelocity(position);
-        float forward=sampleComponent(uFaces,departure,c)*traceOpen(position,departure);
-        if(uCorrection<0.5) return forward;
-        vec2 arrival=position+dt*sampleVelocity(position);
-        if(traceOpen(position,departure)*traceOpen(position,arrival)<0.5) return forward;
-        float corrected=sampleComponent(uPhiHat,position,c)+0.5*(sampleComponent(uFaces,position,c)-sampleComponent(uPhiHat,arrival,c));
-        vec2 base=floor(departure-(c==0?vec2(0,0.5):vec2(0.5,0)));
-        vec4 stencil=vec4(componentAt(uFaces,base,c),componentAt(uFaces,base+vec2(1,0),c),componentAt(uFaces,base+vec2(0,1),c),componentAt(uFaces,base+vec2(1,1),c));
-        return clamp(corrected,min(min(stencil.x,stencil.y),min(stencil.z,stencil.w)),max(max(stencil.x,stencil.y),max(stencil.z,stencil.w)))/(1.0+dissipation*dt);
-    }
-    void main() {
-        vec2 i=floor(vUv*(uSize+1.0));
-        vec2 pu=vec2(i.x>uSize.x-0.5?0.0:i.x+1.0,i.y+0.5);
-        vec2 pv=vec2(i.x+0.5,i.y>uSize.y-0.5?0.0:i.y+1.0);
-        gl_FragColor=vec4(vec2(advect(pu,0),advect(pv,1))*texture2D(uApertures,vUv).rg,0,1);
-    }
-`;
-export const staggeredViscosityShader: string = staggeredCommon + staggeredSampling + `
-    uniform sampler2D uRhs;
-    uniform float uAlpha;
-    float aperture(vec2 q,int c) { return c==0?apertureU(q):apertureV(q); }
-    float neighbor(vec2 q,vec2 offset,int c,float center) {
-        vec2 n=q+offset;
-        vec2 limit=c==0?vec2(uSize.x,uSize.y-1.0):vec2(uSize.x-1.0,uSize.y);
-        bool tangential=c==0?abs(offset.y)>0.5:abs(offset.x)>0.5;
-        if(any(lessThan(n,vec2(0)))||any(greaterThan(n,limit))) return tangential?-center:center;
-        if(aperture(n,c)<0.5) return tangential?-center:0.0;
-        return componentAt(uFaces,n,c);
-    }
-    float diffuse(vec2 q,int c) {
-        float center=componentAt(uFaces,q,c);
-        float sum=neighbor(q,vec2(-1,0),c,center)+neighbor(q,vec2(1,0),c,center)+neighbor(q,vec2(0,-1),c,center)+neighbor(q,vec2(0,1),c,center);
-        return (componentAt(uRhs,q,c)+uAlpha*sum)/(1.0+4.0*uAlpha);
-    }
-    void main() {
-        vec2 i=floor(vUv*(uSize+1.0));
-        vec2 qu=vec2(i.x>uSize.x-0.5?0.0:i.x+1.0,i.y);
-        vec2 qv=vec2(i.x,i.y>uSize.y-0.5?0.0:i.y+1.0);
-        gl_FragColor=vec4(vec2(diffuse(qu,0),diffuse(qv,1))*texture2D(uApertures,vUv).rg,0,1);
     }
 `;
 

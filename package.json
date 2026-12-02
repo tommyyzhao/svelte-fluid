@@ -42,8 +42,7 @@
 		"!dist/**/*.spec.*",
 		"!dist/**/__tests__/**",
 		"!dist/**/__benches__/**",
-		"!dist/**/__screenshots__/**",
-		"!dist/engine/staggered.*"
+		"!dist/**/__screenshots__/**"
 	],
 	"sideEffects": false,
 	"svelte": "./dist/index.js",

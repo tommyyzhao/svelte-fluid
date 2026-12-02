@@ -777,12 +777,19 @@ export interface FluidEngineOptions {
 	 * decides how to surface it (ADR 0085).
 	 */
 	onFrameError?: (error: unknown) => void;
+	/**
+	 * Prefer the shared WebGL2 host immediately rather than consuming one of
+	 * the dedicated per-canvas context slots. Recommended for small UI controls
+	 * (`FluidButton`, `FluidText`, micro-widgets) so full-size simulations keep
+	 * zero-copy dedicated contexts and shared widgets reuse cached shaders.
+	 */
+	preferSharedContext?: boolean;
 }
 
 /** Fixed opening-settle length for the reduced-motion still frame (ADR 0085). */
 const STILL_STEPS = 60;
 const STILL_DT = 1 / 60;
-// Measured hardware WebGL2 winning band; shared by pressure and no-slip viscosity (ADR 0118).
+// Upper texel bound where paired Jacobi outperforms single-pass; shared by pressure and no-slip viscosity.
 const PAIRED_JACOBI_MAX_TEXELS = 330_672;
 
 const VELOCITY_SNAPSHOT_VERTEX = `#version 300 es
@@ -827,6 +834,7 @@ export class FluidEngine implements FluidHandle {
 	private glDepth = 0;
 	/** Holds one of the OWN_CONTEXT_LIMIT own-context slots until dispose. */
 	private ownSlot = false;
+	private readonly preferSharedContext: boolean;
 	private lastPresent: Promise<void> = Promise.resolve();
 	/** A shared-host transition failed: terminal for this instance only. */
 	private failed = false;
@@ -1100,6 +1108,7 @@ export class FluidEngine implements FluidHandle {
 			this.config.ADVECTION_SCHEME = opts.advectionScheme;
 		}
 		this.autoStart = opts.autoStart ?? true;
+		this.preferSharedContext = !!opts.preferSharedContext;
 		this.onFrameError = opts.onFrameError;
 		this.deterministicMode = !this.autoStart;
 		this.normalizedBackColor = normalizeColor(this.config.BACK_COLOR);
@@ -1261,18 +1270,19 @@ export class FluidEngine implements FluidHandle {
 
 	/**
 	 * This instance's drawing-buffer size. On the shared host the hidden
-	 * surface is resized per instance inside run(), so the visible canvas
-	 * (sized by initContext/resize) is the source of truth, not whichever
-	 * instance last sized the shared buffer.
+	 * surface uses a high-water-mark size (never shrunk per sibling draw),
+	 * so this canvas's physical size is always the source of truth.
 	 */
 	private bufferWidth(): number {
-		// Inside run() the shared surface is sized to this canvas; its drawing
-		// buffer is the truth if the browser had to clamp it.
-		return this.host && this.glDepth === 0 ? Math.max(1, this.canvas.width) : this.gl.drawingBufferWidth;
+		const cw = Math.max(1, this.canvas.width);
+		if (!this.host) return this.gl.drawingBufferWidth;
+		return this.glDepth > 0 ? Math.min(cw, this.gl.drawingBufferWidth) : cw;
 	}
 
 	private bufferHeight(): number {
-		return this.host && this.glDepth === 0 ? Math.max(1, this.canvas.height) : this.gl.drawingBufferHeight;
+		const ch = Math.max(1, this.canvas.height);
+		if (!this.host) return this.gl.drawingBufferHeight;
+		return this.glDepth > 0 ? Math.min(ch, this.gl.drawingBufferHeight) : ch;
 	}
 
 	/** @internal True when this instance renders through the shared WebGL2 host. */
@@ -2416,7 +2426,8 @@ export class FluidEngine implements FluidHandle {
 		const previous = canvasTiers.get(this.canvas);
 		const shared = previous
 			? previous === 'shared'
-			: forcedTier === 'shared' || (forcedTier === 'auto' && ownContextEngines >= OWN_CONTEXT_LIMIT);
+			: forcedTier === 'shared' ||
+				(forcedTier === 'auto' && (this.preferSharedContext || ownContextEngines >= OWN_CONTEXT_LIMIT));
 		if (shared && !this.config.REQUIRE_HARDWARE_ACCELERATION) {
 			try {
 				this.host = acquireGlHost(this.hostInstance);
@@ -5481,8 +5492,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		// fetches, so scaling those by PRESSURE reproduces the old clear pass
 		// without the extra blit.
 		const stickyPressure = this.config.STICKY ? this.config.STICKY_PRESSURE : 0.0;
-		// hardware WebGL2: paired wins by 40% at 330,672 texels, only 10% at 591,408.
-		// Keep margin for unmeasured, more fragment-bound GPUs (ADR 0118).
+		// Paired passes win strongly up to ~330k texels while keeping margin for more fragment-bound GPUs.
 		const usePairs = this.velocity.width * this.velocity.height <= PAIRED_JACOBI_MAX_TEXELS;
 		const pairs = usePairs ? Math.floor(iterations / 2) : 0;
 		const singles = iterations - pairs * 2;
@@ -5705,8 +5715,18 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	private clearRenderTarget(target: FBO | null, r: number, g: number, b: number, a: number): void {
 		const gl = this.gl;
 		if (target == null) {
+			const w = this.bufferWidth();
+			const h = this.bufferHeight();
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			gl.viewport(0, 0, this.bufferWidth(), this.bufferHeight());
+			gl.viewport(0, 0, w, h);
+			if (this.host) {
+				gl.enable(gl.SCISSOR_TEST);
+				gl.scissor(0, 0, w, h);
+				gl.clearColor(r, g, b, a);
+				gl.clear(gl.COLOR_BUFFER_BIT);
+				gl.disable(gl.SCISSOR_TEST);
+				return;
+			}
 		} else {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
 			gl.viewport(0, 0, target.width, target.height);

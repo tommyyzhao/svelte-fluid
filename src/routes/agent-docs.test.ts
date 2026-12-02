@@ -164,8 +164,8 @@ describe('buildSkillMd', () => {
 		expect(out).toContain('maxFps');
 		expect(out).toContain('Maximum PRESENTED frames per second');
 		expect(out).toContain('simulation still advances every animation frame');
-		// All thirteen public components must be listed (count must match the prose).
-		for (const c of ['Fluid', 'FluidBackground', 'FluidReveal', 'FluidDistortion', 'FluidStick', 'FluidText', 'InkPaper', 'LiquidButton', 'LiquidSegmented', 'LiquidDropZone', 'LiquidCaustics', 'LiquidToggle', 'EnamelText'])
+		// All fourteen public components must be listed.
+		for (const c of ['Fluid', 'FluidButton', 'FluidBackground', 'FluidReveal', 'FluidDistortion', 'FluidStick', 'FluidText', 'InkPaper', 'LiquidButton', 'LiquidSegmented', 'LiquidDropZone', 'LiquidCaustics', 'LiquidToggle', 'EnamelText'])
 			expect(out, c).toContain(`<${c}>`);
 		for (const p of PRESETS) expect(out, p.id).toContain(`**${p.id}**`);
 		expect(out).toContain('EnamelText');

@@ -48,7 +48,7 @@ export interface PresetDefinition {
 // ----------------------------------------------------------------------------
 
 export const LAVA_LAMP_CONFIG: PresetConfig = {
-	containerShape: { type: 'roundedRect', cx: 0.5, cy: 0.5, halfW: 0.38, halfH: 0.45, cornerRadius: 0.15 },
+	containerShape: { type: 'roundedRect', cx: 0.5, cy: 0.5, halfW: 0.495, halfH: 0.495, cornerRadius: 0.08 },
 	glass: true,
 	glassRefraction: 0.3,
 	glassReflectivity: 0.08,
@@ -68,14 +68,14 @@ export const LAVA_LAMP_CONFIG: PresetConfig = {
 	initialSplatCount: 0,
 	backColor: { r: 222, g: 218, b: 215 },
 	presetSplats: [
-		{ x: 0.18, y: 0.06, dx: 8, dy: 180, color: { r: 1.7, g: 0.12, b: 0.08 } },
-		{ x: 0.32, y: 0.1, dx: -5, dy: 160, color: { r: 1.8, g: 0.45, b: 0.08 } },
-		{ x: 0.46, y: 0.04, dx: 12, dy: 210, color: { r: 1.7, g: 0.95, b: 0.18 } },
-		{ x: 0.6, y: 0.12, dx: -8, dy: 180, color: { r: 1.8, g: 0.62, b: 0.12 } },
-		{ x: 0.74, y: 0.06, dx: -15, dy: 200, color: { r: 1.7, g: 0.3, b: 0.22 } },
-		{ x: 0.86, y: 0.1, dx: -10, dy: 170, color: { r: 1.6, g: 0.18, b: 0.4 } },
+		{ x: 0.12, y: 0.06, dx: 8, dy: 180, color: { r: 1.7, g: 0.12, b: 0.08 } },
+		{ x: 0.28, y: 0.1, dx: -5, dy: 160, color: { r: 1.8, g: 0.45, b: 0.08 } },
+		{ x: 0.45, y: 0.04, dx: 12, dy: 210, color: { r: 1.7, g: 0.95, b: 0.18 } },
+		{ x: 0.62, y: 0.12, dx: -8, dy: 180, color: { r: 1.8, g: 0.62, b: 0.12 } },
+		{ x: 0.78, y: 0.06, dx: -15, dy: 200, color: { r: 1.7, g: 0.3, b: 0.22 } },
+		{ x: 0.9, y: 0.1, dx: -10, dy: 170, color: { r: 1.6, g: 0.18, b: 0.4 } },
 		{ x: 0.5, y: 0.18, dx: 4, dy: 140, color: { r: 1.7, g: 0.55, b: 0.05 } },
-		{ x: 0.28, y: 0.16, dx: 10, dy: 150, color: { r: 1.5, g: 0.08, b: 0.18 } }
+		{ x: 0.24, y: 0.16, dx: 10, dy: 150, color: { r: 1.5, g: 0.08, b: 0.18 } }
 	]
 };
 
@@ -144,7 +144,7 @@ export const INK_IN_WATER_CONFIG: PresetConfig = {
 };
 
 export const FROZEN_SWIRL_CONFIG: PresetConfig = {
-	containerShape: { type: 'circle', cx: 0.5, cy: 0.5, radius: 0.45 },
+	containerShape: { type: 'circle', cx: 0.5, cy: 0.5, radius: 0.49 },
 	curl: 50,
 	densityDissipation: 0,
 	velocityDissipation: 1.0,
@@ -194,7 +194,7 @@ export const AURORA_CONFIG: PresetConfig = {
 // ----------------------------------------------------------------------------
 
 export const CIRCULAR_FLUID_CONFIG: PresetConfig = {
-	containerShape: { type: 'circle', cx: 0.5, cy: 0.5, radius: 0.45 },
+	containerShape: { type: 'circle', cx: 0.5, cy: 0.5, radius: 0.49 },
 	curl: 35,
 	densityDissipation: 0.15,
 	initialDensityDissipation: 0.5,
@@ -268,7 +268,7 @@ export const FRAME_FLUID_CONFIG: PresetConfig = {
 };
 
 export const ANNULAR_FLUID_CONFIG: PresetConfig = {
-	containerShape: { type: 'annulus', cx: 0.5, cy: 0.5, innerRadius: 0.15, outerRadius: 0.45 },
+	containerShape: { type: 'annulus', cx: 0.5, cy: 0.5, innerRadius: 0.14, outerRadius: 0.49 },
 	curl: 35,
 	densityDissipation: 0.08,
 	initialDensityDissipation: 0.5,
@@ -326,7 +326,7 @@ export const SVG_PATH_FLUID_CONFIG: PresetConfig = {
 
 // Toroidal's ring splats are derived; compute the literal array here so the
 // config stays plain serializable data while preserving the derivation.
-const TOROIDAL_R = 0.285; // mid-ring radius
+const TOROIDAL_R = 0.315; // mid-ring radius
 const TOROIDAL_A = 1.3; // approximate aspect ratio for x correction
 const TOROIDAL_V = 300; // strong tangential kick
 const TOROIDAL_S = TOROIDAL_V * 0.707;
@@ -342,7 +342,7 @@ const TOROIDAL_SPLATS: PresetSplat[] = [
 ];
 
 export const TOROIDAL_CONFIG: PresetConfig = {
-	containerShape: { type: 'annulus', cx: 0.5, cy: 0.5, innerRadius: 0.15, outerRadius: 0.42 },
+	containerShape: { type: 'annulus', cx: 0.5, cy: 0.5, innerRadius: 0.14, outerRadius: 0.49 },
 	curl: 50,
 	densityDissipation: 0.25,
 	initialDensityDissipation: 0.6,
@@ -557,15 +557,15 @@ export const KARMAN_CONFIG: PresetConfig = {
 
 // Cropped to the first three patent cells from the reference Tesla-valve SVG,
 // simplified to a compact polygon path. Even-odd holes are the internal slots.
-const TESLA_VALVE_PATH = `
-	M 0 93.5 L 0.5 173.8 L 32.5 173.7 L 149.5 155.3 L 163.5 154.4 L 179.5 155.3 L 196.5 158.3 L 427.5 223.7 L 460.5 231.8 L 476.5 229.8 L 489.5 222.7 L 499.9 210.5 L 503.9 201.5 L 505.8 193.5 L 505.8 179.5 L 500.8 164.5 L 496.5 157.9 L 489.1 150.5 L 474.5 142.1 L 474.1 137.5 L 476.5 135.9 L 797.5 226.7 L 818.5 231.7 L 825.5 231.8 L 834.5 229.8 L 846.1 223.5 L 856.9 211.5 L 862.8 195.5 L 862.9 179.5 L 859 166.5 L 850.5 154.4 L 842.5 148 L 832.5 142.5 L 831.2 138.5 L 832.5 136.2 L 834.5 135.7 L 1157.5 227.8 L 1174.5 231.7 L 1190.5 229.8 L 1197.5 226.8 L 1204.5 221.7 L 1214 209.5 L 1219 193.5 L 1217.9 175.5 L 1212.6 162.5 L 1204.1 152.5 L 1188.5 143.1 L 1186.7 139.5 L 1188.5 136.1 L 1191.5 135.9 L 1220 144 L 1220 64.7 L 1031.5 118.6 L 1011.5 123 L 1009.2 120.5 L 1010.5 116.5 L 1024.5 108.8 L 1036.8 95.5 L 1041.8 83.5 L 1043.2 68.5 L 1039.8 53.5 L 1032.5 40.8 L 1020.5 31.2 L 1006.5 27.2 L 987.5 30.3 L 657.5 123.2 L 654 121.5 L 654.4 117.5 L 665.5 111.8 L 672.5 106.7 L 682 95.5 L 686.9 82.5 L 687.9 68.5 L 683.7 51.5 L 676.9 40.5 L 671.5 35.3 L 663.5 30.2 L 651.5 27.3 L 641.5 28 L 628.5 31.3 L 300.5 123.7 L 296.9 121.5 L 297.2 117.5 L 313.5 108.9 L 324.8 96.5 L 329.8 85.5 L 331.8 70.5 L 328.9 54.5 L 320.9 40.5 L 315.5 35.3 L 307.5 30.3 L 295.5 27.3 L 278.5 29.3 L 36.5 90.8 L 0.5 91.8 Z
-	M 142.4 96.5 L 142.5 95.4 L 146.5 94.1 L 288.5 56.2 L 295.5 57 L 299.4 59.5 L 303 64.5 L 304.6 70.5 L 302.8 80.5 L 299.5 85 L 295.5 87.8 L 200.5 114.1 Z
-	M 323.2 162.5 L 379.5 144.4 L 469.5 172 L 473.3 174.5 L 477 179.5 L 478.5 185.5 L 477.9 191.5 L 475.7 196.5 L 472.5 199.8 L 468.5 201.9 L 461.5 202.7 Z
-	M 684 162.5 L 741.5 144.8 L 829.5 172.1 L 833.7 175.5 L 836.8 180.5 L 837.7 185.5 L 837 191.5 L 834.7 196.5 L 831.5 199.8 L 825.4 202.5 L 820.5 202.7 Z
-	M 507.8 96.5 L 529.5 89.2 L 647.5 56.3 L 652.5 57.1 L 656.5 59.4 L 659.9 63.5 L 661.8 68.5 L 661.9 75.5 L 659.9 81.5 L 656.5 85.7 L 652.5 87.9 L 564.5 114.1 Z
-	M 1040.1 162.5 L 1097.5 144.7 L 1185.5 172.4 L 1190.9 177.5 L 1192.7 181.5 L 1192.8 191.5 L 1189.6 197.5 L 1185.5 200.9 L 1180.5 202.5 L 1175.5 202.5 Z
-	M 864.8 96.5 L 879.5 91.3 L 1003.5 56.3 L 1008.5 57.2 L 1012.5 59.7 L 1015.7 63.5 L 1017.6 69.5 L 1017.6 75.5 L 1015.6 81.5 L 1008.5 87.7 L 921.5 114.1 Z
-`;
+const TESLA_VALVE_PATH = [
+	'M 0 93.5 L 0.5 173.8 L 32.5 173.7 L 149.5 155.3 L 163.5 154.4 L 179.5 155.3 L 196.5 158.3 L 427.5 223.7 L 460.5 231.8 L 476.5 229.8 L 489.5 222.7 L 499.9 210.5 L 503.9 201.5 L 505.8 193.5 L 505.8 179.5 L 500.8 164.5 L 496.5 157.9 L 489.1 150.5 L 474.5 142.1 L 474.1 137.5 L 476.5 135.9 L 797.5 226.7 L 818.5 231.7 L 825.5 231.8 L 834.5 229.8 L 846.1 223.5 L 856.9 211.5 L 862.8 195.5 L 862.9 179.5 L 859 166.5 L 850.5 154.4 L 842.5 148 L 832.5 142.5 L 831.2 138.5 L 832.5 136.2 L 834.5 135.7 L 1157.5 227.8 L 1174.5 231.7 L 1190.5 229.8 L 1197.5 226.8 L 1204.5 221.7 L 1214 209.5 L 1219 193.5 L 1217.9 175.5 L 1212.6 162.5 L 1204.1 152.5 L 1188.5 143.1 L 1186.7 139.5 L 1188.5 136.1 L 1191.5 135.9 L 1220 144 L 1220 64.7 L 1031.5 118.6 L 1011.5 123 L 1009.2 120.5 L 1010.5 116.5 L 1024.5 108.8 L 1036.8 95.5 L 1041.8 83.5 L 1043.2 68.5 L 1039.8 53.5 L 1032.5 40.8 L 1020.5 31.2 L 1006.5 27.2 L 987.5 30.3 L 657.5 123.2 L 654 121.5 L 654.4 117.5 L 665.5 111.8 L 672.5 106.7 L 682 95.5 L 686.9 82.5 L 687.9 68.5 L 683.7 51.5 L 676.9 40.5 L 671.5 35.3 L 663.5 30.2 L 651.5 27.3 L 641.5 28 L 628.5 31.3 L 300.5 123.7 L 296.9 121.5 L 297.2 117.5 L 313.5 108.9 L 324.8 96.5 L 329.8 85.5 L 331.8 70.5 L 328.9 54.5 L 320.9 40.5 L 315.5 35.3 L 307.5 30.3 L 295.5 27.3 L 278.5 29.3 L 36.5 90.8 L 0.5 91.8 Z',
+	'M 142.4 96.5 L 142.5 95.4 L 146.5 94.1 L 288.5 56.2 L 295.5 57 L 299.4 59.5 L 303 64.5 L 304.6 70.5 L 302.8 80.5 L 299.5 85 L 295.5 87.8 L 200.5 114.1 Z',
+	'M 323.2 162.5 L 379.5 144.4 L 469.5 172 L 473.3 174.5 L 477 179.5 L 478.5 185.5 L 477.9 191.5 L 475.7 196.5 L 472.5 199.8 L 468.5 201.9 L 461.5 202.7 Z',
+	'M 684 162.5 L 741.5 144.8 L 829.5 172.1 L 833.7 175.5 L 836.8 180.5 L 837.7 185.5 L 837 191.5 L 834.7 196.5 L 831.5 199.8 L 825.4 202.5 L 820.5 202.7 Z',
+	'M 507.8 96.5 L 529.5 89.2 L 647.5 56.3 L 652.5 57.1 L 656.5 59.4 L 659.9 63.5 L 661.8 68.5 L 661.9 75.5 L 659.9 81.5 L 656.5 85.7 L 652.5 87.9 L 564.5 114.1 Z',
+	'M 1040.1 162.5 L 1097.5 144.7 L 1185.5 172.4 L 1190.9 177.5 L 1192.7 181.5 L 1192.8 191.5 L 1189.6 197.5 L 1185.5 200.9 L 1180.5 202.5 L 1175.5 202.5 Z',
+	'M 864.8 96.5 L 879.5 91.3 L 1003.5 56.3 L 1008.5 57.2 L 1012.5 59.7 L 1015.7 63.5 L 1017.6 69.5 L 1017.6 75.5 L 1015.6 81.5 L 1008.5 87.7 L 921.5 114.1 Z'
+].join(' ');
 
 const TESLA_VALVE_CHANNEL: ContainerShape = {
 	type: 'svgPath',
@@ -618,10 +618,10 @@ const TESLA_VALVE_FLOW: FlowConfig = {
 };
 
 /**
- * Wrapper markup the preset needs beyond `<Fluid>`: white walls around the black channel
- * need an SVG under the transparent canvas, and the nozzle matches the pipe mouth only at 3:1.
+ * Wrapper markup the preset needs beyond `<Fluid>`: transparent outer walls around the black
+ * channel SVG under a transparent canvas, and the nozzle matches the pipe mouth only at 3:1.
  */
-export const TESLA_VALVE_FRAME = { aspect: 3, wallColor: '#fff' } as const;
+export const TESLA_VALVE_FRAME = { aspect: 3, wallColor: 'transparent' } as const;
 
 export const TESLA_VALVE_CONFIG: PresetConfig = {
 	containerShape: TESLA_VALVE_CHANNEL,
