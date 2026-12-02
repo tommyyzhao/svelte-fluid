@@ -147,6 +147,13 @@ describe('buildLlmsTxt', () => {
 		expect(out).toContain(`${DEFAULT_SITE}/llms-full.txt`);
 		expect(out).toContain(`${DEFAULT_SITE}/docs/presets`);
 	});
+	it('indexes every public component and steers buttons to FluidButton', () => {
+		expect(out).toContain('## Components');
+		for (const c of ['Fluid', 'FluidButton', 'FluidBackground', 'FluidReveal', 'FluidDistortion', 'FluidStick', 'FluidText', 'InkPaper', 'LiquidButton', 'LiquidSegmented', 'LiquidDropZone', 'LiquidCaustics', 'LiquidToggle', 'EnamelText'])
+			expect(out, c).toContain(`- ${c}: `);
+		expect(out).toContain('all fourteen components');
+		expect(out).toMatch(/- LiquidButton: Deprecated: use FluidButton/);
+	});
 	it('uses the provided site origin for links', () => {
 		expect(buildLlmsTxt('https://svelte-fluid.dev')).toContain('https://svelte-fluid.dev/docs');
 	});
