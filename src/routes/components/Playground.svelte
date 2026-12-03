@@ -580,7 +580,6 @@
 <section class="section playground-section" id="playground">
 	<header class="section-head">
 		<h2>Playground</h2>
-		<p>Tune physics, flow scenes, shapes, and shaders with live Svelte snippets.</p>
 	</header>
 
 	<div class="toolbar">
@@ -654,8 +653,8 @@
 	{#if presetView}
 		<div class="preset-banner" aria-live="polite">
 			<span>
-				Viewing <strong>{PRESET_BY_ID[presetView].name}</strong> at full preset fidelity. Adjust any
-				control to fork into an editable <code>&lt;Fluid&gt;</code>.
+				Viewing <strong>{PRESET_BY_ID[presetView].name}</strong>. Adjust any control to fork into an
+				editable <code>&lt;Fluid&gt;</code>.
 			</span>
 		</div>
 	{/if}
@@ -865,9 +864,6 @@
 					</label>
 
 					{#if flowScene !== 'CustomFlow'}
-						<p class="flow-note">
-							{PRESET_BY_ID[flowScene]?.blurb} Move your cursor through the canvas to stir the flow.
-						</p>
 						<div class="flow-cta-row">
 							<FluidButton
 								fluid={false}
@@ -1187,11 +1183,6 @@
 		color: var(--ink);
 		line-height: 1.15;
 	}
-	.section-head p {
-		margin: 0;
-		font-size: 14px;
-		color: var(--ink-soft);
-	}
 
 	.toolbar {
 		display: flex;
@@ -1330,12 +1321,6 @@
 		color: var(--ink-soft);
 		min-width: 38px;
 		text-align: right;
-	}
-	.flow-note {
-		margin: 2px 0;
-		font-size: 12.5px;
-		line-height: 1.5;
-		color: var(--ink-soft);
 	}
 	.flow-cta-row {
 		display: flex;

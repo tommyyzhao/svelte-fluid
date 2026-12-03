@@ -133,6 +133,15 @@ export interface FluidBackgroundProps
 	 * from the fluid. Matched elements become "holes" — the fluid
 	 * pools around them. Queried on scroll, resize, and DOM mutation.
 	 * Example: `".card, .sidebar"`
+	 *
+	 * An element can instead publish a non-rectangular outline with
+	 * `data-fluid-exclude-path` (SVG path data) and `data-fluid-exclude-viewbox`
+	 * (`"x y w h"`, default `"0 0 100 100"`). The path is fitted into the
+	 * element's bounding box (centred, uniform scale) and only that silhouette
+	 * is excluded, so fluid can flow through its gaps. Elements with the
+	 * attribute are used whether or not they match `exclude`. Publishers nested
+	 * inside an element matched by `exclude` are ignored (the rectangle already
+	 * covers them). `excludePad` and `excludeRadius` do not apply to outlines.
 	 */
 	exclude?: string;
 	/** Border radius of exclusion zones in CSS px. Default 16. */
@@ -806,7 +815,12 @@ export type AuroraProps = PresetBaseProps;
 
 /** Props consumed by `<TeslaValve />`. Sizing/seed/styling are forwarded; valve geometry and flow settings are pinned. */
 export type TeslaValveProps = InteractivePresetProps & {
-	/** CSS colour for the solid wall region outside the black SVG channel. Default `'transparent'`. */
+	/**
+	 * CSS colour for the solid wall region outside the black SVG channel. Default `'transparent'`.
+	 * With exactly `'transparent'` the valve publishes its channel outline (not its wall islands)
+	 * to an enclosing `<FluidBackground>`, so background fluid flows through the wall area and
+	 * collides with the channel silhouette. Any other colour publishes nothing.
+	 */
 	wallColor?: string;
 };
 

@@ -274,7 +274,7 @@ export interface FlowConfig {
  * y ∈ [0,1] (**bottom → top**, y-inverted from DOM space).
  *
  * `dx` / `dy` are raw velocity values written directly to the splat
- * shader uniform (in pixels per frame). Unlike pointer-driven splats,
+ * shader uniform (in simulation texels per second). Unlike pointer-driven splats,
  * preset velocities are **not** multiplied by `splatForce` — pick the
  * absolute magnitude you want.
  *

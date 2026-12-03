@@ -42,7 +42,7 @@ ${SCRIPT_CLOSE}
 {#if demo}<SplashCursor />{/if}
 
 <h1>Splash cursor for Svelte</h1>
-<p class="subtitle">A full-viewport fluid trail that follows the pointer over your page. The Svelte take on the React “splash cursor” effect, running on WebGL.</p>
+<p class="subtitle">A full-viewport fluid trail that follows the pointer.</p>
 
 <div class="demo-row">
 	<FluidButton
@@ -56,7 +56,7 @@ ${SCRIPT_CLOSE}
 	>
 		{demo ? 'Turn demo off' : 'Turn demo on'}
 	</FluidButton>
-	<span>Then move the pointer anywhere on this page. Respects <code>prefers-reduced-motion</code> (renders nothing).</span>
+	<span>Renders nothing under <code>prefers-reduced-motion</code>.</span>
 </div>
 
 <h2 id="install">Install with shadcn-svelte</h2>
@@ -64,21 +64,19 @@ ${SCRIPT_CLOSE}
 <pre><code>npx shadcn-svelte@latest add https://svelte-fluid.dev/r/splash-cursor.json</code></pre>
 
 <p>
-	This adds one small wrapper component (<code>SplashCursor.svelte</code>) to your components folder
-	and installs <code>svelte-fluid</code> from npm. Render it once, for example in the root
-	<code>+layout.svelte</code>:
+	Adds <code>SplashCursor.svelte</code> to your components folder and installs <code>svelte-fluid</code>. Render it once, for example in the root <code>+layout.svelte</code>:
 </p>
 
 <pre><code>{USAGE}</code></pre>
 
 <p>
-	Any <code>&lt;Fluid&gt;</code> prop passes through, so you can retune it:
+	Any <code>&lt;Fluid&gt;</code> prop passes through:
 	<code>&lt;SplashCursor splatRadius=&#123;0.12&#125; densityDissipation=&#123;1&#125; /&gt;</code>.
 </p>
 
 <h2 id="snippet">Copy-paste snippet</h2>
 
-<p>No registry needed. Requires <code>npm install svelte-fluid</code> and Svelte 5.</p>
+<p>Requires <code>svelte-fluid</code> and Svelte 5.</p>
 
 <pre><code>{SNIPPET}</code></pre>
 
@@ -86,10 +84,7 @@ ${SCRIPT_CLOSE}
 
 <ul>
 	<li>
-		<strong>Pointer events.</strong> The wrapper is <code>pointer-events: none</code>, so clicks, hover, text
-		selection and scrolling reach your page untouched. <code>pointerTarget="window"</code> makes the
-		engine listen on <code>window</code> instead of the canvas, and <code>splatOnHover</code> splats on
-		plain movement without a click.
+		<strong>Pointer events.</strong> The wrapper is <code>pointer-events: none</code>, so all input reaches your page. <code>pointerTarget="window"</code> makes the engine listen on <code>window</code>.
 	</li>
 	<li>
 		<strong>z-index.</strong> <code>9999</code> draws the splash over everything, including modals. Lower it
@@ -97,13 +92,10 @@ ${SCRIPT_CLOSE}
 		content.
 	</li>
 	<li>
-		<strong>Transparency.</strong> <code>transparent</code> composites the dye with premultiplied alpha over
-		your page, so no background colour is needed. Dye fades through <code>densityDissipation</code>; lower
-		it for longer trails.
+		<strong>Transparency.</strong> <code>transparent</code> composites the dye with premultiplied alpha over your page. Lower <code>densityDissipation</code> for longer trails.
 	</li>
 	<li>
-		<strong>Cost.</strong> One fixed canvas at the viewport size. <code>bloom</code> and <code>sunrays</code>
-		are off to keep it cheap. It renders at native DPR; pass <code>maxPixelRatio=&#123;2&#125;</code> to cap it.
+		<strong>Cost.</strong> One viewport-sized canvas; <code>bloom</code> and <code>sunrays</code> are off. It renders at native DPR; pass <code>maxPixelRatio=&#123;2&#125;</code> to cap it.
 	</li>
 </ul>
 
@@ -113,7 +105,7 @@ ${SCRIPT_CLOSE}
 	<li>
 		No WebGL, or no half-float texture support: <code>&lt;Fluid&gt;</code> renders its inert fallback, which
 		is transparent here, so the page is unchanged and nothing intercepts input. Use
-		<code>isWebGLAvailable()</code> if you want to branch on support yourself.
+		<code>isWebGLAvailable()</code> to branch on support yourself.
 	</li>
 	<li>
 		<code>prefers-reduced-motion: reduce</code>: the shadcn wrapper renders nothing. In the raw snippet,
@@ -126,8 +118,7 @@ ${SCRIPT_CLOSE}
 </ul>
 
 <p>
-	See <a href="{base}/docs/components">Components</a> for <code>FluidBackground</code> (fixed fluid behind
-	content with exclusion zones) and <a href="{base}/docs/configuration">Configuration</a> for every tunable.
+	See also <a href="{base}/docs/components#fluidbackground"><code>FluidBackground</code></a> and <a href="{base}/docs/configuration">Configuration</a>.
 </p>
 
 <style>

@@ -9,16 +9,13 @@
 
 <svelte:head>
 	<title>Presets — svelte-fluid</title>
-	<meta name="description" content="Fourteen opinionated Fluid wrappers with tuned physics and visuals — drop in with zero config." />
+	<meta name="description" content="The fourteen svelte-fluid presets: fixed-config Fluid wrappers, with their full configs." />
 </svelte:head>
 
 <h1>Presets</h1>
-<p class="subtitle">Opinionated Fluid wrappers with tuned physics and visuals.</p>
-
 <p>
-	Presets are zero-config wrappers around the core <code>&lt;Fluid&gt;</code> component. Each one
-	pins physics constants, visual settings, and opening splats to produce a specific look. Import
-	a preset and drop it in — no props required.
+	Each preset is a <code>&lt;Fluid&gt;</code> wrapper that pins physics, visuals and opening splats.
+	No props required.
 </p>
 
 <pre><code>{SCRIPT_OPEN}
@@ -30,25 +27,19 @@
 <p>
 	All presets accept <code>width</code>, <code>height</code>, <code>class</code>,
 	<code>style</code>, <code>seed</code>, <code>lazy</code>, <code>maxPixelRatio</code>,
-	<code>maxFps</code>, <code>splatOnHover</code>, <code>aria-label</code>, and <code>backColor</code>
-	props for sizing, styling, presentation capping, accessibility, interactive splatting, and adapting
-	the empty-canvas substrate to a host page background.
+	<code>maxFps</code>, <code>splatOnHover</code>, <code>aria-label</code> and <code>backColor</code>.
 	Presets enable <code>splatOnHover</code> by default; pass <code>splatOnHover={LB}false{RB}</code>
 	to disable pointer-driven splats. Flow-scene presets also expose <code>pointerInput</code>.
 </p>
 
 <p>
-	Each preset below has a <strong>Show code</strong> action (the wrapper usage plus the full
-	<code>&lt;Fluid&gt;</code> recipe to fork from) and an <strong>Open in Playground</strong> link
-	that loads the exact configuration into the interactive playground. The prop tables are
-	generated directly from the preset registry, so they always match what the component renders.
+	<strong>Show code</strong> gives the full <code>&lt;Fluid&gt;</code> recipe to fork. The tables
+	are generated from the preset registry.
 </p>
 
 <hr />
 
 <h2 id="lavalamp">LavaLamp</h2>
-
-<p>Warm, slow-rising blobs inside a glass rounded-rect vessel on a light-silver background. The blobs never fade and sway with lazy buoyant motion, like real molten wax in a lava lamp.</p>
 
 <p><strong>Container shape:</strong> <code>roundedRect</code> (cx: 0.5, cy: 0.5, halfW: 0.495, halfH: 0.495, cornerRadius: 0.08) with glass enabled.</p>
 
@@ -59,10 +50,7 @@
 <h2 id="plasma">Plasma</h2>
 
 <p>
-	A plasma-inspired visual fluid preset with full-spectrum colors converging from all compass
-	directions and churning at the center. Eight inward dye jets create a concentrated core with
-	intense bloom on a near-black backdrop; this is a stylized fluid effect, not a plasma-physics
-	simulation.
+	A stylized fluid effect, not a plasma-physics simulation.
 </p>
 
 <p><strong>Container shape:</strong> none (full canvas).</p>
@@ -73,8 +61,6 @@
 
 <h2 id="inkinwater">InkInWater</h2>
 
-<p>Concentrated ink droplets sinking through dark water, blooming outward as they fall. Modeled after india ink in a deep tank, with soft fingers forming as heavier ink sinks.</p>
-
 <p><strong>Container shape:</strong> none (full canvas).</p>
 
 <PresetReference id="InkInWater" />
@@ -82,8 +68,6 @@
 <hr />
 
 <h2 id="frozenswirl">FrozenSwirl</h2>
-
-<p>A single dramatic icy whirlpool in a circular vessel that spins itself out and comes to rest. High velocity dissipation freezes the motion fast, leaving a permanent crystalline curl on a deep navy backdrop.</p>
 
 <p><strong>Container shape:</strong> <code>circle</code> (cx: 0.5, cy: 0.5, radius: 0.49).</p>
 
@@ -93,8 +77,6 @@
 
 <h2 id="aurora">Aurora</h2>
 
-<p>Northern lights — green, magenta, and pale-blue ribbons layered across a deep night sky. The opening bands have a sideways push, then settle into a luminous steady wash while heavy bloom and sunrays grow the atmospheric glow over time.</p>
-
 <p><strong>Container shape:</strong> none (full canvas).</p>
 
 <PresetReference id="Aurora" />
@@ -103,7 +85,7 @@
 
 <h2 id="toroidal">Toroidal</h2>
 
-<p>A violent full-spectrum storm circulating in a toroidal ring. Eight high-velocity dye blobs orbit inside an annular container with fierce counter-clockwise flow. Periodic re-injection every 2 seconds keeps the ring fed with fresh color.</p>
+<p>The component re-injects its opening splats every 2 seconds; that timer is not part of the config below.</p>
 
 <p><strong>Container shape:</strong> <code>annulus</code> (cx: 0.5, cy: 0.5, innerRadius: 0.14, outerRadius: 0.49).</p>
 
@@ -113,8 +95,6 @@
 
 <h2 id="circularfluid">CircularFluid</h2>
 
-<p>Vivid swirling fluid contained inside a circle. Eight inward jets converge from the compass points, and the circular boundary reflects them back inward to produce a self-sustaining vortex. Automatic splats with orbital swirl sustain the motion.</p>
-
 <p><strong>Container shape:</strong> <code>circle</code> (cx: 0.5, cy: 0.5, radius: 0.49).</p>
 
 <PresetReference id="CircularFluid" />
@@ -123,7 +103,7 @@
 
 <h2 id="framefluid">FrameFluid</h2>
 
-<p>Fluid swirling around a rectangular inner cutout, like a living picture frame. Four edge jets create clockwise circulation and four diagonal jets add turbulence at the corners. Accepts optional <code>innerCornerRadius</code> and <code>outerCornerRadius</code> props.</p>
+<p>Accepts optional <code>innerCornerRadius</code> and <code>outerCornerRadius</code> props.</p>
 
 <p><strong>Container shape:</strong> <code>frame</code> (cx: 0.5, cy: 0.5, halfW: 0.25, halfH: 0.25).</p>
 
@@ -133,8 +113,6 @@
 
 <h2 id="annularfluid">AnnularFluid</h2>
 
-<p>A ring-vortex of fluid contained between two concentric circles. Eight tangential jets establish a counter-clockwise ring vortex. Automatic splats with orbital swirl sustain the motion.</p>
-
 <p><strong>Container shape:</strong> <code>annulus</code> (cx: 0.5, cy: 0.5, innerRadius: 0.14, outerRadius: 0.49).</p>
 
 <PresetReference id="AnnularFluid" />
@@ -142,8 +120,6 @@
 <hr />
 
 <h2 id="svgpathfluid">SvgPathFluid</h2>
-
-<p>Fluid flowing inside a bold ampersand "&amp;" glyph, demonstrating text-mode container shapes. The letter is rasterized to a mask texture via Canvas 2D <code>fillText</code>, with <code>evenodd</code> fill rule so the counter (hole) in the glyph stays transparent.</p>
 
 <p><strong>Container shape:</strong> <code>svgPath</code> (text: "&amp;", font: "bold 200px Georgia, serif", fillRule: "evenodd").</p>
 
@@ -153,11 +129,11 @@
 
 <h2 id="gasflare">GasFlare</h2>
 
-<p>A natural-gas flare plume from a short exit nozzle. A hot vertical jet enters through a physical slot, entrains surrounding fluid, rolls into shear-layer vortices, and rises under temperature-scalar buoyancy with a fire transfer ramp.</p>
+<p>A hot jet enters through a physical slot and rises under temperature-scalar buoyancy, coloured by a fire transfer ramp.</p>
 
-<p><strong>Obstructions:</strong> two lower slabs form the left and right walls of a flare stack, leaving a center nozzle slot open. The top and side edges drain the plume so hot content can vent instead of saturating the canvas.</p>
+<p><strong>Obstructions:</strong> two lower slabs form the stack walls around a center slot. The top and side edges drain the plume so it does not saturate the canvas.</p>
 
-<p><strong>Honest physics note:</strong> this is a low-speed jet/plume simulation with carried heat and buoyancy. It does not model combustion chemistry, gas compression, soot, radiation, or heat release.</p>
+<p><strong>Physics limits:</strong> this is a low-speed jet/plume simulation with carried heat and buoyancy. It does not model combustion chemistry, gas compression, soot, radiation, or heat release.</p>
 
 <PresetReference id="GasFlare" />
 
@@ -165,11 +141,11 @@
 
 <h2 id="venturi">Venturi</h2>
 
-<p>A Venturi tube effect made visible. A gentle left-to-right push drives fluid through a wide channel that narrows at a central throat formed by two concave obstruction islands. The visualization colors flow speed with an engineering-style blue→cyan→green→yellow→red ramp so the throat acceleration is readable instead of appearing as a uniform center jet.</p>
+<p>A left-to-right push drives fluid through a channel that narrows at a central throat. Colour shows flow speed on a blue→cyan→green→yellow→red ramp.</p>
 
 <p><strong>Obstructions:</strong> two concave islands (top + bottom) pinching a horizontal channel from a wide inlet to a ~5.3:1 contraction at the throat. Open left/right boundaries let the inlet feed throughflow while the solid obstruction mask forms the throat; laminar (<code>curl</code> 0) so the streamlines stay ordered.</p>
 
-<p><strong>Honest physics note:</strong> the throat speed-up is a low-speed fluid effect and belongs in the live solver. Pressure and density changes from compressible gas flow are not modeled.</p>
+<p><strong>Physics limits:</strong> the throat speed-up is a low-speed fluid effect and belongs in the live solver. Pressure and density changes from compressible gas flow are not modeled.</p>
 
 <PresetReference id="Venturi" />
 
@@ -177,11 +153,11 @@
 
 <h2 id="karman">Karman</h2>
 
-<p>Flow past a single cylinder, evocative of a von Kármán vortex street — the alternating wake of vortices shed behind a bluff body in steady cross-flow. A pressure-gradient body force drives the field left to right while a rake of six persistent dye-only streakline sources (one hue each — the classic wind-tunnel smoke-rake, passively riding the flow) feeds continuous colored filaments through the wake. The cylinder is painted via <code>obstructionColor</code> so the bluff body reads as a visible object.</p>
+<p>A pressure-gradient body force drives the flow left to right; six dye-only point sources feed streaklines through the wake. The cylinder is painted with <code>obstructionColor</code>.</p>
 
-<p><strong>Obstruction:</strong> a single cylinder (circle authored as two SVG arcs, radius 10 in a [0,0,100,100] viewBox, <code>fit: 'fill'</code>) placed left of center and slightly below the inflow centerline — the deliberate vertical offset breaks symmetry so the wake sheds instead of forming a stable standing pair. All canvas edges are open with dye sponge drains; only the downstream outlet damps velocity.</p>
+<p><strong>Obstruction:</strong> a single cylinder (circle authored as two SVG arcs, radius 10 in a [0,0,100,100] viewBox, <code>fit: 'fill'</code>) placed left of center and slightly below the centerline; the offset breaks symmetry so the wake sheds instead of forming a stable standing pair. All canvas edges are open with dye sponge drains; only the downstream outlet damps velocity.</p>
 
-<p><strong>Honest physics note:</strong> this is <em>evocative of</em> a vortex street, not a validated shedding simulation. The cylinder is a rasterized mask, vortices form as the wake rolls up behind the disc, and the shedding rate is not calibrated to real-world measurements.</p>
+<p><strong>Physics limits:</strong> this is <em>evocative of</em> a vortex street, not a validated shedding simulation. The cylinder is a rasterized mask, vortices form as the wake rolls up behind the disc, and the shedding rate is not calibrated to real-world measurements.</p>
 
 <PresetReference id="Karman" />
 
@@ -189,15 +165,15 @@
 
 <h2 id="teslavalve">TeslaValve</h2>
 
-<p>A pulsed flame-salt jet through a passive Tesla-valve-like channel. Copper blue-green, potassium lilac and sodium amber salts cycle through the inlet every six solver seconds while the inlet push pulses; the salts glow as thermal emission, and cold isothermal walls remove heat, not salt. The empty channel interior is black while the surrounding solid walls are transparent by default so the valve integrates cleanly over any page surface. Forward throughflow is expected.</p>
+<p>Copper, potassium and sodium salts cycle through the inlet every six solver seconds while the inlet push pulses; the salts glow as thermal emission, and the isothermal walls remove heat, not salt. The channel interior is black; the walls are transparent by default.</p>
 
 <p><strong>Pulse and cycle:</strong> the engine drives both from solver time with <code>FlowSource.pulse</code> and <code>FlowSource.dyeCycle</code> (see the <a href="{base}/docs/api">API reference</a>), so the preset is a plain config with no wrapper timers.</p>
 
-<p><strong>Frame:</strong> transparent outer walls (customizable via <code>wallColor</code>) and the 3:1 letterbox live in wrapper markup around the transparent canvas and black channel SVG, so <code>class</code>, <code>style</code>, <code>width</code> and <code>height</code> apply to that frame, which fills its parent. The from-scratch snippet reproduces the frame. <code>pointerInput</code> and <code>splatOnHover</code> are on like the other flow presets; pass <code>false</code> to either to opt out.</p>
+<p><strong>Frame:</strong> the walls (<code>wallColor</code>) and the 3:1 letterbox are wrapper markup around the canvas, so <code>class</code>, <code>style</code>, <code>width</code> and <code>height</code> apply to that frame, which fills its parent. The from-scratch snippet reproduces the frame. With the default transparent walls, an enclosing <code>&lt;FluidBackground&gt;</code> flows through the wall area and stops at the channel outline; any other <code>wallColor</code> turns that off.</p>
 
-<p><strong>Geometry:</strong> a cropped reference SVG path defines the conduit, side-channel buckets, and internal slots as one even-odd container mask. The filled SVG region is the physical fluid domain, so the slots and walls are solved as part of the same boundary.</p>
+<p><strong>Geometry:</strong> one even-odd SVG container mask defines the conduit, side buckets and internal slots.</p>
 
-<p><strong>Honest physics note:</strong> this is a live low-speed throughflow visualization, not a hard-stop check valve. It gives plausible routing, separation, and recirculation cues, but it does not calculate a reverse/forward pressure-drop ratio or real valve rectification.</p>
+<p><strong>Physics limits:</strong> this is a live low-speed throughflow visualization, not a hard-stop check valve. It gives plausible routing, separation, and recirculation cues, but it does not calculate a reverse/forward pressure-drop ratio or real valve rectification.</p>
 
 <PresetReference id="TeslaValve" />
 
@@ -205,26 +181,16 @@
 
 <h2>Overriding Preset Props</h2>
 
-	<p>
-		Presets hard-code their physics and visual props internally. However, each preset forwards
-		sizing props (<code>width</code>, <code>height</code>), styling props (<code>class</code>,
-		<code>style</code>), <code>seed</code>, <code>lazy</code>, <code>maxPixelRatio</code>,
-		<code>maxFps</code>, <code>splatOnHover</code>, <code>aria-label</code>, and <code>backColor</code>
-		directly to the underlying <code>&lt;Fluid&gt;</code> component. Flow-scene presets also forward
-		<code>pointerInput</code>.
-	</p>
-
 <p>
-	If you need to override a pinned physics prop, you have two options:
+	Only the props listed at the top of this page are forwarded. To change anything else:
 </p>
 
 <ul>
-	<li>Use the base <code>&lt;Fluid&gt;</code> component directly and copy the preset's prop values as a starting point — the <strong>Show code</strong> action above gives you the full recipe to paste.</li>
-	<li>Fork the preset source file into your own component — preset source is short (typically under 100 lines) and self-contained.</li>
+	<li>Use <code>&lt;Fluid&gt;</code> with the preset's <strong>Show code</strong> recipe.</li>
+	<li>Fork the preset source file; it is short and self-contained.</li>
 </ul>
 
 <p>
-	Some presets expose additional props beyond the common set. For example,
-	<code>&lt;FrameFluid&gt;</code> accepts <code>innerCornerRadius</code> and
-	<code>outerCornerRadius</code>. Check the preset's exported type for the full list.
+	Extra props: <code>FrameFluid</code> takes <code>innerCornerRadius</code> and
+	<code>outerCornerRadius</code>; <code>TeslaValve</code> takes <code>wallColor</code>.
 </p>
