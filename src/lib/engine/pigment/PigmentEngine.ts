@@ -10,6 +10,7 @@
  */
 
 import { subscribeFrame } from '../frame-scheduler.js';
+import { trackFps, untrackFps } from '../fps-debug.js';
 import { acquireGlHost, releaseGlHost } from '../gl-host.js';
 import type { GlHost, GlHostInstance } from '../gl-host.js';
 import { supportRenderTextureFormat } from '../gl-utils.js';
@@ -127,6 +128,9 @@ export class PigmentEngine implements GlHostInstance {
 	/** Resolves once the latest frame is on the visible canvas. */
 	lastPresent: Promise<void> = Promise.resolve();
 
+	/** Debug readout counters (localhost + `?fps` only). */
+	private fps = null as ReturnType<typeof trackFps>;
+
 	constructor(options: PigmentEngineOptions) {
 		this.canvas = options.canvas;
 		this.callbacks = options;
@@ -144,6 +148,7 @@ export class PigmentEngine implements GlHostInstance {
 			this.host = null;
 			throw error;
 		}
+		this.fps = trackFps(this.canvas);
 	}
 
 	/* ------------------------------------------------------------ public */
@@ -272,6 +277,7 @@ export class PigmentEngine implements GlHostInstance {
 	dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
+		untrackFps(this.fps);
 		this.sleep();
 		const host = this.host;
 		if (host && !this.lost && !host.gl.isContextLost()) this.freeGl(host.gl);
@@ -374,6 +380,7 @@ export class PigmentEngine implements GlHostInstance {
 		for (let i = 0; i < steps && this.wet; i++) {
 			host.run(this, (gl) => this.step(gl));
 			stepped = true;
+			if (this.fps) this.fps.s++;
 		}
 		if (!this.wet) this.settling = false;
 		// A still presents only its dry result; motion presents every step.
@@ -388,6 +395,7 @@ export class PigmentEngine implements GlHostInstance {
 		const host = this.host!;
 		if (!this.fields || !host.run(this, (gl) => this.display(gl))) return;
 		this.presents++;
+		if (this.fps) this.fps.p++;
 		this.lastPresent = host.present(this);
 	}
 

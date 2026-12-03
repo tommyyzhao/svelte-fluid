@@ -135,6 +135,7 @@ import {
 } from './engine-profiler.js';
 import { OUTLINE_CSS_PX, contrastFloorFor, outlineColorFor } from './contrast.js';
 import { adaptiveVorticityWeight, vorticityNormalizationScale } from './vorticity-normalization.js';
+import { trackFps, untrackFps, type FpsCounter } from './fps-debug.js';
 
 /**
  * Context tiers (ADR-0093). A new WebGL2 engine gets its own context while
@@ -1021,6 +1022,8 @@ export class FluidEngine implements FluidHandle {
 	private autoSplatTimer = 0;
 	/** Unsubscribe from the shared frame scheduler; non-null exactly while subscribed. */
 	private stopFrames: (() => void) | null = null;
+	/** Debug readout counters (localhost + `?fps` only); null otherwise. */
+	private fps: FpsCounter | null = null;
 	private disposed = false;
 	private pointerListenersInstalled = false;
 	private rafRunning = false;
@@ -1154,6 +1157,7 @@ export class FluidEngine implements FluidHandle {
 			if (this.autoStart && !this.contextLost) {
 				this.startRaf();
 			}
+			this.fps = trackFps(this.canvas);
 		} catch (err) {
 			// Unlike dispose() (which deliberately keeps the context for lazy
 			// rebuild — invariant #6), a construction failure has no instance to
@@ -1267,6 +1271,7 @@ export class FluidEngine implements FluidHandle {
 
 	/** Snapshot the shared drawing buffer to this canvas; call right after a screen render. */
 	private present(): void {
+		if (this.fps) this.fps.p++;
 		if (this.host) this.lastPresent = this.host.present(this.hostInstance);
 	}
 
@@ -2204,6 +2209,8 @@ export class FluidEngine implements FluidHandle {
 		this.disposed = true;
 
 		this.stopRaf();
+		untrackFps(this.fps);
+		this.fps = null;
 		this.disposeBenchmarkProfiler();
 
 		if (!this.host) {
@@ -5549,6 +5556,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			if (!flowCanDriveSolver(this.config.FLOW)) { this.advanceTracers(dt); return; }
 			this.solverMayContainContent = true;
 		}
+		if (this.fps) this.fps.s++;
 		const gl = this.gl;
 		gl.disable(gl.BLEND);
 		const prescribedOnly = this.flowMode() === 'prescribed';

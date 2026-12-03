@@ -8,6 +8,7 @@
 import { createDitheringTexture } from '../dithering.js';
 import type { DitheringTexture } from '../dithering.js';
 import { subscribeFrame } from '../frame-scheduler.js';
+import { trackFps, untrackFps } from '../fps-debug.js';
 import { createFBO, disposeFBO } from '../gl-utils.js';
 import { acquireGlHost, releaseGlHost } from '../gl-host.js';
 import type { GlHost, GlHostInstance } from '../gl-host.js';
@@ -108,6 +109,9 @@ export class EnamelEngine implements GlHostInstance {
 	private last = 0;
 	private frames = 0;
 
+	/** Debug readout counters (localhost + `?fps` only). */
+	private fps = null as ReturnType<typeof trackFps>;
+
 	constructor(private options: EnamelEngineOptions) {
 		this.canvas = options.canvas;
 		this.config = assignDefined({ ...DEFAULTS }, options.config ?? {});
@@ -120,6 +124,7 @@ export class EnamelEngine implements GlHostInstance {
 			this.dispose();
 			throw error;
 		}
+		this.fps = trackFps(this.canvas);
 	}
 
 	/** Frames rendered so far (test observability). */
@@ -232,6 +237,7 @@ export class EnamelEngine implements GlHostInstance {
 	dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
+		untrackFps(this.fps);
 		this.stop();
 		this.dither?.dispose();
 		this.freeResources();
@@ -330,7 +336,10 @@ export class EnamelEngine implements GlHostInstance {
 		const dt = this.last ? Math.min((now - this.last) / 1000, 1 / 20) : 1 / 60;
 		this.last = now;
 		this.frame(dt);
-		if (this.host && !this.lost) void this.present();
+		if (this.host && !this.lost) {
+			void this.present();
+			if (this.fps) this.fps.p++;
+		}
 		this.schedule();
 	};
 
@@ -367,7 +376,10 @@ export class EnamelEngine implements GlHostInstance {
 		host.run(this, (gl) => {
 			this.ensureResources(gl);
 			if (this.settle) this.blitReset(gl);
-			else if (substeps) this.simulate(gl, substeps);
+			else if (substeps) {
+				this.simulate(gl, substeps);
+				if (this.fps) this.fps.s++;
+			}
 			this.composite(gl);
 		});
 		this.settle = false;
