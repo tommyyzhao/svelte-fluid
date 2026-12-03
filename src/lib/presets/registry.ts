@@ -607,7 +607,7 @@ const TESLA_VALVE_FLOW: FlowConfig = {
 			name: 'temperature',
 			dissipation: 0,
 			diffusivity: 0.0016,
-			diffusionIterations: 11,
+			diffusionIterations: 3,
 			wall: 'isothermal',
 			radiativeCooling: 0,
 			temperatureRatio: 6
