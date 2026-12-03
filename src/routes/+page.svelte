@@ -124,7 +124,7 @@
 </svelte:head>
 
 <FluidBackground
-	exclude=".nav, .hero-actions, .card, .button-showcase, .stage-card, .panel, .footer"
+	exclude=".nav, .card, .button-showcase, .stage-card, .panel, .footer"
 	excludeRadius={20}
 	excludePad={6}
 	maxPixelRatio={1}
