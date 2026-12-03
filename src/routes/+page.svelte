@@ -105,7 +105,7 @@
 	const SNIPPETS = {
 		fluidButtons: `${S_OPEN}\n\timport { FluidButton } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidButton variant="primary" motion="ambient">Get started</FluidButton>\n<FluidButton variant="frosted" shape="squircle">Frosted glass</FluidButton>\n<FluidButton variant="obsidian" palette="copper">Obsidian</FluidButton>\n<FluidButton variant="prismatic" shape="squircle">Prismatic</FluidButton>`,
 		stickyFluid: `${S_OPEN}\n\timport { FluidStick } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidStick\n\ttext="FLUID"\n\tfont="900 110px Geist, Inter, sans-serif"\n\tautoAnimateDuration={4}\n\tdensityDissipation={0.96}\n\tsplatRadius={0.18}\n\tbloom={false}\n/>`,
-		revealAuto: `${S_OPEN}\n\timport { FluidReveal } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidReveal autoAnimate autoAnimateSpeed={0.8} fadeBack={false} revealSensitivity={0.15}>\n\t<div>Auto reveal</div>\n</FluidReveal>`,
+		revealAuto: `${S_OPEN}\n\timport { FluidReveal } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidReveal autoAnimate autoAnimateSpeed={0.8} fadeBack={false} revealSensitivity={0.15}>\n\t<img src="/bosch-garden.jpg" alt="" />\n</FluidReveal>`,
 		distortPressure: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="pressure" distortionPower={0.3} intensity={20} />`,
 		distortAcceleration: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="acceleration" distortionPower={0.3} intensity={20} />`,
 		distortVelocity: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="velocity" distortionPower={0.3} intensity={20} />`
@@ -446,7 +446,7 @@
 						{revealFringeColor}
 						{revealAccentColor}
 					>
-						<div class="reveal-content">Auto reveal</div>
+						<img class="reveal-content" src="{base}/bosch-garden.jpg" alt="The Garden of Earthly Delights, Hieronymus Bosch" />
 					</FluidReveal>
 				</Card>
 			</div>
@@ -846,14 +846,10 @@
 	}
 
 	.reveal-content {
-		display: flex;
-		align-items: center;
-		justify-content: center;
+		display: block;
+		width: 100%;
 		height: 100%;
-		font-weight: 600;
-		font-size: 1.35rem;
-		color: var(--ink);
-		background: var(--paper);
+		object-fit: cover;
 	}
 
 	/* ---- Footer ---- */

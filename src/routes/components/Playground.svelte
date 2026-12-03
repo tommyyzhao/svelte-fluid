@@ -88,7 +88,6 @@
 	// Mode-specific controls
 	let revealSensitivity = $state(0.1);
 	let revealAutoReveal = $state(false);
-	let revealAutoRevealSpeed = $state(0.8);
 	let revealFadeBack = $state(true);
 	let stickyText = $state('FLUID');
 	let stickyAutoAnimateOn = $state(true);
@@ -111,6 +110,92 @@
 	let stickyKey = $state(0);
 	let distortKey = $state(0);
 	let revealKey = $state(0);
+
+	// Reveal uncovers a picture; distortion warps a 0.5 KB grid, which shows
+	// the displacement field more plainly than a painting and loads at once.
+	const stageImage = `${base}/bosch-garden.jpg`;
+	const distortionImage = `${base}/distortion-grid.svg`;
+
+	// Props each stage passes, with the defaults of the component it renders
+	// (engine defaults overridden by FluidReveal / FluidStick / FluidDistortion).
+	const ENGINE = {
+		curl: 30,
+		splatRadius: 0.25,
+		splatForce: 6000,
+		densityDissipation: 1,
+		velocityDissipation: 0.2,
+		pressure: 0.8,
+		pressureIterations: 20
+	};
+	const SNIPPET_DEFAULTS: Record<PlaygroundMode, Record<string, number | boolean>> = {
+		fluid: {
+			...ENGINE,
+			maxTimeStep: 1 / 60,
+			substeps: 1,
+			viscosity: 0,
+			viscosityIterations: 8,
+			wallFriction: 0,
+			wallFrictionWidth: 1,
+			autoSplatRate: 0,
+			autoSplatCount: 1,
+			autoSplatSwirl: 0,
+			bloom: true,
+			shading: true,
+			sunrays: true,
+			colorful: true,
+			splatOnHover: false,
+			transparent: false
+		},
+		flow: {
+			...ENGINE,
+			maxTimeStep: 1 / 60,
+			substeps: 1,
+			viscosity: 0,
+			viscosityIterations: 8,
+			wallFriction: 0,
+			wallFrictionWidth: 1
+		},
+		reveal: {
+			curl: 0,
+			splatRadius: 0.2,
+			splatForce: 6000,
+			velocityDissipation: 0.98,
+			pressure: 1,
+			pressureIterations: 20,
+			bloom: false,
+			shading: false,
+			sunrays: false,
+			colorful: true,
+			splatOnHover: false,
+			transparent: false,
+			autoAnimate: false,
+			revealSensitivity: 0.1,
+			fadeBack: true
+		},
+		sticky: {
+			...ENGINE,
+			curl: 20,
+			splatRadius: 1,
+			densityDissipation: 0.98,
+			bloom: false,
+			shading: true,
+			sunrays: false,
+			colorful: true,
+			splatOnHover: true,
+			transparent: false,
+			autoAnimate: true
+		},
+		distortion: {
+			...ENGINE,
+			curl: 0,
+			splatRadius: 1,
+			densityDissipation: 0.98,
+			velocityDissipation: 0.97,
+			pressure: 0,
+			distortionPower: 0.4,
+			intensity: 24
+		}
+	};
 
 	// Keep background anchored to theme unless the user explicitly customized it.
 	$effect(() => {
@@ -168,6 +253,7 @@
 		glass?: boolean;
 		flowScene?: FlowScene;
 		distortionField?: 'pressure' | 'acceleration' | 'velocity';
+		autoAnimate?: boolean;
 	};
 
 	const QUICK_PRESETS: Record<string, QuickPreset> = {
@@ -230,7 +316,8 @@
 			colorful: true,
 			splatOnHover: false,
 			containerType: 'none',
-			glass: false
+			glass: false,
+			autoAnimate: true
 		},
 		Sticky: {
 			mode: 'sticky',
@@ -250,6 +337,8 @@
 			mode: 'distortion',
 			curl: 0,
 			velocityDissipation: 0.97,
+			densityDissipation: 0.98,
+			pressure: 0,
 			splatRadius: 1.0,
 			bloom: false,
 			shading: false,
@@ -263,8 +352,27 @@
 	};
 
 	export function applyQuickPreset(name: string, container?: ContainerChoice, scroll = false) {
-		const p = QUICK_PRESETS[name];
-		if (!p) return;
+		if (!QUICK_PRESETS[name]) return;
+		// Layer on Default and reset every unlisted control, so a chip (or Reset)
+		// gives the same result whatever was selected before it.
+		const p = { ...QUICK_PRESETS.Default, ...QUICK_PRESETS[name] };
+		maxTimeStep = 1 / 60;
+		substeps = 1;
+		viscosity = 0;
+		viscosityIterations = 8;
+		wallFriction = 0;
+		wallFrictionWidth = 1;
+		autoSplatRate = 0.45;
+		autoSplatCount = 1;
+		autoSplatSwirl = 350;
+		transparent = false;
+		revealSensitivity = 0.1;
+		revealAutoReveal = false;
+		revealFadeBack = true;
+		stickyText = 'FLUID';
+		stickyAutoAnimateOn = true;
+		distortionStrength = 0.35;
+		distortionIntensity = 24;
 		presetView = null;
 		showFullRecipe = false;
 		mode = p.mode;
@@ -284,6 +392,7 @@
 		if (p.glass !== undefined) glass = p.glass;
 		if (p.flowScene !== undefined) flowScene = p.flowScene;
 		if (p.distortionField !== undefined) distortionField = p.distortionField;
+		if (p.autoAnimate !== undefined) revealAutoReveal = p.autoAnimate;
 		backColorCustom = false;
 		backColor = { ...paperColor };
 		activeQuick = name;
@@ -368,15 +477,21 @@
 		if (id) openRegistryPreset(id, true);
 	});
 
+	const MODE_PRESET: Record<PlaygroundMode, string> = {
+		fluid: 'Default',
+		flow: 'TeslaValve',
+		reveal: 'Reveal',
+		sticky: 'Sticky',
+		distortion: 'Distortion'
+	};
+
+	// A tab starts from that component's tuned settings: sliders left at another
+	// mode's values (e.g. density 1.0 in Distortion) make the stage misbehave.
 	function setMode(m: PlaygroundMode) {
 		presetView = null;
 		showFullRecipe = false;
 		if (m === mode) return;
-		mode = m;
-		activeQuick = null;
-		if (m === 'sticky') stickyKey++;
-		if (m === 'distortion') distortKey++;
-		if (m === 'reveal') revealKey++;
+		applyQuickPreset(MODE_PRESET[m]);
 	}
 
 	const containerShape = $derived.by(() => {
@@ -490,6 +605,11 @@
 		};
 	});
 
+	// Preset fields the editable controls cannot hold; the first edit loses them.
+	const presetDropped = $derived(
+		presetView ? presetToEditorState(PRESET_BY_ID[presetView]).unrepresented : []
+	);
+
 	const activeRegistryId = $derived(
 		presetView ?? (mode === 'flow' && flowScene !== 'CustomFlow' ? flowScene : null)
 	);
@@ -500,77 +620,95 @@
 				? presetScaffoldSnippet(activeRegistryId)
 				: presetUsageSnippet(activeRegistryId);
 		}
-		const lines: string[] = [];
 		const tag =
-			mode === 'flow'
-				? 'Fluid'
-				: mode === 'reveal'
-					? 'FluidReveal'
-					: mode === 'sticky'
-						? 'FluidStick'
-						: mode === 'distortion'
-							? 'FluidDistortion'
-							: 'Fluid';
+			mode === 'reveal'
+				? 'FluidReveal'
+				: mode === 'sticky'
+					? 'FluidStick'
+					: mode === 'distortion'
+						? 'FluidDistortion'
+						: 'Fluid';
 		const fmt = (n: number) => Number(n.toFixed(4)).toString();
+		const rgb = (c: RGB) => `{{ r: ${fmt(c.r)}, g: ${fmt(c.g)}, b: ${fmt(c.b)} }}`;
+		// Each mode emits exactly the props its stage passes, compared against
+		// that component's own defaults, so the pasted code renders the stage.
+		const d = SNIPPET_DEFAULTS[mode];
+		const lines: string[] = [];
+		const num = (name: string, v: number) => {
+			if (name in d && d[name] !== v) lines.push(`\t${name}={${fmt(v)}}`);
+		};
+		const bool = (name: string, v: boolean) => {
+			if (name in d && d[name] !== v) lines.push(v ? `\t${name}` : `\t${name}={false}`);
+		};
 
 		if (mode === 'flow') {
 			lines.push(`\tflow={${configValueLiteral(customFlowConfig, 1)}}`);
-			lines.push('\topenBoundary');
-			lines.push('\tshading={false}');
-			lines.push('\tcolorful={false}');
-			lines.push('\tbloom={false}');
-			lines.push('\tsunrays={false}');
-			lines.push('\tinitialSplatCount={0}');
+			lines.push('\topenBoundary', '\tpointerInput={false}', '\tinitialSplatCount={0}');
+			lines.push('\tshading={false}', '\tcolorful={false}', '\tbloom={false}', '\tsunrays={false}');
+			lines.push('\tsimResolution={128}', '\tdyeResolution={512}', '\tbackColor={{ r: 6, g: 10, b: 14 }}');
 		}
-		if (curl !== 30) lines.push(`\tcurl={${curl}}`);
-		if (splatRadius !== 0.25) lines.push(`\tsplatRadius={${fmt(splatRadius)}}`);
-		if (splatForce !== 6000) lines.push(`\tsplatForce={${splatForce}}`);
-		if (mode !== 'reveal' && densityDissipation !== 1.0)
-			lines.push(`\tdensityDissipation={${fmt(densityDissipation)}}`);
-		if (velocityDissipation !== 0.2) lines.push(`\tvelocityDissipation={${fmt(velocityDissipation)}}`);
-		if (viscosity !== 0) lines.push(`\tviscosity={${fmt(viscosity)}}`);
-		if (substeps !== 1) lines.push(`\tsubsteps={${substeps}}`);
-		if (pressure !== 0.8) lines.push(`\tpressure={${fmt(pressure)}}`);
-		if (pressureIterations !== 20) lines.push(`\tpressureIterations={${pressureIterations}}`);
+		if (mode === 'sticky') {
+			lines.push(`\ttext="${stickyText}"`, '\tfont="900 110px Geist, Inter, sans-serif"');
+			lines.push('\tautoAnimateDuration={4}');
+			bool('autoAnimate', stickyAutoAnimateOn);
+		}
+		if (mode === 'distortion') {
+			lines.push(`\tsrc="${distortionImage}"`);
+			lines.push('\tinitialSplats={6}', '\ttransparent');
+			num('distortionPower', distortionStrength);
+			num('intensity', distortionIntensity);
+			if (distortionField !== 'pressure') lines.push(`\tdistortionField="${distortionField}"`);
+		}
+		if (mode === 'reveal') {
+			bool('autoAnimate', revealAutoReveal);
+			num('revealSensitivity', revealSensitivity);
+			bool('fadeBack', revealFadeBack);
+		}
+		num('curl', curl);
+		num('splatRadius', splatRadius);
+		num('splatForce', splatForce);
+		num('densityDissipation', densityDissipation);
+		num('velocityDissipation', velocityDissipation);
+		num('maxTimeStep', maxTimeStep);
+		num('substeps', substeps);
+		num('viscosity', viscosity);
+		num('viscosityIterations', viscosityIterations);
+		num('wallFriction', wallFriction);
+		num('wallFrictionWidth', wallFrictionWidth);
+		num('pressure', pressure);
+		num('pressureIterations', pressureIterations);
 		if (mode === 'fluid') {
-			if (autoSplatRate !== 0.45) lines.push(`\tautoSplatRate={${fmt(autoSplatRate)}}`);
-			if (autoSplatCount !== 1) lines.push(`\tautoSplatCount={${autoSplatCount}}`);
-			if (autoSplatSwirl !== 350) lines.push(`\tautoSplatSwirl={${autoSplatSwirl}}`);
+			lines.push('\tinitialSplatCount={20}', '\tautoSplatBandHeight={1.6}');
+			num('autoSplatRate', autoSplatRate);
+			num('autoSplatCount', autoSplatCount);
+			num('autoSplatSwirl', autoSplatSwirl);
 		}
-		if (mode !== 'flow') {
-			if (!bloom) lines.push('\tbloom={false}');
-			if (!shading) lines.push('\tshading={false}');
-			if (!sunrays) lines.push('\tsunrays={false}');
-			if (!colorful) lines.push('\tcolorful={false}');
-			if (splatOnHover) lines.push('\tsplatOnHover');
-			if (transparent) lines.push('\ttransparent');
-			if (mode !== 'reveal' && backColorCustom) {
-				lines.push(`\tbackColor={{ r: ${backColor.r}, g: ${backColor.g}, b: ${backColor.b} }}`);
-			}
+		bool('bloom', bloom);
+		bool('shading', shading);
+		bool('sunrays', sunrays);
+		bool('colorful', colorful);
+		bool('splatOnHover', splatOnHover);
+		bool('transparent', transparent);
+		if (mode === 'fluid' || mode === 'sticky') lines.push(`\tbackColor=${rgb(backColor)}`);
+		if (mode === 'reveal') {
+			lines.push(`\trevealCoverColor=${rgb(revealCoverColor)}`);
+			lines.push(`\trevealFringeColor=${rgb(revealFringeColor)}`);
+			lines.push(`\trevealAccentColor=${rgb(revealAccentColor)}`);
+		}
+		if (mode !== 'flow' && mode !== 'distortion') {
 			if (containerType !== 'none' && containerShape) {
 				lines.push(`\tcontainerShape={${configValueLiteral(containerShape, 1)}}`);
 			}
 			if (glass) lines.push('\tglass');
 		}
-		if (mode === 'sticky') {
-			lines.push(`\ttext="${stickyText}"`);
-			if (!stickyAutoAnimateOn) lines.push('\tautoAnimate={false}');
-		}
-		if (mode === 'distortion') {
-			lines.push(`\tsrc="${base}/bosch-garden.jpg"`);
-			lines.push(`\tdistortionPower={${distortionStrength}}`);
-			lines.push(`\tintensity={${distortionIntensity}}`);
-			if (distortionField !== 'pressure') lines.push(`\tdistortionField="${distortionField}"`);
-		}
-		if (mode === 'reveal') {
-			if (revealAutoReveal) lines.push('\tautoAnimate');
-			if (revealSensitivity !== 0.1) lines.push(`\trevealSensitivity={${fmt(revealSensitivity)}}`);
-			if (!revealFadeBack) lines.push('\tfadeBack={false}');
-		}
-		const body = lines.length === 0 ? `<${tag} />` : `<${tag}\n${lines.join('\n')}\n/>`;
 		const open = '<' + 'script>';
 		const close = '</' + 'script>';
-		return `${open}\n\timport { ${tag} } from 'svelte-fluid';\n${close}\n\n${body}`;
+		const head = `${open}\n\timport { ${tag} } from 'svelte-fluid';\n${close}\n\n<${tag}`;
+		const attrs = lines.length ? `\n${lines.join('\n')}\n` : ' ';
+		if (mode === 'reveal') {
+			return `${head}${attrs}>\n\t<img src="${stageImage}" alt="" />\n</${tag}>`;
+		}
+		return `${head}${attrs}/>`;
 	});
 
 	const registryCategories = ['classic', 'container', 'flow'] as const;
@@ -582,14 +720,13 @@
 	</header>
 
 	<div class="toolbar">
-		<div class="mode-tabs" role="tablist" aria-label="Playground mode">
+		<div class="mode-tabs" role="group" aria-label="Playground mode">
 			{#each (['fluid', 'flow', 'reveal', 'sticky', 'distortion'] as PlaygroundMode[]) as m (m)}
 				<button
 					type="button"
 					class="pill-btn pill-tab"
 					class:is-active={mode === m && !presetView}
-					role="tab"
-					aria-selected={mode === m && !presetView}
+					aria-pressed={mode === m && !presetView}
 					onclick={() => setMode(m)}
 				>
 					{m === 'fluid'
@@ -646,8 +783,8 @@
 	{#if presetView}
 		<div class="preset-banner" aria-live="polite">
 			<span>
-				Viewing <strong>{PRESET_BY_ID[presetView].name}</strong>. Adjust any control to fork into an
-				editable <code>&lt;Fluid&gt;</code>.
+				<strong>{PRESET_BY_ID[presetView].name}</strong>{#if presetDropped.length}. Editing drops
+					<code>{presetDropped.join(', ')}</code>.{/if}
 			</span>
 		</div>
 	{/if}
@@ -676,7 +813,6 @@
 							maxPixelRatio={1.5}
 							{revealSensitivity}
 							autoAnimate={revealAutoReveal && stickyAutoAnimate}
-							autoAnimateSpeed={revealAutoRevealSpeed}
 							fadeBack={revealFadeBack}
 							{curl}
 							{splatRadius}
@@ -696,7 +832,7 @@
 							containerShape={containerType !== 'none' ? containerShape : undefined}
 							{glass}
 						>
-							<div class="reveal-content">Reveal me</div>
+							<img class="reveal-content" src={stageImage} alt="The Garden of Earthly Delights, Hieronymus Bosch" />
 						</FluidReveal>
 					{/key}
 				{:else if mode === 'sticky'}
@@ -733,13 +869,12 @@
 							lazy="once"
 							maxPixelRatio={1.5}
 							seed={42}
-							src="{base}/bosch-garden.jpg"
+							src={distortionImage}
+							initialSplats={6}
+							transparent
 							distortionPower={distortionStrength}
 							{distortionField}
 							intensity={distortionIntensity}
-							distortionScale={1.0}
-							distortionFit="cover"
-							initialSplats={6}
 							{curl}
 							{splatRadius}
 							{splatForce}
@@ -747,8 +882,6 @@
 							{velocityDissipation}
 							{pressure}
 							{pressureIterations}
-							{splatOnHover}
-							{transparent}
 						/>
 					{/key}
 				{:else if mode === 'flow'}
@@ -863,6 +996,7 @@
 								class="pill-btn"
 								onclick={() => {
 									presetView = null;
+									activeQuick = null;
 									flowScene = 'CustomFlow';
 								}}
 							>
@@ -974,11 +1108,13 @@
 						<input type="range" min="0" max="1" step="0.01" bind:value={velocityDissipation} oninput={markCustom} />
 						<span class="knob-value">{velocityDissipation.toFixed(2)}</span>
 					</label>
+					{#if mode === 'fluid'}
 					<label class="knob-row">
 						<span class="knob-label">viscosity</span>
 						<input type="range" min="0" max="0.08" step="0.002" bind:value={viscosity} oninput={markCustom} />
 						<span class="knob-value">{viscosity.toFixed(3)}</span>
 					</label>
+					{/if}
 					<label class="knob-row">
 						<span class="knob-label">pressure</span>
 						<input type="range" min="0" max="1" step="0.01" bind:value={pressure} oninput={markCustom} />
@@ -1034,7 +1170,7 @@
 								type="text"
 								class="text-input"
 								bind:value={stickyText}
-								oninput={() => { stickyKey++; markCustom(); }}
+								oninput={markCustom}
 								maxlength="16"
 							/>
 						</label>
@@ -1051,17 +1187,17 @@
 						<div class="knob-group-title">Distortion</div>
 						<label class="knob-row">
 							<span class="knob-label">power</span>
-							<input type="range" min="0" max="0.5" step="0.01" bind:value={distortionStrength} oninput={() => { distortKey++; markCustom(); }} />
+							<input type="range" min="0" max="0.5" step="0.01" bind:value={distortionStrength} oninput={markCustom} />
 							<span class="knob-value">{distortionStrength.toFixed(2)}</span>
 						</label>
 						<label class="knob-row">
 							<span class="knob-label">intensity</span>
-							<input type="range" min="0" max="60" step="1" bind:value={distortionIntensity} oninput={() => { distortKey++; markCustom(); }} />
+							<input type="range" min="0" max="60" step="1" bind:value={distortionIntensity} oninput={markCustom} />
 							<span class="knob-value">{distortionIntensity}</span>
 						</label>
 						<label class="knob-row">
 							<span class="knob-label">field</span>
-							<select bind:value={distortionField} onchange={() => { distortKey++; markCustom(); }} class="select">
+							<select bind:value={distortionField} onchange={markCustom} class="select">
 								<option value="pressure">pressure</option>
 								<option value="acceleration">acceleration</option>
 								<option value="velocity">velocity</option>
@@ -1070,6 +1206,7 @@
 					</div>
 				{/if}
 
+				{#if mode !== 'distortion'}
 				<div class="knob-group">
 					<div class="knob-group-title">Visuals &amp; Shape</div>
 					<label class="knob-row">
@@ -1088,7 +1225,9 @@
 							<input
 								type="color"
 								class="color-picker"
-								value={backColorHex}
+								{@attach (el: HTMLInputElement) => {
+									el.value = backColorHex;
+								}}
 								oninput={(e) => onColorChange((e.currentTarget as HTMLInputElement).value)}
 								aria-label="Pick background color"
 							/>
@@ -1136,6 +1275,7 @@
 						</label>
 					</div>
 				</div>
+				{/if}
 			{/if}
 
 			<div class="snippet-box">
@@ -1297,14 +1437,10 @@
 		min-width: 0;
 	}
 	.reveal-content {
-		display: flex;
-		align-items: center;
-		justify-content: center;
+		display: block;
+		width: 100%;
 		height: 100%;
-		font-weight: 600;
-		font-size: 1.4rem;
-		color: var(--ink);
-		background: var(--paper);
+		object-fit: cover;
 	}
 
 	.panel {
