@@ -5,7 +5,6 @@
 		AnnularFluid,
 		Aurora,
 		CircularFluid,
-		Fluid,
 		FluidBackground,
 		FluidButton,
 		FluidDistortion,
@@ -88,7 +87,6 @@
 	const stickyAutoAnimate = $derived(!reducedMotion);
 
 	const installCmd = 'npm install svelte-fluid';
-	const lightning = 'M 55 5 L 25 55 L 45 55 L 35 95 L 75 40 L 55 40 L 70 5 Z';
 
 	let heroShowCode = $state(false);
 	let buttonShowCode = $state(false);
@@ -105,12 +103,8 @@
 	const S_OPEN = '<' + 'script>';
 	const S_CLOSE = '</' + 'script>';
 	const SNIPPETS = {
-		crystalOrb: `${S_OPEN}\n\timport { Fluid } from 'svelte-fluid';\n${S_CLOSE}\n\n<Fluid\n\tglass\n\tglassRefraction={0.85}\n\tglassReflectivity={0.18}\n\tglassChromatic={0.6}\n\tglassThickness={0.1}\n\tcontainerShape={{ type: 'circle', cx: 0.5, cy: 0.5, radius: 0.42 }}\n\tcurl={32}\n\tdensityDissipation={0.18}\n\tvelocityDissipation={0.06}\n\tsplatRadius={0.35}\n\tsplatForce={4500}\n\tbloomIntensity={0.4}\n\tsunrays={false}\n\tautoSplatRate={1.0}\n\tsplatOnHover\n/>`,
-		svgPath: `${S_OPEN}\n\timport { Fluid } from 'svelte-fluid';\n${S_CLOSE}\n\n<Fluid\n\tglass\n\tglassRefraction={0.45}\n\tglassChromatic={0.35}\n\tcontainerShape={{ type: 'svgPath', d: '${lightning}', viewBox: [0, 0, 100, 100] }}\n\tcurl={32}\n\tdensityDissipation={0.3}\n\tsplatOnHover\n/>`,
-		fluidButtons: `${S_OPEN}\n\timport { FluidButton } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidButton variant="primary" motion="ambient">Get started</FluidButton>\n<FluidButton variant="secondary">Washed-out secondary</FluidButton>\n<FluidButton variant="frosted" shape="squircle">Frosted glass</FluidButton>\n<FluidButton variant="prismatic" palette="copper">Prismatic</FluidButton>`,
-		stickyFluid: `${S_OPEN}\n\timport { FluidStick } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidStick\n\ttext="FLUID"\n\tfont="900 110px Geist, Inter, sans-serif"\n\tautoAnimateDuration={4}\n\tdensityDissipation={0.92}\n\tsplatRadius={0.18}\n\tbloom={false}\n/>`,
-		stickyInfinity: `${S_OPEN}\n\timport { FluidStick } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidStick\n\ttext="∞"\n\tfont="220px Georgia, serif"\n\tautoAnimateDuration={4}\n\tdensityDissipation={0.997}\n\tsplatRadius={0.18}\n\tbloom={false}\n/>`,
-		revealScratch: `${S_OPEN}\n\timport { FluidReveal } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidReveal velocityDissipation={0.95} pressureIterations={10}>\n\t<div>Revealed</div>\n</FluidReveal>`,
+		fluidButtons: `${S_OPEN}\n\timport { FluidButton } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidButton variant="primary" motion="ambient">Get started</FluidButton>\n<FluidButton variant="frosted" shape="squircle">Frosted glass</FluidButton>\n<FluidButton variant="obsidian" palette="copper">Obsidian</FluidButton>\n<FluidButton variant="prismatic" shape="squircle">Prismatic</FluidButton>`,
+		stickyFluid: `${S_OPEN}\n\timport { FluidStick } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidStick\n\ttext="FLUID"\n\tfont="900 110px Geist, Inter, sans-serif"\n\tautoAnimateDuration={4}\n\tdensityDissipation={0.96}\n\tsplatRadius={0.18}\n\tbloom={false}\n/>`,
 		revealAuto: `${S_OPEN}\n\timport { FluidReveal } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidReveal autoAnimate autoAnimateSpeed={0.8} fadeBack={false} revealSensitivity={0.15}>\n\t<div>Auto reveal</div>\n</FluidReveal>`,
 		distortPressure: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="pressure" distortionPower={0.3} intensity={20} />`,
 		distortAcceleration: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="acceleration" distortionPower={0.3} intensity={20} />`,
@@ -209,9 +203,7 @@
 				<FluidButton variant="primary" motion="ambient" size="md" href="{base}/docs" seed={101}>
 					Get started
 				</FluidButton>
-				<FluidButton variant="secondary" motion="hover" size="md" href="#playground" seed={102}>
-					Playground
-				</FluidButton>
+				<a class="hero-secondary" href="#playground">Playground</a>
 				<div class="install-pill" aria-label="Install command">
 					<code><span class="prompt">$</span>{installCmd}</code>
 					<CopyButton text={installCmd} label="Copy install command" />
@@ -227,6 +219,7 @@
 			<div class="grid grid-3">
 				<Card
 					title="LavaLamp"
+					height={295}
 					snippet={presetUsageSnippet('LavaLamp')}
 					fullSnippet={presetScaffoldSnippet('LavaLamp')}
 					onCustomize={() => playground?.openRegistryPreset('LavaLamp')}
@@ -235,6 +228,7 @@
 				</Card>
 				<Card
 					title="Plasma"
+					height={295}
 					snippet={presetUsageSnippet('Plasma')}
 					fullSnippet={presetScaffoldSnippet('Plasma')}
 					onCustomize={() => playground?.openRegistryPreset('Plasma')}
@@ -243,6 +237,7 @@
 				</Card>
 				<Card
 					title="InkInWater"
+					height={295}
 					snippet={presetUsageSnippet('InkInWater')}
 					fullSnippet={presetScaffoldSnippet('InkInWater')}
 					onCustomize={() => playground?.openRegistryPreset('InkInWater')}
@@ -251,6 +246,7 @@
 				</Card>
 				<Card
 					title="FrozenSwirl"
+					height={295}
 					snippet={presetUsageSnippet('FrozenSwirl')}
 					fullSnippet={presetScaffoldSnippet('FrozenSwirl')}
 					onCustomize={() => playground?.openRegistryPreset('FrozenSwirl')}
@@ -259,6 +255,7 @@
 				</Card>
 				<Card
 					title="Aurora"
+					height={295}
 					snippet={presetUsageSnippet('Aurora')}
 					fullSnippet={presetScaffoldSnippet('Aurora')}
 					onCustomize={() => playground?.openRegistryPreset('Aurora')}
@@ -267,6 +264,7 @@
 				</Card>
 				<Card
 					title="Toroidal"
+					height={295}
 					snippet={presetUsageSnippet('Toroidal')}
 					fullSnippet={presetScaffoldSnippet('Toroidal')}
 					onCustomize={() => playground?.openRegistryPreset('Toroidal')}
@@ -310,17 +308,17 @@
 			</div>
 		</section>
 
-		<!-- SHAPES & OPTICAL GLASS (merged, zero duplication) -->
+		<!-- SHAPES & OPTICAL GLASS -->
 		<section class="section">
 			<header class="section-head">
 				<h2>Shapes &amp; optical glass</h2>
 			</header>
-			<div class="grid grid-3">
+			<div class="grid grid-2">
 				<Card
 					title="CircularFluid"
 					snippet={presetUsageSnippet('CircularFluid')}
 					fullSnippet={presetScaffoldSnippet('CircularFluid')}
-					height={230}
+					height={240}
 					onCustomize={() => playground?.applyQuickPreset('Glass', 'circle', true)}
 				>
 					<CircularFluid seed={81} maxPixelRatio={1.5} backColor={cardColor} aria-label="CircularFluid preset" />
@@ -329,7 +327,7 @@
 					title="FrameFluid"
 					snippet={presetUsageSnippet('FrameFluid')}
 					fullSnippet={presetScaffoldSnippet('FrameFluid')}
-					height={230}
+					height={240}
 					onCustomize={() => playground?.applyQuickPreset('Glass', 'frame', true)}
 				>
 					<FrameFluid seed={82} maxPixelRatio={1.5} backColor={cardColor} aria-label="FrameFluid preset" />
@@ -338,83 +336,16 @@
 					title="AnnularFluid"
 					snippet={presetUsageSnippet('AnnularFluid')}
 					fullSnippet={presetScaffoldSnippet('AnnularFluid')}
-					height={230}
+					height={240}
 					onCustomize={() => playground?.applyQuickPreset('Glass', 'annulus', true)}
 				>
 					<AnnularFluid seed={83} maxPixelRatio={1.5} backColor={cardColor} aria-label="AnnularFluid preset" />
 				</Card>
 				<Card
-					title="Crystal orb"
-					snippet={SNIPPETS.crystalOrb}
-					height={230}
-					onCustomize={() => playground?.applyQuickPreset('Glass', 'circle', true)}
-				>
-					<Fluid
-						seed={1111}
-						maxPixelRatio={1.5}
-						glass
-						glassRefraction={0.85}
-						glassReflectivity={0.18}
-						glassChromatic={0.6}
-						glassThickness={0.1}
-						containerShape={{ type: 'circle', cx: 0.5, cy: 0.5, radius: 0.485 }}
-						backColor={cardColor}
-						curl={32}
-						densityDissipation={0.18}
-						velocityDissipation={0.06}
-						splatRadius={0.35}
-						splatForce={4500}
-						shading
-						bloom
-						bloomIntensity={0.4}
-						sunrays={false}
-						colorful
-						initialSplatCount={12}
-						autoSplatRate={stickyAutoAnimate ? 1.0 : 0}
-						autoSplatBandHeight={0.8}
-						autoSplatSwirl={500}
-						splatOnHover
-						aria-label="Crystal orb glass demo"
-					/>
-				</Card>
-				<Card
-					title="SVG Path"
-					snippet={SNIPPETS.svgPath}
-					height={230}
-				>
-					<Fluid
-						seed={605}
-						maxPixelRatio={1.5}
-						glass
-						glassRefraction={0.45}
-						glassReflectivity={0.1}
-						glassChromatic={0.35}
-						glassThickness={0.05}
-						containerShape={{ type: 'svgPath', d: lightning, viewBox: [0, 0, 100, 100] }}
-						backColor={cardColor}
-						curl={32}
-						densityDissipation={0.3}
-						velocityDissipation={0.1}
-						splatRadius={0.3}
-						splatForce={4500}
-						shading
-						bloom
-						bloomIntensity={0.55}
-						sunrays={false}
-						colorful
-						initialSplatCount={10}
-						autoSplatRate={stickyAutoAnimate ? 0.45 : 0}
-						autoSplatBandHeight={1.6}
-						autoSplatSwirl={350}
-						splatOnHover
-						aria-label="SVG path container demo"
-					/>
-				</Card>
-				<Card
 					title="SvgPathFluid"
 					snippet={presetUsageSnippet('SvgPathFluid')}
 					fullSnippet={presetScaffoldSnippet('SvgPathFluid')}
-					height={230}
+					height={240}
 				>
 					<SvgPathFluid seed={84} maxPixelRatio={1.5} backColor={cardColor} aria-label="SvgPathFluid preset" />
 				</Card>
@@ -431,18 +362,15 @@
 				<div class="button-showcase-stage">
 					<FluidButton variant="glass" motion="ambient" size="md" seed={400}>Liquid glass</FluidButton>
 					<FluidButton variant="primary" motion="ambient" size="md" seed={401}>Primary</FluidButton>
-					<FluidButton variant="secondary" motion="hover" size="md" seed={402}>Washed-out</FluidButton>
-					<FluidButton variant="frosted" shape="squircle" motion="ambient" size="md" seed={403}>
+					<FluidButton variant="frosted" shape="squircle" motion="hover" size="md" seed={403}>
 						Frosted glass
 					</FluidButton>
-					<FluidButton variant="milk" shape="pill" motion="hover" size="md" seed={404}>Milk glass</FluidButton>
-					<FluidButton variant="obsidian" palette="copper" motion="ambient" size="md" seed={405}>
+					<FluidButton variant="obsidian" palette="copper" motion="hover" size="md" seed={405}>
 						Obsidian
 					</FluidButton>
-					<FluidButton variant="prismatic" shape="squircle" motion="ambient" size="md" seed={406}>
+					<FluidButton variant="prismatic" shape="squircle" motion="hover" size="md" seed={406}>
 						Prismatic
 					</FluidButton>
-					<FluidButton variant="neon" motion="ambient" size="md" seed={407}>Neon rim</FluidButton>
 					<FluidButton variant="glass" shape="circle" size="md" motion="hover" seed={408} aria-label="Add">
 						<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 							<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -481,9 +409,9 @@
 			</header>
 			<div class="grid grid-2">
 				<Card
-					title="FluidStick · quick fade"
+					title="FluidStick"
 					snippet={SNIPPETS.stickyFluid}
-					height={240}
+					height={250}
 					onCustomize={() => playground?.applyQuickPreset('Sticky', undefined, true)}
 				>
 					<FluidStick
@@ -496,53 +424,15 @@
 						colorful
 						shading
 						bloom={false}
-						densityDissipation={0.92}
+						densityDissipation={0.96}
 						splatRadius={0.18}
 						backColor={cardColor}
 					/>
 				</Card>
 				<Card
-					title="FluidStick · persistent"
-					snippet={SNIPPETS.stickyInfinity}
-					height={240}
-					onCustomize={() => playground?.applyQuickPreset('Sticky', undefined, true)}
-				>
-					<FluidStick
-						text="∞"
-						font="220px Georgia, serif"
-						seed={222}
-						maxPixelRatio={1.5}
-						autoAnimate={stickyAutoAnimate}
-						autoAnimateDuration={4}
-						colorful
-						shading
-						bloom={false}
-						densityDissipation={0.997}
-						splatRadius={0.18}
-						backColor={cardColor}
-					/>
-				</Card>
-				<Card
-					title="FluidReveal · interactive"
-					snippet={SNIPPETS.revealScratch}
-					height={240}
-					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
-				>
-					<FluidReveal
-						maxPixelRatio={1.5}
-						velocityDissipation={0.95}
-						pressureIterations={10}
-						{revealCoverColor}
-						{revealFringeColor}
-						{revealAccentColor}
-					>
-						<div class="reveal-content">Revealed</div>
-					</FluidReveal>
-				</Card>
-				<Card
-					title="FluidReveal · auto"
+					title="FluidReveal"
 					snippet={SNIPPETS.revealAuto}
-					height={240}
+					height={250}
 					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
 				>
 					<FluidReveal
@@ -693,7 +583,7 @@
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
-		gap: 60px;
+		gap: 88px;
 		pointer-events: none;
 	}
 	/* :global(*) ensures child component roots (<SiteNav>, <Playground>) stay clickable. */
@@ -706,8 +596,8 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 20px;
-		padding-top: 0;
+		gap: 24px;
+		padding: 8px 0 48px;
 	}
 	/* True edge-to-edge full bleed: SVG inlet/outlet align with literal viewport edges. */
 	.hero-valve {
@@ -785,6 +675,36 @@
 		justify-content: center;
 		gap: 10px;
 	}
+	.hero-secondary {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 40px;
+		padding: 0 18px;
+		border-radius: 999px;
+		background: var(--card);
+		border: 1px solid var(--hairline);
+		color: var(--ink);
+		font-size: 13.5px;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+		text-decoration: none;
+		transition:
+			background-color 0.15s ease,
+			border-color 0.15s ease,
+			transform 0.15s ease;
+	}
+	.hero-secondary:hover {
+		background: var(--hover);
+		border-color: var(--rule);
+	}
+	.hero-secondary:active {
+		transform: scale(0.97);
+	}
+	.hero-secondary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	.install-pill {
 		display: inline-flex;
 		align-items: center;
@@ -792,10 +712,8 @@
 		height: 40px;
 		padding: 0 6px 0 14px;
 		border-radius: 999px;
-		background: var(--surface);
+		background: var(--card);
 		border: 1px solid var(--hairline);
-		backdrop-filter: blur(12px);
-		-webkit-backdrop-filter: blur(12px);
 	}
 	.install-pill code {
 		font-family: var(--mono);

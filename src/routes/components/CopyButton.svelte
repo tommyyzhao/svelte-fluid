@@ -1,22 +1,15 @@
 <!--
-  Clean SVG icon copy button backed by subtle liquid-glass FluidButton.
-  Swaps a crisp clipboard icon for a checkmark on copy with accessible live status.
+  Minimalist native SVG icon copy button.
+  Swaps a crisp clipboard icon for a checkmark on copy with zero WebGL/filter overhead.
 -->
 <script lang="ts">
-	import { FluidButton } from '$lib/index.js';
-	import type { FluidButtonShape, FluidButtonVariant } from '$lib/index.js';
-
 	let {
 		text,
 		label = 'Copy code',
-		variant = 'subtle',
-		shape = 'square',
 		class: className = ''
 	}: {
 		text: string;
 		label?: string;
-		variant?: FluidButtonVariant;
-		shape?: FluidButtonShape;
 		class?: string;
 	} = $props();
 
@@ -34,13 +27,8 @@
 	}
 </script>
 
-<FluidButton
-	fluid={false}
-	{variant}
-	{shape}
-	size="icon"
-	motion="hover"
-	active={copied}
+<button
+	type="button"
 	class={`copy-icon-btn ${copied ? 'is-copied' : ''} ${className}`.trim()}
 	onclick={handleCopy}
 	aria-label={copied ? 'Copied' : label}
@@ -75,16 +63,47 @@
 			/>
 		</svg>
 	{/if}
-</FluidButton>
+</button>
 
 <style>
+	.copy-icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border-radius: 7px;
+		border: 1px solid transparent;
+		background: transparent;
+		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
+		cursor: pointer;
+		flex-shrink: 0;
+		transition:
+			background-color 0.15s ease,
+			border-color 0.15s ease,
+			color 0.15s ease,
+			transform 0.15s ease;
+	}
+	.copy-icon-btn:hover {
+		background: var(--hover, rgba(26, 24, 20, 0.045));
+		border-color: var(--hairline, rgba(26, 24, 20, 0.11));
+		color: var(--ink, #1a1814);
+	}
+	.copy-icon-btn:active {
+		transform: scale(0.95);
+	}
+	.copy-icon-btn.is-copied {
+		color: var(--accent, #8c2a1d);
+	}
+	.copy-icon-btn:focus-visible {
+		outline: 2px solid var(--accent, #8c2a1d);
+		outline-offset: 2px;
+	}
 	.icon {
 		width: 14px;
 		height: 14px;
 		display: block;
 		flex-shrink: 0;
-	}
-	:global(.copy-icon-btn.is-copied) {
-		color: var(--accent, #8c2a1d) !important;
 	}
 </style>

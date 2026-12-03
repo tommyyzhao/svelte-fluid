@@ -1,11 +1,10 @@
 <!--
   Registry-driven reference block for a single preset on /docs/presets.
-  Uses FluidButton actions and clean flex header bars with SVG CopyButton icons.
+  Clean native actions and flex header bars with SVG CopyButton icons.
 -->
 <script lang="ts">
 	import { base } from '$app/paths';
 	import { slide } from 'svelte/transition';
-	import { FluidButton } from '$lib/index.js';
 	import { PRESET_BY_ID } from '$lib/presets/registry.js';
 	import { presetUsageSnippet, presetScaffoldSnippet } from './presetSnippet.js';
 	import CopyButton from './CopyButton.svelte';
@@ -46,20 +45,18 @@
 
 <div class="preset-ref">
 	<div class="preset-ref-actions">
-		<FluidButton fluid={false} variant="secondary" shape="pill" size="sm" motion="hover" href="{base}/?preset={id}#playground">
+		<a class="ref-btn" href="{base}/?preset={id}#playground">
 			Open in Playground →
-		</FluidButton>
-		<FluidButton
-			fluid={false}
-			variant={showCode ? 'paper' : 'subtle'}
-			shape="pill"
-			size="sm"
-			motion="hover"
-			active={showCode}
+		</a>
+		<button
+			type="button"
+			class="ref-btn"
+			class:is-active={showCode}
+			aria-expanded={showCode}
 			onclick={() => (showCode = !showCode)}
 		>
 			{showCode ? 'Hide code' : 'Show code'}
-		</FluidButton>
+		</button>
 	</div>
 
 	{#if showCode}
@@ -103,6 +100,37 @@
 		gap: 8px;
 		flex-wrap: wrap;
 		margin-bottom: 14px;
+	}
+	.ref-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 13px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
+		background: var(--card, #ebe3d2);
+		color: var(--ink, #1a1814);
+		font: 500 12.5px/1 inherit;
+		text-decoration: none;
+		cursor: pointer;
+		transition:
+			background-color 0.15s ease,
+			border-color 0.15s ease,
+			color 0.15s ease;
+	}
+	.ref-btn:hover {
+		background: var(--hover, rgba(26, 24, 20, 0.045));
+		border-color: var(--rule, rgba(26, 24, 20, 0.18));
+	}
+	.ref-btn.is-active {
+		background: var(--ink, #1a1814);
+		border-color: var(--ink, #1a1814);
+		color: var(--paper, #f4ede0);
+	}
+	.ref-btn:focus-visible {
+		outline: 2px solid var(--accent, #8c2a1d);
+		outline-offset: 2px;
 	}
 	.preset-ref-code {
 		display: flex;
