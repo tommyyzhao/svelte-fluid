@@ -8,6 +8,7 @@
 import { createDitheringTexture } from '../dithering.js';
 import type { DitheringTexture } from '../dithering.js';
 import { subscribeFrame } from '../frame-scheduler.js';
+import { trackFps, untrackFps } from '../fps-debug.js';
 import { createFBO, disposeFBO, supportRenderTextureFormat, WebGLUnavailableError } from '../gl-utils.js';
 import { acquireGlHost, releaseGlHost } from '../gl-host.js';
 import type { GlHost, GlHostInstance } from '../gl-host.js';
@@ -166,6 +167,9 @@ export class SurfaceEngine implements GlHostInstance {
 	/** The smoothed curvature no longer matches the field. */
 	private curvStale = true;
 
+	/** Debug readout counters (localhost + `?fps` only). */
+	private fps = null as ReturnType<typeof trackFps>;
+
 	constructor(private options: SurfaceEngineOptions) {
 		this.canvas = options.canvas;
 		this.config = assignDefined({ ...DEFAULTS }, options.config ?? {});
@@ -179,6 +183,7 @@ export class SurfaceEngine implements GlHostInstance {
 			this.dispose();
 			throw error;
 		}
+		this.fps = trackFps(this.canvas);
 	}
 
 	/** Frames rendered so far (test observability). */
@@ -304,6 +309,7 @@ export class SurfaceEngine implements GlHostInstance {
 	dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
+		untrackFps(this.fps);
 		this.stop();
 		this.freeResources();
 		this.dither?.dispose();
@@ -418,7 +424,10 @@ export class SurfaceEngine implements GlHostInstance {
 	private onFrame = (now: number): void => {
 		const dt = this.last ? Math.min((now - this.last) / 1000, 1 / 20) : 1 / 60;
 		this.last = now;
-		if (this.tick(dt) && this.host && !this.lost) void this.host.present(this);
+		if (this.tick(dt) && this.host && !this.lost) {
+			void this.host.present(this);
+			if (this.fps) this.fps.p++;
+		}
 		this.schedule();
 	};
 
@@ -471,7 +480,10 @@ export class SurfaceEngine implements GlHostInstance {
 		this.relaxPending = false;
 		host.run(this, (gl) => {
 			this.ensureResources(gl);
-			if (substeps) this.simulate(gl, substeps, still);
+			if (substeps) {
+				this.simulate(gl, substeps, still);
+				if (this.fps) this.fps.s++;
+			}
 			if (render) this.composite(gl);
 		});
 		this.stepPending = false;
