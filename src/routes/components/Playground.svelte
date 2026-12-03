@@ -1,14 +1,13 @@
 <!--
   Interactive playground for <Fluid>, Flow scenes, <FluidReveal>, <FluidStick>,
   and <FluidDistortion>. Extracted from +page.svelte with unified preset selection,
-  native color picker, populated flow preset sidebar, liquid-glass FluidButton
-  controls, and crisp SVG CopyButton snippet header.
+  native color picker, populated flow preset sidebar, crisp native pill controls,
+  and SVG CopyButton snippet header.
 -->
 <script lang="ts">
 	import { base } from '$app/paths';
 	import {
 		Fluid,
-		FluidButton,
 		FluidDistortion,
 		FluidReveal,
 		FluidStick,
@@ -585,13 +584,10 @@
 	<div class="toolbar">
 		<div class="mode-tabs" role="tablist" aria-label="Playground mode">
 			{#each (['fluid', 'flow', 'reveal', 'sticky', 'distortion'] as PlaygroundMode[]) as m (m)}
-				<FluidButton
-					fluid={false}
-					variant={mode === m && !presetView ? 'primary' : 'subtle'}
-					shape="pill"
-					size="xs"
-					motion="hover"
-					active={mode === m && !presetView}
+				<button
+					type="button"
+					class="pill-btn pill-tab"
+					class:is-active={mode === m && !presetView}
 					role="tab"
 					aria-selected={mode === m && !presetView}
 					onclick={() => setMode(m)}
@@ -605,7 +601,7 @@
 								: m === 'sticky'
 									? 'Sticky'
 									: 'Distortion'}
-				</FluidButton>
+				</button>
 			{/each}
 		</div>
 
@@ -633,17 +629,14 @@
 
 			<div class="quick-chips" role="group" aria-label="Quick styles">
 				{#each Object.keys(QUICK_PRESETS) as name (name)}
-					<FluidButton
-						fluid={false}
-						variant={activeQuick === name ? 'paper' : 'subtle'}
-						shape="pill"
-						size="xs"
-						motion="hover"
-						active={activeQuick === name}
+					<button
+						type="button"
+						class="pill-btn"
+						class:is-active={activeQuick === name}
 						onclick={() => applyQuickPreset(name, undefined, false)}
 					>
 						{name}
-					</FluidButton>
+					</button>
 				{/each}
 				<IconAction icon="reset" label="Reset to defaults" onclick={() => applyQuickPreset('Default', undefined, false)} />
 			</div>
@@ -865,30 +858,24 @@
 
 					{#if flowScene !== 'CustomFlow'}
 						<div class="flow-cta-row">
-							<FluidButton
-								fluid={false}
-								variant="secondary"
-								shape="pill"
-								size="xs"
-								motion="hover"
+							<button
+								type="button"
+								class="pill-btn"
 								onclick={() => {
 									presetView = null;
 									flowScene = 'CustomFlow';
 								}}
 							>
 								Edit Custom FlowConfig
-							</FluidButton>
-							<FluidButton
-								fluid={false}
-								variant={showFullRecipe ? 'paper' : 'subtle'}
-								shape="pill"
-								size="xs"
-								motion="hover"
-								active={showFullRecipe}
+							</button>
+							<button
+								type="button"
+								class="pill-btn"
+								class:is-active={showFullRecipe}
 								onclick={() => (showFullRecipe = !showFullRecipe)}
 							>
 								{showFullRecipe ? 'Show preset tag' : 'Show full recipe'}
-							</FluidButton>
+							</button>
 						</div>
 					{/if}
 				</div>
@@ -1228,7 +1215,53 @@
 	.quick-chips {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 5px;
+	}
+	.pill-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 28px;
+		padding: 0 11px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline);
+		background: var(--card);
+		color: var(--ink-soft);
+		font: 500 12px/1 inherit;
+		white-space: nowrap;
+		cursor: pointer;
+		transition:
+			background-color 0.15s ease,
+			border-color 0.15s ease,
+			color 0.15s ease;
+	}
+	.pill-btn:hover {
+		background: var(--hover);
+		border-color: var(--rule);
+		color: var(--ink);
+	}
+	.pill-btn.is-active {
+		background: var(--ink);
+		border-color: var(--ink);
+		color: var(--paper);
+	}
+	.pill-btn.pill-tab {
+		border-color: transparent;
+		background: transparent;
+	}
+	.pill-btn.pill-tab:hover {
+		background: var(--hover);
+		color: var(--ink);
+	}
+	.pill-btn.pill-tab.is-active {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: #fff;
+	}
+	.pill-btn:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.preset-banner {
 		padding: 10px 14px;

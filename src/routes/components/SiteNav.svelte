@@ -134,11 +134,9 @@
 		justify-content: space-between;
 		gap: 20px;
 		padding: 7px 10px 7px 16px;
-		background: var(--surface, rgba(235, 227, 210, 0.78));
+		background: var(--card, #ebe3d2);
 		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
 		border-radius: 999px;
-		backdrop-filter: blur(16px) saturate(130%);
-		-webkit-backdrop-filter: blur(16px) saturate(130%);
 		box-shadow:
 			0 1px 3px rgba(26, 24, 20, 0.05),
 			inset 0 1px 0 rgba(255, 255, 255, 0.5);

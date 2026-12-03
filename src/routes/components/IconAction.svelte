@@ -1,12 +1,8 @@
 <!--
-  Glass-blob icon action for dense demo chrome (card captions, toolbars).
-  Liquid Design: show, don't tell. The icon carries the meaning and the
-  accessible name lives in aria-label/title. `fluid={false}` keeps the bezel
-  lens, rim and sheen without a WebGL engine, so dozens cost no frame time.
+  Minimalist circular icon action for card captions and toolbars.
+  Native <button> / <a> with zero WebGL or SVG backdrop-filter overhead.
 -->
 <script lang="ts">
-	import { FluidButton } from '$lib/index.js';
-
 	type Icon = 'playground' | 'code' | 'docs' | 'reset';
 
 	let {
@@ -27,19 +23,7 @@
 	} = $props();
 </script>
 
-<FluidButton
-	fluid={false}
-	variant="glass"
-	shape="circle"
-	size="icon"
-	motion="hover"
-	{active}
-	{href}
-	{onclick}
-	aria-label={label}
-	aria-expanded={expanded}
-	title={label}
->
+{#snippet glyph()}
 	<svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 		{#if icon === 'playground'}
 			<!-- Sliders: open in the tweakable playground. -->
@@ -57,12 +41,74 @@
 			<path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5M3 2.75V5h2.25" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
 		{/if}
 	</svg>
-</FluidButton>
+{/snippet}
+
+{#if href}
+	<a
+		class="icon-action"
+		class:is-active={active}
+		{href}
+		{onclick}
+		aria-label={label}
+		title={label}
+	>
+		{@render glyph()}
+	</a>
+{:else}
+	<button
+		type="button"
+		class="icon-action"
+		class:is-active={active}
+		{onclick}
+		aria-label={label}
+		aria-expanded={expanded}
+		title={label}
+	>
+		{@render glyph()}
+	</button>
+{/if}
 
 <style>
+	.icon-action {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 30px;
+		height: 30px;
+		padding: 0;
+		border-radius: 999px;
+		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
+		background: var(--paper, #f4ede0);
+		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
+		text-decoration: none;
+		cursor: pointer;
+		flex-shrink: 0;
+		transition:
+			background-color 0.15s ease,
+			border-color 0.15s ease,
+			color 0.15s ease,
+			transform 0.15s ease;
+	}
+	.icon-action:hover {
+		background: var(--hover, rgba(26, 24, 20, 0.045));
+		border-color: var(--rule, rgba(26, 24, 20, 0.18));
+		color: var(--ink, #1a1814);
+	}
+	.icon-action:active {
+		transform: scale(0.95);
+	}
+	.icon-action.is-active {
+		background: var(--ink, #1a1814);
+		border-color: var(--ink, #1a1814);
+		color: var(--paper, #f4ede0);
+	}
+	.icon-action:focus-visible {
+		outline: 2px solid var(--accent, #8c2a1d);
+		outline-offset: 2px;
+	}
 	.icon {
-		width: 15px;
-		height: 15px;
+		width: 14px;
+		height: 14px;
 		display: block;
 		flex-shrink: 0;
 	}
