@@ -125,12 +125,12 @@
 	<title>svelte-fluid — fluid physics for Svelte 5</title>
 	<meta
 		name="description"
-		content="Real WebGL Navier-Stokes fluid simulation for Svelte 5. Interactive presets, liquid-glass buttons, shaped containers, flow scenes, reveals, and distortion."
+		content="WebGL Navier-Stokes fluid simulation for Svelte 5: presets, liquid-glass buttons, shaped containers, flow scenes, reveals and distortion."
 	/>
 </svelte:head>
 
 <FluidBackground
-	exclude=".nav, .hero-valve, .hero-actions, .card, .button-showcase, .stage-card, .panel, .footer"
+	exclude=".nav, .hero-actions, .card, .button-showcase, .stage-card, .panel, .footer"
 	excludeRadius={20}
 	excludePad={6}
 	maxPixelRatio={1}
@@ -163,7 +163,7 @@
 			<div class="hero-stage">
 				<div class="hero-meta">
 					<span class="hero-caption">
-						<strong>TeslaValve</strong> · pulsed flame-salt emission · move cursor to stir
+						<strong>TeslaValve</strong>
 					</span>
 					<div class="hero-meta-actions">
 						<IconAction
@@ -224,12 +224,10 @@
 		<section class="section">
 			<header class="section-head">
 				<h2>Presets</h2>
-				<p>Drop-in Svelte 5 components with zero configuration.</p>
 			</header>
 			<div class="grid grid-3">
 				<Card
 					title="LavaLamp"
-					blurb="Slow warm blobs."
 					snippet={presetUsageSnippet('LavaLamp')}
 					fullSnippet={presetScaffoldSnippet('LavaLamp')}
 					onCustomize={() => playground?.openRegistryPreset('LavaLamp')}
@@ -238,7 +236,6 @@
 				</Card>
 				<Card
 					title="Plasma"
-					blurb="Chromatic fluid jets."
 					snippet={presetUsageSnippet('Plasma')}
 					fullSnippet={presetScaffoldSnippet('Plasma')}
 					onCustomize={() => playground?.openRegistryPreset('Plasma')}
@@ -247,7 +244,6 @@
 				</Card>
 				<Card
 					title="InkInWater"
-					blurb="Saturated dye dispersing."
 					snippet={presetUsageSnippet('InkInWater')}
 					fullSnippet={presetScaffoldSnippet('InkInWater')}
 					onCustomize={() => playground?.openRegistryPreset('InkInWater')}
@@ -256,7 +252,6 @@
 				</Card>
 				<Card
 					title="FrozenSwirl"
-					blurb="Crystalline vortex."
 					snippet={presetUsageSnippet('FrozenSwirl')}
 					fullSnippet={presetScaffoldSnippet('FrozenSwirl')}
 					onCustomize={() => playground?.openRegistryPreset('FrozenSwirl')}
@@ -265,7 +260,6 @@
 				</Card>
 				<Card
 					title="Aurora"
-					blurb="Drifting polar ribbons."
 					snippet={presetUsageSnippet('Aurora')}
 					fullSnippet={presetScaffoldSnippet('Aurora')}
 					onCustomize={() => playground?.openRegistryPreset('Aurora')}
@@ -274,7 +268,6 @@
 				</Card>
 				<Card
 					title="Toroidal"
-					blurb="Annular storm."
 					snippet={presetUsageSnippet('Toroidal')}
 					fullSnippet={presetScaffoldSnippet('Toroidal')}
 					onCustomize={() => playground?.openRegistryPreset('Toroidal')}
@@ -288,12 +281,11 @@
 		<section class="section" id="flow-scenes">
 			<header class="section-head">
 				<h2>Flow scenes</h2>
-				<p>Sources, scalar fields, outlets, and physical obstruction masks. Stir with your cursor.</p>
+				<p>Sources, scalar fields, outlets, and physical obstruction masks.</p>
 			</header>
 			<div class="grid grid-3 grid-fill">
 				<Card
 					title="GasFlare"
-					blurb="Buoyant thermal plume."
 					snippet={presetUsageSnippet('GasFlare')}
 					fullSnippet={presetScaffoldSnippet('GasFlare')}
 					onCustomize={() => playground?.openFlowScene('GasFlare')}
@@ -302,7 +294,6 @@
 				</Card>
 				<Card
 					title="Venturi"
-					blurb="Throat acceleration."
 					snippet={presetUsageSnippet('Venturi')}
 					fullSnippet={presetScaffoldSnippet('Venturi')}
 					onCustomize={() => playground?.openFlowScene('Venturi')}
@@ -311,7 +302,6 @@
 				</Card>
 				<Card
 					title="Karman"
-					blurb="Vortex street behind a cylinder."
 					snippet={presetUsageSnippet('Karman')}
 					fullSnippet={presetScaffoldSnippet('Karman')}
 					onCustomize={() => playground?.openFlowScene('Karman')}
@@ -325,12 +315,10 @@
 		<section class="section">
 			<header class="section-head">
 				<h2>Shapes &amp; optical glass</h2>
-				<p>Analytical and SVG container boundaries with real shader refraction and chromatic fringe.</p>
 			</header>
 			<div class="grid grid-3">
 				<Card
 					title="CircularFluid"
-					blurb="Circular vessel."
 					snippet={presetUsageSnippet('CircularFluid')}
 					fullSnippet={presetScaffoldSnippet('CircularFluid')}
 					height={230}
@@ -340,7 +328,6 @@
 				</Card>
 				<Card
 					title="FrameFluid"
-					blurb="Flow around an inner cutout."
 					snippet={presetUsageSnippet('FrameFluid')}
 					fullSnippet={presetScaffoldSnippet('FrameFluid')}
 					height={230}
@@ -350,7 +337,6 @@
 				</Card>
 				<Card
 					title="AnnularFluid"
-					blurb="Ring vortex."
 					snippet={presetUsageSnippet('AnnularFluid')}
 					fullSnippet={presetScaffoldSnippet('AnnularFluid')}
 					height={230}
@@ -360,7 +346,6 @@
 				</Card>
 				<Card
 					title="Crystal orb"
-					blurb="High refraction, prismatic rim."
 					snippet={SNIPPETS.crystalOrb}
 					height={230}
 					onCustomize={() => playground?.applyQuickPreset('Glass', 'circle', true)}
@@ -395,7 +380,6 @@
 				</Card>
 				<Card
 					title="SVG Path"
-					blurb="Arbitrary SVG mask boundary."
 					snippet={SNIPPETS.svgPath}
 					height={230}
 				>
@@ -429,7 +413,6 @@
 				</Card>
 				<Card
 					title="SvgPathFluid"
-					blurb="Text-mode glyph container."
 					snippet={presetUsageSnippet('SvgPathFluid')}
 					fullSnippet={presetScaffoldSnippet('SvgPathFluid')}
 					height={230}
@@ -443,10 +426,7 @@
 		<section class="section">
 			<header class="section-head">
 				<h2>Liquid glass buttons</h2>
-				<p>
-					<code>&lt;FluidButton&gt;</code> — real optical bezel refraction over live Navier–Stokes fluid.
-					Hover to stir wakes, click any button for an explosive ripple.
-				</p>
+				<p><code>&lt;FluidButton&gt;</code></p>
 			</header>
 			<div class="button-showcase">
 				<div class="button-showcase-stage">
@@ -471,7 +451,7 @@
 					</FluidButton>
 				</div>
 				<div class="button-showcase-foot">
-					<span>Ten built-in material &amp; filter variants, five shapes, full native button &amp; link semantics.</span>
+					<span>Ten material &amp; filter variants, five shapes, native button &amp; link semantics.</span>
 					<div class="card-actions">
 						<IconAction icon="docs" label="FluidButton docs" href="{base}/docs/components#fluidbutton" />
 						<IconAction
@@ -499,12 +479,10 @@
 		<section class="section">
 			<header class="section-head">
 				<h2>Sticky &amp; reveal</h2>
-				<p>Dye that clings to typography, and simulations that uncover content as an opacity mask.</p>
 			</header>
 			<div class="grid grid-2">
 				<Card
 					title="FluidStick · quick fade"
-					blurb="Trails cling to text then evaporate."
 					snippet={SNIPPETS.stickyFluid}
 					height={240}
 					onCustomize={() => playground?.applyQuickPreset('Sticky', undefined, true)}
@@ -526,7 +504,6 @@
 				</Card>
 				<Card
 					title="FluidStick · persistent"
-					blurb="Slow dissipation holds trails in the glyph."
 					snippet={SNIPPETS.stickyInfinity}
 					height={240}
 					onCustomize={() => playground?.applyQuickPreset('Sticky', undefined, true)}
@@ -548,7 +525,6 @@
 				</Card>
 				<Card
 					title="FluidReveal · interactive"
-					blurb="Move the cursor to wipe away the cover."
 					snippet={SNIPPETS.revealScratch}
 					height={240}
 					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
@@ -566,7 +542,6 @@
 				</Card>
 				<Card
 					title="FluidReveal · auto"
-					blurb="Self-animating reveal mask."
 					snippet={SNIPPETS.revealAuto}
 					height={240}
 					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
@@ -592,7 +567,6 @@
 		<section class="section">
 			<header class="section-head">
 				<h2>Distortion</h2>
-				<p>Warp imagery with pressure, acceleration, or velocity fields.</p>
 			</header>
 			<div class="grid grid-3 grid-fill">
 				<Card

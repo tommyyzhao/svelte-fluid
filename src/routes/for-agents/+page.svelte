@@ -51,17 +51,17 @@
 		{
 			href: `${base}/llms.txt`,
 			name: 'llms.txt',
-			desc: 'Concise index (llmstxt.org convention): summary, doc links, and the full preset list.'
+			desc: 'Index (llmstxt.org convention): summary, doc links, components and presets.'
 		},
 		{
 			href: `${base}/SKILL.md`,
 			name: 'SKILL.md',
-			desc: 'The agent skill file: engine mental model, components, config groups, imperative API, presets, and gotchas — enough to use the library correctly in one read.'
+			desc: 'Engine model, every component and config prop, imperative API, presets and gotchas.'
 		},
 		{
 			href: `${base}/llms-full.txt`,
 			name: 'llms-full.txt',
-			desc: 'Everything in SKILL.md plus the full forkable <Fluid> recipe for all 14 presets, inlined.'
+			desc: 'SKILL.md plus the full <Fluid> recipe for all 14 presets.'
 		}
 	];
 </script>
@@ -81,14 +81,9 @@
 
 	<main class="agent-page">
 		<h1>For Agents</h1>
-		<p class="subtitle">Machine-readable docs for AI coding agents.</p>
+		<p class="subtitle">Plain-text docs for AI coding agents, generated from the same registry and types as the library.</p>
 
-		<p>
-			These plain-text files teach an agent how svelte-fluid works — the engine mental model, the
-			component and config surface, the imperative API, and every preset — so it can write correct
-			code in one read. They are generated from the same preset registry the components render, so
-			they never drift from the library.
-		</p>
+		
 
 		<div class="agent-resources">
 			{#each resources as r (r.name)}
@@ -99,11 +94,7 @@
 			{/each}
 		</div>
 
-		<h2>Point your agent at it</h2>
-		<p>
-			Drop the <code>llms.txt</code> URL (or the raw <code>SKILL.md</code>) into your agent's context,
-			or fetch it directly:
-		</p>
+		<h2>Fetch</h2>
 		<div class="curl-box">
 			<pre><code>{curlCmd}</code></pre>
 			<CopyButton text={curlCmd} label="Copy curl command" />

@@ -9,8 +9,12 @@
   Implementation: measures excluded element bounding rects, generates
   an evenodd SVG path (outer viewport rect minus inner rounded-rect
   holes), and passes it as a `containerShape: 'svgPath'` to the
-  engine's existing mask pipeline. Mask rebuilds are throttled to
-  at most one per 80 ms and skipped when the path string is unchanged.
+  engine's existing mask pipeline. An element that publishes an outline
+  (`data-fluid-exclude-path` + `data-fluid-exclude-viewbox`) contributes
+  that outline, mapped into its bounding rect, instead of a rectangle, so
+  fluid can flow through the gaps of a non-rectangular silhouette. Mask
+  rebuilds are throttled to at most one per 100 ms and skipped when the
+  path string is unchanged.
 
   See ADR-0026 for design rationale and performance analysis.
 
@@ -32,6 +36,7 @@
 	import Fluid from './Fluid.svelte';
 	import { cssColorToRgb } from './engine/css-color.js';
 	import { forwardFluidHandle } from './engine/performance-governor.js';
+	import { parseViewBox, transformPath } from './engine/exclude-path.js';
 
 	let {
 		exclude: excludeSelector,
@@ -75,21 +80,52 @@
 		);
 	}
 
+	const OUTLINE = '[data-fluid-exclude-path]';
+
 	function buildPath(): string | null {
-		if (!excludeSelector || !contentEl) return null;
+		if (!contentEl) return null;
+		const outlines = contentEl.querySelectorAll(OUTLINE);
+		if (!excludeSelector && outlines.length === 0) return null;
 		const vw = window.innerWidth;
 		const vh = window.innerHeight;
 		const pad = excludePad;
 		const r = excludeRadius;
 
 		const q = (n: number) => Math.round(n / 2) * 2;
+		// A publisher inside an excluded element is already walled off by that
+		// rectangle; a second subpath there would flip it back to fluid (evenodd).
+		const inExcluded = (el: Element) => {
+			if (!excludeSelector) return false;
+			const a = el.parentElement?.closest(excludeSelector);
+			return !!a && contentEl!.contains(a);
+		};
 		let d = `M0,0H${vw}V${vh}H0Z`;
-		const els = contentEl.querySelectorAll(excludeSelector);
-		for (const el of els) {
+		if (excludeSelector) {
+			for (const el of contentEl.querySelectorAll(excludeSelector)) {
+				if (el.matches(OUTLINE)) continue; // outline replaces the rectangle
+				const b = el.getBoundingClientRect();
+				if (b.bottom < -pad || b.top > vh + pad || b.right < -pad || b.left > vw + pad)
+					continue;
+				d += rrPath(q(b.left - pad), q(b.top - pad), q(b.width + pad * 2), q(b.height + pad * 2), r + pad);
+			}
+		}
+		for (const el of outlines) {
+			if (inExcluded(el)) continue;
 			const b = el.getBoundingClientRect();
-			if (b.bottom < -pad || b.top > vh + pad || b.right < -pad || b.left > vw + pad)
-				continue;
-			d += rrPath(q(b.left - pad), q(b.top - pad), q(b.width + pad * 2), q(b.height + pad * 2), r + pad);
+			if (b.bottom < 0 || b.top > vh || b.right < 0 || b.left > vw) continue;
+			const [x, y, w, h] = parseViewBox(el.getAttribute('data-fluid-exclude-viewbox'));
+			// Same "xMidYMid meet" mapping the engine uses for a contain svgPath.
+			const scale = Math.min(b.width / w, b.height / h);
+			if (!(scale > 0)) continue;
+			d += transformPath(
+				el.getAttribute('data-fluid-exclude-path') ?? '',
+				{
+					scale,
+					tx: q(b.left + (b.width - w * scale) / 2 - x * scale),
+					ty: q(b.top + (b.height - h * scale) / 2 - y * scale)
+				},
+				1
+			);
 		}
 		return d;
 	}
@@ -136,7 +172,14 @@
 
 		// Detect content DOM changes (elements added/removed)
 		const mo = new MutationObserver(kick);
-		if (contentEl) mo.observe(contentEl, { childList: true, subtree: true });
+		if (contentEl) {
+			mo.observe(contentEl, {
+				childList: true,
+				subtree: true,
+				attributes: true,
+				attributeFilter: ['data-fluid-exclude-path', 'data-fluid-exclude-viewbox']
+			});
+		}
 
 		return () => {
 			mounted = false;

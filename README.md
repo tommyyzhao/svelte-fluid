@@ -6,7 +6,7 @@
 
 # svelte-fluid
 
-Drop-in WebGL fluid for Svelte 5: one `<Fluid />` tag for hero backgrounds, splash cursors, text and shape masks, reveals and image distortion. No runtime dependencies.
+WebGL fluid simulation for Svelte 5: backgrounds, splash cursors, text and shape masks, reveals and image distortion. No runtime dependencies.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/tommyyzhao/svelte-fluid/main/static/hero.webp" alt="svelte-fluid showcase: full-bleed TeslaValve fluid simulation on a warm paper-glass canvas with FluidText wordmark and Liquid Glass FluidButton controls" width="720" />
@@ -18,19 +18,16 @@ Drop-in WebGL fluid for Svelte 5: one `<Fluid />` tag for hero backgrounds, spla
 
 ### Why svelte-fluid?
 
-Most fluid packages are vanilla JS with a Svelte wrapper bolted on.
-This one is built for Svelte 5 from the ground up:
-
-- **True component API** — `<Fluid />` with 90+ typed props, live reactive updates, and full cleanup on unmount
+- **Component API** — `<Fluid />` with 90+ typed props, reactive updates and cleanup on unmount
 - **Multiple instances** per page — engines past the first eight share one WebGL2 context
 - **State-preserving resize** — live dye and velocity survive layout changes without shader recompilation
-- **14 example presets** — reference configurations showing the range of what's possible
+- **14 presets**
 - **5 container shapes** — circle, frame, roundedRect, annulus, and arbitrary SVG paths / text via mask texture
 - **Liquid Glass optics** — Snell's-law bezel refraction, chromatic dispersion, and specular highlights on any container shape and in `<FluidButton />`
 - **Lazy loading + auto-pause** — defer engine creation until viewport entry (`lazy={true}` or `lazy="once"`)
-- **Interface primitives** — `FluidButton`, `InkPaper`, `LiquidButton`, `LiquidSegmented`, `LiquidDropZone`, `LiquidCaustics`, `LiquidToggle` and `EnamelText`: native controls with a shared-WebGL2 surface and plain-control fallback
+- **Interface primitives** — `FluidButton` plus `InkPaper`, `LiquidButton`, `LiquidSegmented`, `LiquidDropZone`, `LiquidCaustics`, `LiquidToggle` and `EnamelText`: native controls with a shared-WebGL2 surface and plain-control fallback
 - **Imperative API** — `splat()` and `randomSplats()` via `bind:this`
-- **Flow scenes** — solver-native inflows, outlets, thermal scalars and obstructions, with tracer visualization and disturbance as rig noise (not turbulence synthesis); see [configuration](https://svelte-fluid.dev/docs/configuration)
+- **Flow scenes** — inflows, outlets, thermal scalars and obstructions; see [configuration](https://svelte-fluid.dev/docs/configuration)
 
 ## Install
 
@@ -56,10 +53,9 @@ bun add svelte-fluid
 </div>
 ```
 
-That's it. Canvas fills its parent, resize handled automatically.
+The canvas fills its parent and follows its size.
 
-For a first-run screen that shows motion immediately in a blank app,
-start with a slightly brighter starter config:
+For visible motion from the first frame:
 
 ```svelte
 <div style="width:100%; height:100vh">
@@ -143,7 +139,7 @@ See the [recipe](https://svelte-fluid.dev/docs/recipes/splash-cursor).
 - Use `lazy={true}` on pages with many instances.
 - **Linear filtering fallback:** when linear filtering for float textures is
   unavailable, the engine turns off shading, bloom, sunrays and glass, and clamps
-  `dyeResolution` to 512 or less. See `FluidEngine.initContext()`.
+  `dyeResolution` to 512 or less.
 
 Automated WebGL2 browser tests run on Chromium; Firefox and WebKit are supported
 through standard WebGL2/WebGL1 feature detection and graceful fallbacks.
@@ -261,25 +257,24 @@ The component also forwards any standard `<canvas>` attributes
 
 ## Presets
 
-Fourteen reference configurations demonstrating different physics setups,
-container shapes, and solver-native flow scenes. Useful as starting points for building your own:
+Fourteen preset components:
 
 | Component | Look |
 | --- | --- |
-| `<LavaLamp />` | Warm blobs in a glass vessel with rim refraction |
-| `<Plasma />` | A plasma-inspired visual fluid preset with full-spectrum jets churning at center |
-| `<InkInWater />` | India-ink droplets blooming as they sink through dark water |
+| `<LavaLamp />` | Warm buoyant blobs rising in a glass vessel |
+| `<Plasma />` | A visual fluid preset of full-spectrum jets churning at the center |
+| `<InkInWater />` | Ink droplets sinking through dark water |
 | `<FrozenSwirl />` | A single icy whirlpool that spins out and freezes in place |
-| `<Aurora />` | Layered green and magenta ribbons glowing like northern lights |
-| `<Toroidal />` | A violent full-spectrum storm circulating in a toroidal ring |
-| `<CircularFluid />` | Vivid fluid swirling inside a circular container |
-| `<FrameFluid />` | Fluid circulating around a rectangular picture-frame cutout |
+| `<Aurora />` | Green and magenta ribbons, like northern lights |
+| `<Toroidal />` | Full-spectrum flow circulating in a ring |
+| `<CircularFluid />` | Fluid swirling inside a circular container |
+| `<FrameFluid />` | Fluid circulating around a rectangular cutout |
 | `<AnnularFluid />` | A ring-vortex orbiting between two concentric circles |
 | `<SvgPathFluid />` | Fluid confined to an ampersand glyph (text container shape) |
 | `<GasFlare />` | A hot buoyant jet rising from a flare-stack nozzle |
-| `<Venturi />` | Bernoulli's principle: flow accelerating through a pinched throat |
+| `<Venturi />` | Flow accelerating through a pinched throat |
 | `<Karman />` | Flow past a cylinder, evoking a von Kármán vortex street |
-| `<TeslaValve />` | Pulsed flame-salt jet through a passive Tesla-valve channel, on white walls |
+| `<TeslaValve />` | A pulsed hot jet through a Tesla-valve channel |
 
 ```svelte
 <script lang="ts">
@@ -377,8 +372,7 @@ use this pattern.
 
 The clock starts when the engine begins ticking (post-mount, post
 first ResizeObserver fire), so the burn-in survives `setConfig`
-updates and matches the user's perception of "since the canvas
-appeared".
+updates.
 
 ## Container shapes
 
@@ -562,7 +556,7 @@ changes.
 ## Acknowledgments
 
 Built on [PavelDoGreat/WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation),
-Pavel Dobryakov's iconic 2017 fluid sim. Core Navier–Stokes shaders are derived from it; everything else (components, container shapes, glass, flow scenes) is new. Both MIT-licensed.
+Pavel Dobryakov's 2017 fluid simulation. Core Navier–Stokes shaders are derived from it; everything else (components, container shapes, glass, flow scenes) is new. Both MIT-licensed.
 
 The reveal and distortion effects were inspired by
 [Ksenia Kondrashova's](https://codepen.io/ksenia-k) creative WebGL

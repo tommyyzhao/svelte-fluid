@@ -7,16 +7,13 @@
 
 <svelte:head>
 	<title>Container Shapes — svelte-fluid</title>
-	<meta name="description" content="Confine fluid to geometric boundaries — circle, frame, rounded rect, annulus, or SVG path." />
+	<meta name="description" content="svelte-fluid container shapes: circle, frame, rounded rect, annulus, SVG path, plus interior obstructions." />
 </svelte:head>
 
 <h1>Container Shapes</h1>
-<p class="subtitle">Confine the fluid to a geometric boundary. The simulation physically enforces the wall — velocity bounces and dye cannot escape.</p>
-
 <p>
-	The <code>containerShape</code> prop defines the boundary geometry. When set, the engine removes
-	velocity outside the shape after every physics pass and masks dye after it moves. The fluid is
-	contained by the simulation, not just clipped at display time.
+	<code>containerShape</code> is a physical wall: the engine removes velocity outside the shape
+	after every physics pass and masks dye after it moves.
 </p>
 
 <p>
@@ -25,27 +22,22 @@
 	gives a physical radius of 45% of the canvas height.
 </p>
 
-<p>Five shape types are available:</p>
-
 <ul>
-	<li><a href="#circle"><code>circle</code></a> — fluid inside a circle</li>
-	<li><a href="#frame"><code>frame</code></a> — fluid around a rectangular cutout (picture frame)</li>
-	<li><a href="#roundedrect"><code>roundedRect</code></a> — fluid inside a rounded rectangle</li>
-	<li><a href="#annulus"><code>annulus</code></a> — fluid inside a circular ring</li>
-	<li><a href="#svgpath"><code>svgPath</code></a> — fluid inside an SVG path or text glyph</li>
+	<li><a href="#circle"><code>circle</code></a></li>
+	<li><a href="#frame"><code>frame</code></a>: fluid around a rectangular cutout</li>
+	<li><a href="#roundedrect"><code>roundedRect</code></a></li>
+	<li><a href="#annulus"><code>annulus</code></a>: fluid inside a ring</li>
+	<li><a href="#svgpath"><code>svgPath</code></a>: fluid inside an SVG path or text</li>
 </ul>
 
 <p>
-	Separately, the <a href="#obstructions"><code>obstructions</code></a> prop adds interior obstacles
-	the fluid flows <em>around</em> — the inverse of a container, and independent from
-	<code>containerShape</code>.
+	<a href="#obstructions"><code>obstructions</code></a> are the inverse: interior obstacles the fluid
+	flows around, independent of <code>containerShape</code>.
 </p>
 
 <hr />
 
 <h2 id="circle">circle</h2>
-
-<p>Fluid contained inside a circle. Everything outside is zeroed.</p>
 
 <table>
 	<thead>
@@ -59,7 +51,7 @@
 		<tr>
 			<td><code>type</code></td>
 			<td><code>'circle'</code></td>
-			<td>Shape tag</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>cx</code></td>
@@ -81,13 +73,13 @@
 
 <pre><code>&lt;Fluid containerShape={LB}{LB} type: 'circle', cx: 0.5, cy: 0.5, radius: 0.45 {RB}{RB} /&gt;</code></pre>
 
-<p>The most common container shape. Aspect correction is applied so the circle appears round regardless of canvas aspect ratio. A radius of <code>0.45</code> fits comfortably inside landscape canvases.</p>
+<p>Aspect-corrected, so it stays round at any canvas aspect ratio.</p>
 
 <hr />
 
 <h2 id="frame">frame</h2>
 
-<p>Fluid flows everywhere <em>except</em> inside a rectangular cutout — like a picture frame. The inner rectangle is empty, and the fluid fills the border region around it.</p>
+<p>Fluid fills the region between an outer rectangle and an empty inner cutout.</p>
 
 <table>
 	<thead>
@@ -101,7 +93,7 @@
 		<tr>
 			<td><code>type</code></td>
 			<td><code>'frame'</code></td>
-			<td>Shape tag</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>cx</code></td>
@@ -154,18 +146,14 @@
 {RB}{RB} /&gt;</code></pre>
 
 <p>
-	Think of it as a picture frame: <code>halfW: 0.25</code> means the inner rectangle extends 25%
-	of canvas width on each side of <code>cx</code>. The outer boundary defaults to the full canvas;
-	set <code>outerHalfW</code>/<code>outerHalfH</code> to constrain it. Both inner and outer
-	boundaries support rounded corners via their respective radius parameters. Rounded corners are
-	aspect-corrected so they appear circular (like CSS <code>border-radius</code>).
+	<code>halfW: 0.25</code> means the cutout extends 25% of canvas width on each side of
+	<code>cx</code>. Rounded corners are aspect-corrected so they look circular, like CSS
+	<code>border-radius</code>.
 </p>
 
 <hr />
 
 <h2 id="roundedrect">roundedRect</h2>
-
-<p>Fluid stays <em>inside</em> a rounded rectangle. Like <code>frame</code> but inverted — the rectangle is the containment region, not the cutout.</p>
 
 <table>
 	<thead>
@@ -179,7 +167,7 @@
 		<tr>
 			<td><code>type</code></td>
 			<td><code>'roundedRect'</code></td>
-			<td>Shape tag</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>cx</code></td>
@@ -217,16 +205,12 @@
 {RB}{RB} /&gt;</code></pre>
 
 <p>
-	Uses a rounded-box distance formula internally. Corner radius is aspect-corrected so corners
-	appear circular on screen. The LavaLamp preset uses this shape with
-	<code>cornerRadius: 0.15</code> for a pill-like vessel.
+	Corner radius is aspect-corrected so corners look circular.
 </p>
 
 <hr />
 
 <h2 id="annulus">annulus</h2>
-
-<p>Fluid contained within a circular ring between an inner and outer circle. Both the inner hole and the outer edge are physical walls.</p>
 
 <table>
 	<thead>
@@ -240,7 +224,7 @@
 		<tr>
 			<td><code>type</code></td>
 			<td><code>'annulus'</code></td>
-			<td>Shape tag</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>cx</code></td>
@@ -272,16 +256,15 @@
 {RB}{RB} /&gt;</code></pre>
 
 <p>
-	Creates a donut-shaped fluid region. Aspect correction is applied like <code>circle</code>. The
-	Toroidal preset uses this shape to create a violent storm circulating in a ring. Pair with
-	<code>autoSplatSwirl</code> to sustain orbital motion.
+	Aspect-corrected like <code>circle</code>. Pair with <code>autoSplatSwirl</code> to sustain
+	orbital motion.
 </p>
 
 <hr />
 
 <h2 id="svgpath">svgPath</h2>
 
-<p>Fluid contained within the filled region of an SVG path string or Canvas 2D text. The shape is rasterized to a mask texture at construction time.</p>
+<p>The filled region of an SVG path or Canvas 2D text, rasterized to a mask texture.</p>
 
 <table>
 	<thead>
@@ -295,7 +278,7 @@
 		<tr>
 			<td><code>type</code></td>
 			<td><code>'svgPath'</code></td>
-			<td>Shape tag</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>d</code></td>
@@ -341,8 +324,6 @@
   fillRule: 'evenodd'
 {RB}{RB} /&gt;</code></pre>
 
-<p>Text mode uses <code>ctx.fillText()</code> to rasterize text into the mask. The text is automatically centered. Use <code>fillRule: 'evenodd'</code> for glyphs with counters (holes) like "A", "O", or "&amp;".</p>
-
 <h3>Path mode</h3>
 
 <pre><code>&lt;Fluid containerShape={LB}{LB}
@@ -351,23 +332,13 @@
   viewBox: [0, 0, 100, 100]
 {RB}{RB} /&gt;</code></pre>
 
-<p>Path mode uses <code>Path2D(d)</code> with viewBox mapping. The <code>viewBox</code> defines the coordinate space for the path data. Any valid SVG path data string works.</p>
-
 <hr />
 
 <h2 id="obstructions">Interior Obstructions</h2>
 
 <p>
-	Where <code>containerShape</code> marks where the fluid is <em>contained</em>, the
-	<code>obstructions</code> prop marks where it is <em>blocked</em> — arbitrary interior
-	obstacles the fluid flows around. Think pillars in a current, letters the dye weaves
-	between, or walls forming a maze.
-</p>
-
-<p>
-	Each <code>Obstruction</code> reuses the same <code>svgPath</code> / text descriptor as the
-	<a href="#svgpath"><code>svgPath</code></a> container variant — the filled region of the path
-	(or rasterized text) marks the blocked area.
+	Each <code>Obstruction</code> uses the same path/text descriptor as the
+	<a href="#svgpath"><code>svgPath</code></a> container; its filled region is blocked.
 </p>
 
 <table>
@@ -419,11 +390,9 @@
 			<td><code>'contain' | 'fill'?</code></td>
 			<td>
 				How the <code>viewBox</code> maps onto a non-square canvas. <code>'contain'</code>
-				(default) keeps the shape's proportions and centers it, leaving open
-				margins; best for discrete obstacles placed with <code>offset</code>/<code>scale</code>.
-				<code>'fill'</code> stretches each axis to fill the canvas at any aspect (no margins);
-				best for canvas-spanning geometry like a maze or nozzle channel where the fluid must
-				be confined edge-to-edge. Path mode only.
+				(default) keeps proportions and centers, leaving margins; use it for discrete obstacles.
+				<code>'fill'</code> stretches each axis edge to edge; use it for canvas-spanning
+				geometry such as a maze or nozzle channel. Path mode only.
 			</td>
 		</tr>
 	</tbody>
@@ -432,8 +401,7 @@
 <pre><code>&lt;Fluid obstructions={LB}[{LB} d: 'M40 0 L60 0 L60 100 L40 100 Z' {RB}]{RB} /&gt;</code></pre>
 
 <p>
-	You can pass several obstructions at once. Use <code>offset</code> and <code>scale</code> to
-	place and size each one independently:
+	Several at once, placed with <code>offset</code> and <code>scale</code>:
 </p>
 
 <pre><code>&lt;Fluid obstructions={LB}[
@@ -444,18 +412,15 @@
 <h3>Union behavior</h3>
 
 <p>
-	All obstructions in the array rasterize into a <strong>single combined mask</strong> — their
-	filled regions union together (overlapping fills accumulate). Cost is constant regardless of how
-	many obstructions you pass: one extra texture sample per fragment.
+	All obstructions rasterize into <strong>one combined mask</strong>. Cost is constant regardless of
+	count: one extra texture sample per fragment.
 </p>
 
 <h3>Orthogonality to containerShape</h3>
 
 <p>
-	Obstructions are fully <strong>independent</strong> from <code>containerShape</code>. They compose
-	with any container — or with no container at all (a full-rectangle maze). The allowed fluid
-	region is <code>container × (1 − obstruction)</code>: where a container says "fluid here" and an
-	obstruction says "blocked here", blocked wins.
+	They compose with any container or none. The allowed region is
+	<code>container × (1 − obstruction)</code>: blocked wins.
 </p>
 
 <pre><code>&lt;Fluid
@@ -475,8 +440,7 @@
 </p>
 
 <p>
-	Note that obstructions are mutually exclusive with <code>distortion</code> mode (they share an
-	internal display texture unit).
+	Obstructions are mutually exclusive with <code>distortion</code> (they share a display texture unit).
 </p>
 
 <hr />
@@ -484,8 +448,7 @@
 <h2>Open Boundaries</h2>
 
 <p>
-	By default, all boundaries are <strong>closed</strong> — fluid bounces off both the canvas edges
-	and the container shape walls. The <code>openBoundary</code> prop changes this behavior:
+	By default the canvas edges and container walls are closed: fluid bounces off them.
 </p>
 
 <pre><code>&lt;Fluid
@@ -494,20 +457,16 @@
 /&gt;</code></pre>
 
 <p>
-	When <code>openBoundary</code> is <code>true</code>, fluid flows freely instead of bouncing. The
-	pressure solve no longer blocks flow at the canvas edges, and the container shape becomes a
-	visual crop rather than a physical wall — dye and velocity are not zeroed outside the shape.
-	The <code>FluidReveal</code> component defaults to <code>openBoundary: true</code> for
-	natural scratch behavior.
+	With <code>openBoundary</code>, the pressure solve no longer blocks flow at the canvas edges, and
+	the container shape becomes a visual crop: dye and velocity are not zeroed outside it.
+	<code>FluidReveal</code> defaults to <code>openBoundary: true</code>.
 </p>
 
 <p>
 	<a href="#obstructions"><code>obstructions</code></a> behave differently from container shapes
-	here: an obstruction is a <strong>physical wall regardless of <code>openBoundary</code></strong>.
-	Velocity and dye are always zeroed inside obstacles, so fluid flows around them whether the
-	boundary is open or closed. Combining <code>openBoundary</code> with obstructions is the natural
-	setup for throughflow scenes (a nozzle, a venturi, flow past a body): fluid enters one side,
-	flows around the obstacles, and vents off the canvas edge instead of recirculating.
+	here: an obstruction stays a <strong>physical wall regardless of <code>openBoundary</code></strong>.
+	Combine the two for throughflow scenes (a nozzle, a venturi, flow past a body), where fluid vents
+	off the canvas edge instead of recirculating.
 </p>
 
 <hr />
@@ -516,18 +475,15 @@
 
 <p>
 	The <code>circle</code>, <code>frame</code>, <code>roundedRect</code>, and <code>annulus</code> types use
-	direct distance formulas in the GLSL shader. They are cheap to compute and produce smooth edges.
+	distance formulas in the shader: cheap, with smooth edges.
 </p>
 
 <p>
-	The <code>svgPath</code> type uses a <strong>mask texture</strong> approach instead. An
-	<code>OffscreenCanvas</code> rasterizes the path or text at the configured
-	<code>maskResolution</code> (default 512px), producing a grayscale alpha mask. This mask is
-	uploaded as a WebGL texture and sampled by the physics shaders to determine which regions contain fluid.
+	<code>svgPath</code> is rasterized on an <code>OffscreenCanvas</code> at
+	<code>maskResolution</code> (default 512 px) into an alpha mask texture sampled by the physics shaders.
 </p>
 
 <p>
-	Random splat spawning uses rejection sampling against a CPU-side copy of the mask data,
-	ensuring splats only appear inside the shape. Increase <code>maskResolution</code> for finer
-	detail on complex paths; decrease it for better performance on simple shapes.
+	Random splats are rejection-sampled against a CPU copy of the mask, so they only spawn inside
+	the shape. Raise <code>maskResolution</code> for detailed paths; lower it for simple shapes.
 </p>

@@ -678,21 +678,21 @@ export const PRESETS: readonly PresetDefinition[] = [
 		id: 'Plasma',
 		name: 'Plasma',
 		category: 'classic',
-		blurb: 'A plasma-inspired visual fluid preset with full-spectrum jets churning at center.',
+		blurb: 'A visual fluid preset of full-spectrum jets churning at the center.',
 		config: PLASMA_CONFIG
 	},
-	{ id: 'InkInWater', name: 'Ink in Water', category: 'classic', blurb: 'India-ink droplets blooming as they sink through dark water.', config: INK_IN_WATER_CONFIG },
+	{ id: 'InkInWater', name: 'Ink in Water', category: 'classic', blurb: 'Ink droplets sinking through dark water.', config: INK_IN_WATER_CONFIG },
 	{ id: 'FrozenSwirl', name: 'Frozen Swirl', category: 'classic', blurb: 'A single icy whirlpool that spins out and freezes in place.', config: FROZEN_SWIRL_CONFIG },
-	{ id: 'Aurora', name: 'Aurora', category: 'classic', blurb: 'Layered green and magenta ribbons glowing like northern lights.', config: AURORA_CONFIG },
-	{ id: 'CircularFluid', name: 'Circular Fluid', category: 'container', blurb: 'Vivid fluid swirling inside a circular container.', config: CIRCULAR_FLUID_CONFIG },
-	{ id: 'FrameFluid', name: 'Frame Fluid', category: 'container', blurb: 'Fluid circulating around a rectangular picture-frame cutout.', config: FRAME_FLUID_CONFIG },
+	{ id: 'Aurora', name: 'Aurora', category: 'classic', blurb: 'Green and magenta ribbons, like northern lights.', config: AURORA_CONFIG },
+	{ id: 'CircularFluid', name: 'Circular Fluid', category: 'container', blurb: 'Fluid swirling inside a circular container.', config: CIRCULAR_FLUID_CONFIG },
+	{ id: 'FrameFluid', name: 'Frame Fluid', category: 'container', blurb: 'Fluid circulating around a rectangular cutout.', config: FRAME_FLUID_CONFIG },
 	{ id: 'AnnularFluid', name: 'Annular Fluid', category: 'container', blurb: 'A ring-vortex orbiting between two concentric circles.', config: ANNULAR_FLUID_CONFIG },
 	{ id: 'SvgPathFluid', name: 'SVG Path Fluid', category: 'container', blurb: 'Fluid confined to an ampersand glyph (text container shape).', config: SVG_PATH_FLUID_CONFIG },
-	{ id: 'Toroidal', name: 'Toroidal', category: 'container', blurb: 'A violent full-spectrum storm circulating in a toroidal ring.', config: TOROIDAL_CONFIG },
+	{ id: 'Toroidal', name: 'Toroidal', category: 'container', blurb: 'Full-spectrum flow circulating in a ring.', config: TOROIDAL_CONFIG },
 	{ id: 'GasFlare', name: 'Gas Flare', category: 'flow', blurb: 'A hot buoyant jet rising from a flare-stack nozzle.', config: GAS_FLARE_CONFIG },
-	{ id: 'Venturi', name: 'Venturi', category: 'flow', blurb: "Bernoulli's principle: flow accelerating through a pinched throat.", config: VENTURI_CONFIG },
+	{ id: 'Venturi', name: 'Venturi', category: 'flow', blurb: 'Flow accelerating through a pinched throat.', config: VENTURI_CONFIG },
 	{ id: 'Karman', name: 'Kármán Vortex Street', category: 'flow', blurb: 'Flow past a cylinder, evoking a von Kármán vortex street.', config: KARMAN_CONFIG },
-	{ id: 'TeslaValve', name: 'Tesla Valve', category: 'flow', blurb: 'Pulsed flame-salt jet through a passive Tesla-valve channel: copper, potassium and sodium emission; cold walls remove heat.', config: TESLA_VALVE_CONFIG, frame: TESLA_VALVE_FRAME }
+	{ id: 'TeslaValve', name: 'Tesla Valve', category: 'flow', blurb: 'A pulsed hot jet through a Tesla-valve channel.', config: TESLA_VALVE_CONFIG, frame: TESLA_VALVE_FRAME }
 ];
 
 /** Lookup by preset id. */

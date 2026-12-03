@@ -52,6 +52,11 @@
 	const valve = TESLA_VALVE_CONFIG.containerShape as { d: string; viewBox: [number, number, number, number] };
 	const channel = $derived(backColor ?? TESLA_VALVE_CONFIG.backColor!);
 	const resolvedWall = $derived(wallColor ?? TESLA_VALVE_FRAME.wallColor);
+	// Outer channel silhouette only (up to the first Z): the six wall islands stay
+	// solid for an enclosing FluidBackground. ponytail: only the exact string
+	// 'transparent' counts as see-through; 'rgba(0,0,0,0)' or '#0000' publish
+	// nothing. Upgrade: resolve via getComputedStyle and test alpha === 0.
+	const outline = $derived(resolvedWall === 'transparent' ? valve.d.slice(0, valve.d.indexOf('Z') + 1) : undefined);
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
 
 	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
@@ -66,7 +71,11 @@
 	{style}
 	data-teslavalve-frame
 >
-	<div class="tv-stage">
+	<div
+		class="tv-stage"
+		data-fluid-exclude-path={outline}
+		data-fluid-exclude-viewbox={outline ? valve.viewBox.join(' ') : undefined}
+	>
 		<svg viewBox={valve.viewBox.join(' ')} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
 			<path d={valve.d} fill="rgb({channel.r} {channel.g} {channel.b})" fill-rule="evenodd" />
 		</svg>

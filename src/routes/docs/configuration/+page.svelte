@@ -9,13 +9,11 @@
 
 <h1>Configuration</h1>
 <p class="subtitle">
-	Full prop reference for <code>FluidConfig</code>. Every field is optional — the engine fills in
-	defaults at construction time. Pass these as props to <code>&lt;Fluid&gt;</code>. Presets expose only their documented common and scene-specific props; their physics recipes are fixed.
+	Every <code>FluidConfig</code> field is optional. Presets accept only a few of these; see <a href="{base}/docs/presets">Presets</a>.
 </p>
 
 <!-- ================================================================ -->
 <h2>Simulation</h2>
-<p>Core physics parameters that control grid resolution, dissipation, and solver behavior.</p>
 
 <table>
 	<thead>
@@ -43,7 +41,7 @@
 			<td><code>densityDissipation</code></td>
 			<td><code>number</code></td>
 			<td><code>1</code></td>
-			<td>How fast dye fades.</td>
+			<td>Dye fade rate.</td>
 		</tr>
 		<tr>
 			<td><code>initialDensityDissipation</code></td>
@@ -61,7 +59,7 @@
 				<td><code>velocityDissipation</code></td>
 				<td><code>number</code></td>
 				<td><code>0.2</code></td>
-				<td>How fast velocity fades.</td>
+				<td>Velocity fade rate.</td>
 			</tr>
 			<tr>
 				<td><code>advectionScheme</code></td>
@@ -115,13 +113,13 @@
 				<td><code>pressure</code></td>
 			<td><code>number</code></td>
 			<td><code>0.8</code></td>
-			<td>Pressure solver weight.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>pressureIterations</code></td>
 			<td><code>number</code></td>
 			<td><code>20</code></td>
-			<td>Pressure solver iterations per frame.</td>
+			<td>Per frame.</td>
 		</tr>
 		<tr>
 			<td><code>autoPerformance</code></td>
@@ -169,7 +167,6 @@
 
 <!-- ================================================================ -->
 <h2>Splats</h2>
-<p>Control how pointer-driven splats are created.</p>
 
 <table>
 	<thead>
@@ -191,7 +188,7 @@
 			<td><code>splatForce</code></td>
 			<td><code>number</code></td>
 			<td><code>6000</code></td>
-			<td>Splat impulse force multiplier.</td>
+			<td>Multiplier for pointer splats.</td>
 		</tr>
 		<tr>
 			<td><code>splatOnHover</code></td>
@@ -216,7 +213,6 @@
 
 <!-- ================================================================ -->
 <h2>Visuals</h2>
-<p>Shading, pointer color cycling, pause, and background.</p>
 
 <table>
 	<thead>
@@ -280,13 +276,13 @@
 			<td><code>backColor</code></td>
 			<td><code>RGB</code></td>
 			<td><code>{'{ r: 0, g: 0, b: 0 }'}</code></td>
-			<td>Background color in 0-255 RGB (CSS-style). Normalized internally before reaching the shader.</td>
+			<td>0–255 RGB.</td>
 		</tr>
 		<tr>
 			<td><code>transparent</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
-			<td>Render with a transparent background.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>minContrast</code></td>
@@ -339,7 +335,6 @@
 	<code>backColor</code> and blue-noise dithered to reduce 8-bit banding.</p>
 
 <h2>Bloom</h2>
-<p>Post-processing glow effect.</p>
 
 <table>
 	<thead>
@@ -355,44 +350,43 @@
 			<td><code>bloom</code></td>
 			<td><code>boolean</code></td>
 			<td><code>true</code></td>
-			<td>Enable bloom effect.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>bloomIterations</code></td>
 			<td><code>number</code></td>
 			<td><code>8</code></td>
-			<td>Bloom blur iterations.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>bloomResolution</code></td>
 			<td><code>number</code></td>
 			<td><code>256</code></td>
-			<td>Bloom framebuffer resolution.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>bloomIntensity</code></td>
 			<td><code>number</code></td>
 			<td><code>0.8</code></td>
-			<td>Bloom intensity multiplier.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>bloomThreshold</code></td>
 			<td><code>number</code></td>
 			<td><code>0.6</code></td>
-			<td>Brightness (max channel) threshold for bloom.</td>
+			<td>Threshold on the brightest channel.</td>
 		</tr>
 		<tr>
 			<td><code>bloomSoftKnee</code></td>
 			<td><code>number</code></td>
 			<td><code>0.7</code></td>
-			<td>Bloom soft-knee curve.</td>
+			<td></td>
 		</tr>
 	</tbody>
 </table>
 
 <!-- ================================================================ -->
 <h2>Sunrays</h2>
-<p>Volumetric light ray effect.</p>
 
 <table>
 	<thead>
@@ -408,26 +402,26 @@
 			<td><code>sunrays</code></td>
 			<td><code>boolean</code></td>
 			<td><code>true</code></td>
-			<td>Enable sunrays effect.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>sunraysResolution</code></td>
 			<td><code>number</code></td>
 			<td><code>196</code></td>
-			<td>Sunrays framebuffer resolution.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>sunraysWeight</code></td>
 			<td><code>number</code></td>
 			<td><code>1</code></td>
-			<td>Sunrays intensity weight.</td>
+			<td></td>
 		</tr>
 	</tbody>
 </table>
 
 <!-- ================================================================ -->
 <h2>Initial Splats</h2>
-<p>Splats created once at engine construction. These are construct-only — changing them at runtime has no effect.
+<p>Construct-only: changing these at runtime has no effect.
 	<code>initialSplatCount</code>, <code>initialSplatCountMin</code>, and <code>initialSplatCountMax</code> are clamped to 0–64.</p>
 
 <table>
@@ -444,24 +438,24 @@
 			<td><code>initialSplatCountMin</code></td>
 			<td><code>number</code></td>
 			<td><code>5</code></td>
-			<td>Minimum number of initial random splats.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>initialSplatCountMax</code></td>
 			<td><code>number</code></td>
 			<td><code>25</code></td>
-			<td>Maximum number of initial random splats.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>initialSplatCount</code></td>
 			<td><code>number | undefined</code></td>
 			<td>—</td>
-			<td>Exact initial splat count. Overrides min/max when set.</td>
+			<td>Overrides min/max.</td>
 		</tr>
 		<tr>
 			<td><code>seed</code></td>
 			<td><code>number</code></td>
-			<td>auto-generated</td>
+			<td>random per mount</td>
 			<td>32-bit unsigned integer seed for the deterministic PRNG. Reused across resizes for consistent patterns.</td>
 		</tr>
 		<tr>
@@ -480,7 +474,7 @@
 			<td><code>maxPixelRatio</code></td>
 			<td><code>number | null</code></td>
 			<td><code>null</code></td>
-			<td>Component drawing-buffer DPR cap. The default, <code>null</code>, uses the native device pixel ratio; pass a number such as <code>2</code> to cap physical pixels on DPR 3+ screens. Texture allocation caps use physical pixels, while small-canvas quality tiers use CSS pixels, so DPR alone does not disable or enable effects. Construct-only.</td>
+			<td>Component prop, not a <code>FluidConfig</code> field (<code>FluidEngine</code> ignores it). Drawing-buffer DPR cap. The default, <code>null</code>, uses the native device pixel ratio; pass a number such as <code>2</code> to cap physical pixels on DPR 3+ screens. Texture allocation caps use physical pixels, while small-canvas quality tiers use CSS pixels, so DPR alone does not disable or enable effects. Construct-only.</td>
 		</tr>
 	</tbody>
 </table>
@@ -488,8 +482,7 @@
 <!-- ================================================================ -->
 <h2>Automatic Splats</h2>
 <p>
-	Automatic splat generation for ambient motion without pointer input.
-	Think of it as a timer that injects small bursts of dye and velocity.
+	Timed bursts of dye and velocity, independent of pointer input.
 </p>
 
 <table>
@@ -506,31 +499,31 @@
 			<td><code>autoSplatRate</code></td>
 			<td><code>number</code></td>
 			<td><code>0</code></td>
-			<td>Automatic burst rate in splats per second. 0 = disabled.</td>
+			<td>Bursts per second. 0 = off.</td>
 		</tr>
 		<tr>
 			<td><code>autoSplatCount</code></td>
 			<td><code>number</code></td>
 			<td><code>1</code></td>
-			<td>Number of splats emitted each automatic burst. Clamped to 0–16.</td>
+			<td>Splats per burst. Clamped to 0–16.</td>
 		</tr>
 		<tr>
 			<td><code>autoSplatColor</code></td>
 			<td><code>RGB | null</code></td>
 			<td><code>null</code></td>
-			<td>Fixed color for automatic splats (0-1 linear range). <code>null</code> = fresh random color per splat.</td>
+			<td>0–1 linear. <code>null</code> = random color per splat.</td>
 		</tr>
 		<tr>
 			<td><code>autoSplatVelocityX</code></td>
 			<td><code>number</code></td>
 			<td><code>0</code></td>
-			<td>X velocity for automatic splats (raw, not scaled by <code>splatForce</code>). Ignored when <code>autoSplatSwirl</code> is nonzero.</td>
+			<td>Raw, not scaled by <code>splatForce</code>. Ignored when <code>autoSplatSwirl</code> is nonzero.</td>
 		</tr>
 		<tr>
 			<td><code>autoSplatVelocityY</code></td>
 			<td><code>number</code></td>
 			<td><code>0</code></td>
-			<td>Y velocity for automatic splats (raw). Negative = downward in DOM. Ignored when <code>autoSplatSwirl</code> is nonzero.</td>
+			<td>Raw. Negative = downward. Ignored when <code>autoSplatSwirl</code> is nonzero.</td>
 		</tr>
 		<tr>
 			<td><code>autoSplatCenterX</code></td>
@@ -554,7 +547,7 @@
 			<td><code>autoSplatSwirl</code></td>
 			<td><code>number</code></td>
 			<td><code>0</code></td>
-			<td>Orbital velocity around the container/canvas center. Positive = counter-clockwise; negative = clockwise.</td>
+			<td>Orbital velocity around the container center (canvas center for <code>svgPath</code> or no container). Positive = counter-clockwise.</td>
 		</tr>
 		<tr>
 			<td><code>autoSplatBandHeight</code></td>
@@ -573,7 +566,7 @@
 
 <!-- ================================================================ -->
 <h2>Container</h2>
-<p>Confine the simulation to a geometric shape. The boundary is physically enforced, not just a visual clip.</p>
+<p>The boundary is a physical wall, not a visual clip.</p>
 
 <table>
 	<thead>
@@ -589,21 +582,21 @@
 			<td><code>containerShape</code></td>
 			<td><code>ContainerShape | null</code></td>
 			<td><code>null</code></td>
-			<td>Shape constraint for the fluid. Supports <code>circle</code>, <code>frame</code>, <code>roundedRect</code>, <code>annulus</code>, and <code>svgPath</code>. <code>null</code> = full rectangle.</td>
+			<td><code>circle</code>, <code>frame</code>, <code>roundedRect</code>, <code>annulus</code> or <code>svgPath</code>; see <a href="{base}/docs/shapes">Container Shapes</a>. <code>null</code> = full rectangle.</td>
 		</tr>
 		<tr>
 			<td><code>openBoundary</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
-			<td>When true, fluid flows freely at boundaries instead of bouncing back. Shape becomes a visual crop, not a physical wall.</td>
+			<td>Fluid leaves through the edges instead of bouncing; the shape becomes a visual crop, not a wall.</td>
 		</tr>
 	</tbody>
 </table>
 
 <!-- ================================================================ -->
 <h2>Glass</h2>
-<p>Simulates a glass vessel effect with refraction and specular highlights. Requires a <code>containerShape</code>.</p>
-<p>On WebGL2 with a mask distance field, <code>svgPath</code> gets a channel-shaped glass cover: a flat center, beveled interior edges, chromatic refraction, and fixed upper-left skylight reflections visible even over dark fluid. Refraction stays inside the path; exterior walls remain uncovered. <code>glassThickness</code> sets bevel width as a fraction of mask height. This is display-only; it does not change fluid fields. Analytic shapes retain their existing vessel/rim models; WebGL1 or devices without a mask distance field retain the narrow coverage-mask rim.</p>
+<p>Display-only glass over the container. Requires a <code>containerShape</code>.</p>
+<p>On WebGL2 with a mask distance field, <code>svgPath</code> gets a channel-shaped glass cover: a flat center, beveled interior edges, chromatic refraction, and fixed upper-left skylight reflections visible even over dark fluid. Refraction stays inside the path; exterior walls remain uncovered. <code>glassThickness</code> sets bevel width as a fraction of mask height. Analytic shapes retain their existing vessel/rim models; WebGL1 or devices without a mask distance field retain the narrow coverage-mask rim.</p>
 
 <table>
 	<thead>
@@ -619,19 +612,19 @@
 			<td><code>glass</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
-			<td>Enable glass vessel post-processing. Ignored when <code>containerShape</code> is null.</td>
+			<td>Ignored when <code>containerShape</code> is null.</td>
 		</tr>
 		<tr>
 			<td><code>glassThickness</code></td>
 			<td><code>number</code></td>
 			<td><code>0.04</code></td>
-			<td>Display-only glass control: boundary refraction-band width for non-circle shapes, rim optics for circles, and bevel width relative to mask height for SVG covers. Does not define simulated fluid depth or physical vessel wall thickness.</td>
+			<td>Boundary refraction-band width for non-circle shapes, rim optics for circles, and bevel width relative to mask height for SVG covers. Does not define simulated fluid depth or physical vessel wall thickness.</td>
 		</tr>
 		<tr>
 			<td><code>glassRefraction</code></td>
 			<td><code>number</code></td>
 			<td><code>0.4</code></td>
-			<td>Refraction strength, 0-1. Mapped internally to IOR 1.0-2.0.</td>
+			<td>0–1, mapped to IOR 1.0–2.0.</td>
 		</tr>
 		<tr>
 			<td><code>glassReflectivity</code></td>
@@ -643,14 +636,14 @@
 			<td><code>glassChromatic</code></td>
 			<td><code>number</code></td>
 			<td><code>0.15</code></td>
-			<td>Chromatic aberration strength, 0-1. Splits refraction into R/G/B for prismatic fringes.</td>
+			<td>Chromatic aberration, 0–1.</td>
 		</tr>
 	</tbody>
 </table>
 
 <!-- ================================================================ -->
 <h2>Reveal</h2>
-<p>Dye acts as an opacity mask — scratch to reveal content behind. Colors are in 0-1 linear range.</p>
+<p>Dye becomes an opacity mask. Colors are 0–1 linear.</p>
 
 <table>
 	<thead>
@@ -666,7 +659,7 @@
 			<td><code>reveal</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
-			<td>Enable reveal mode. Dye becomes a transparency mask with iridescent fringes.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>revealSensitivity</code></td>
@@ -684,26 +677,26 @@
 			<td><code>revealCoverColor</code></td>
 			<td><code>RGB</code></td>
 			<td><code>{'{ r: 1, g: 1, b: 1 }'}</code></td>
-			<td>Cover layer color (0-1 linear). Visible before scratching.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>revealAccentColor</code></td>
 			<td><code>RGB</code></td>
 			<td><code>{'{ r: 0.05, g: 0.16, b: 0.32 }'}</code></td>
-			<td>Fringe accent color (0-1 linear). Shown between cover and revealed content.</td>
+			<td>Inner fringe, between cover and revealed content.</td>
 		</tr>
 		<tr>
 			<td><code>revealFringeColor</code></td>
 			<td><code>RGB</code></td>
 			<td><code>{'{ r: 0.6, g: 0.7, b: 0.85 }'}</code></td>
-			<td>Outer fringe color (0-1 linear). Creates a two-tone fringe: cover → fringe → accent → transparent.</td>
+			<td>Outer fringe. Order: cover → fringe → accent → transparent.</td>
 		</tr>
 	</tbody>
 </table>
 
 <!-- ================================================================ -->
 <h2>Distortion</h2>
-<p>Fluid field warps an underlying image like liquid glass. Mutually exclusive with <code>reveal</code>.</p>
+<p>Fluid warps an image. Mutually exclusive with <code>reveal</code>.</p>
 
 <table>
 	<thead>
@@ -719,7 +712,7 @@
 			<td><code>distortion</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
-			<td>Enable distortion mode. Cursor movement ripples and warps the image; see <code>distortionField</code> for how.</td>
+			<td></td>
 		</tr>
 		<tr>
 			<td><code>distortionPower</code></td>
@@ -737,38 +730,38 @@
 			<td><code>distortionImageUrl</code></td>
 			<td><code>string</code></td>
 			<td>—</td>
-			<td>URL of the image to distort. Required when <code>distortion</code> is true. Loaded asynchronously.</td>
+			<td>Required when <code>distortion</code> is true. Loaded asynchronously.</td>
 		</tr>
 		<tr>
 			<td><code>distortionFit</code></td>
 			<td><code>'cover' | 'contain'</code></td>
 			<td><code>'cover'</code></td>
-			<td>How the image fits the canvas. <code>'cover'</code> fills and crops, <code>'contain'</code> fits within.</td>
+			<td><code>'cover'</code> fills and crops; <code>'contain'</code> fits within.</td>
 		</tr>
 		<tr>
 			<td><code>distortionScale</code></td>
 			<td><code>number</code></td>
 			<td><code>1.0</code></td>
-			<td>Image scale factor. Values &gt; 1 zoom out, &lt; 1 zoom in.</td>
+			<td>&gt; 1 zooms out, &lt; 1 zooms in.</td>
 		</tr>
 		<tr>
 			<td><code>distortionBleedX</code></td>
 			<td><code>number</code></td>
 			<td><code>0</code></td>
-			<td>Horizontal bleed fraction (0-0.5). Canvas extends invisibly beyond visible area to prevent edge bounce.</td>
+			<td>Fraction 0–0.5 the canvas extends past the visible area, to prevent edge bounce.</td>
 		</tr>
 		<tr>
 			<td><code>distortionBleedY</code></td>
 			<td><code>number</code></td>
 			<td><code>0</code></td>
-			<td>Vertical bleed fraction (0-0.5). See <code>distortionBleedX</code>.</td>
+			<td>See <code>distortionBleedX</code>.</td>
 		</tr>
 	</tbody>
 </table>
 
 <!-- ================================================================ -->
 <h2>Sticky</h2>
-<p>Dye clings to a mask region by modulating physics. Composable with container shapes, bloom, sunrays, and glass. Mutually exclusive with reveal and distortion.</p>
+<p>Dye clings to a mask region. Combines with container shapes, bloom, sunrays and glass; mutually exclusive with reveal and distortion.</p>
 
 <table>
 	<thead>
@@ -784,38 +777,38 @@
 			<td><code>sticky</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
-			<td>Enable sticky mode. Triggers mask texture rebuild.</td>
+			<td>Toggling rebuilds the mask texture.</td>
 		</tr>
 		<tr>
 			<td><code>stickyMask</code></td>
 			<td><code>StickyMask</code></td>
 			<td>—</td>
-			<td>Mask shape that dye sticks to. Supports text, SVG paths, or both. Required when <code>sticky</code> is true.</td>
+			<td>Text and/or SVG path. Required when <code>sticky</code> is true.</td>
 		</tr>
 		<tr>
 			<td><code>stickyStrength</code></td>
 			<td><code>number</code></td>
 			<td><code>0.9</code></td>
-			<td>How strongly dissipation is reduced on the mask, 0-1. 1 = dye never fades on mask.</td>
+			<td>0–1. 1 = dye never fades on the mask.</td>
 		</tr>
 		<tr>
 			<td><code>stickyPressure</code></td>
 			<td><code>number</code></td>
 			<td><code>0.15</code></td>
-			<td>Artificial pressure on the mask to push fluid around the shape.</td>
+			<td>Pushes fluid around the shape.</td>
 		</tr>
 		<tr>
 			<td><code>stickyAmplify</code></td>
 			<td><code>number</code></td>
 			<td><code>0.3</code></td>
-			<td>Splat intensity multiplier on the mask region. Higher = more dye deposited.</td>
+			<td>Splat intensity multiplier on the mask.</td>
 		</tr>
 	</tbody>
 </table>
 
 <!-- ================================================================ -->
 <h2>Obstructions</h2>
-<p>Interior obstacles the fluid flows around — the inverse of <code>containerShape</code>, and orthogonal to it. See the <a href="{base}/docs/shapes#obstructions">Container Shapes</a> page for the <code>Obstruction</code> descriptor and behavior.</p>
+<p>Interior obstacles, independent of <code>containerShape</code>. Descriptor: <a href="{base}/docs/shapes#obstructions">Container Shapes</a>.</p>
 
 <table>
 	<thead>
@@ -831,13 +824,13 @@
 			<td><code>obstructions</code></td>
 			<td><code>ReadonlyArray&lt;Obstruction&gt;</code></td>
 			<td><code>undefined</code></td>
-			<td>Interior obstacles the fluid flows around. Union into one combined mask; allowed region is <code>container × (1 − obstruction)</code>. Changing it rebuilds the obstruction mask texture and recompiles the display shader. Mutually exclusive with <code>distortion</code>.</td>
+			<td>Union into one combined mask; allowed region is <code>container × (1 − obstruction)</code>. Changing it rebuilds the obstruction mask texture and recompiles the display shader. Mutually exclusive with <code>distortion</code>.</td>
 		</tr>
 		<tr>
 			<td><code>obstructionColor</code></td>
 			<td><code>RGB | null</code></td>
 			<td><code>null</code></td>
-			<td>Fill color painted over obstruction footprints in the display pass, in 0–255 RGB (same convention as <code>backColor</code>). Makes solid bodies read as visible objects instead of background-colored silhouettes (e.g. the Karman cylinder). Anti-aliased edges from the rasterized mask. <code>null</code> keeps the silhouette. Presence toggles a display keyword; the value itself is a per-frame uniform.</td>
+			<td>Fill painted over obstruction footprints, 0–255 RGB. <code>null</code> leaves them background-coloured. Setting or clearing it recompiles the display shader; changing the value is hot.</td>
 		</tr>
 	</tbody>
 </table>
@@ -845,9 +838,8 @@
 <!-- ================================================================ -->
 <h2>Flow scene</h2>
 <p>
-	<code>flow</code> is the higher-level API for believable fixed or semi-fixed scenes. It keeps
-	the splat API available, but lets presets describe persistent inlets, edge-drain outlets, scalar fields,
-	body forces, prescribed fields, and field-aware visualization directly.
+	<code>flow</code> describes persistent inlets, edge-drain outlets, scalar fields, body forces,
+	prescribed fields and field visualization. Splats keep working alongside it.
 </p>
 
 <table>
@@ -864,7 +856,7 @@
 			<td><code>flow</code></td>
 			<td><code>FlowConfig | null</code></td>
 			<td><code>undefined</code></td>
-			<td>Additive flow-scene controls. <code>mode</code> may be <code>'live'</code>, <code>'prescribed'</code>, or <code>'hybrid'</code>. Supports <code>sources</code>, edge-drain <code>outlets</code>, <code>scalarFields</code>, <code>forces</code>, <code>prescribed</code>, and <code>visualization</code>. <code>flow.boundary</code> overrides individual edges; <code>openBoundary</code> is the fallback. <code>reveal</code> and <code>distortion</code> remain authoritative display modes.</td>
+			<td><code>mode</code> may be <code>'live'</code>, <code>'prescribed'</code>, or <code>'hybrid'</code>. Supports <code>sources</code>, edge-drain <code>outlets</code>, <code>scalarFields</code>, <code>forces</code>, <code>prescribed</code>, and <code>visualization</code>. <code>flow.boundary</code> overrides individual edges; <code>openBoundary</code> is the fallback. <code>reveal</code> and <code>distortion</code> remain authoritative display modes.</td>
 		</tr>
 	</tbody>
 </table>
@@ -943,14 +935,12 @@
 	previous value is kept.
 </p>
 <p>
-	When props change at runtime, <code>setConfig()</code> classifies each field into one of four update categories
-	that determine how the change takes effect:
+	Runtime prop changes go through <code>setConfig()</code>, which sorts each field into one of four categories:
 </p>
 
 <h3>Hot-updatable</h3>
 <p>
-	Written directly to the internal config object and picked up on the next simulation frame.
-	Zero overhead. Most numeric props live here: <code>densityDissipation</code>,
+	Picked up on the next frame at no cost: <code>densityDissipation</code>,
 		<code>velocityDissipation</code>, <code>maxTimeStep</code>, <code>substeps</code>,
 		<code>viscosity</code>, <code>viscosityIterations</code>, <code>wallFriction</code>,
 		<code>wallFrictionWidth</code>, <code>pressure</code>, <code>curl</code>,
@@ -966,8 +956,7 @@
 
 <h3>Recompiles the display shader</h3>
 <p>
-	Triggers a display shader recompile (~1 ms). Applies to feature toggles that change which
-	GLSL code paths are active: <code>shading</code>, <code>bloom</code>, <code>sunrays</code>,
+	Recompiles the display shader (~1 ms): <code>shading</code>, <code>bloom</code>, <code>sunrays</code>,
 	<code>reveal</code>, <code>distortion</code>, <code>distortionField</code>, <code>toneMapping</code>,
 	<code>minContrast</code>/<code>contrastMode</code>, <code>obstructionColor</code> presence,
 	<code>specular</code> or <code>refraction</code> crossing 0, and field visualization inside
@@ -976,7 +965,7 @@
 
 <h3>Rebuilds render targets</h3>
 <p>
-	Reallocates render targets. Applies to resolution fields: <code>simResolution</code>,
+	Reallocates render targets: <code>simResolution</code>,
 	<code>dyeResolution</code>, <code>bloomResolution</code>, <code>bloomIterations</code>,
 	and <code>sunraysResolution</code>. Also triggered by <code>containerShape</code> changes
 	(mask texture rebuild), <code>obstructions</code> changes (obstruction mask rebuild +
@@ -986,8 +975,7 @@
 
 <h3>Construct-only</h3>
 <p>
-	Ignored by <code>setConfig()</code> after construction. These values are consumed once when the
-	engine is created: <code>seed</code>, <code>initialSplatCountMin</code>,
+	Ignored by <code>setConfig()</code> after construction: <code>seed</code>, <code>initialSplatCountMin</code>,
 	<code>initialSplatCountMax</code>, <code>initialSplatCount</code>, <code>presetSplats</code>,
 	<code>requireHardwareAcceleration</code>, <code>maxPixelRatio</code>, and <code>advectionScheme</code>.
 </p>
