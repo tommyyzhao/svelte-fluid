@@ -502,6 +502,10 @@
 		font-size: 0.78rem;
 		white-space: nowrap;
 	}
+	/* Long string unions ('a' | 'b' | …) in the description column wrap between members. */
+	.docs-content :global(td:last-child code) {
+		white-space: normal;
+	}
 
 	.docs-content :global(ul),
 	.docs-content :global(ol) {
