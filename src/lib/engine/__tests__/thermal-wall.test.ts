@@ -218,9 +218,10 @@ describe('thermal conservative mask traversal (CPU production GLSL bodies; not G
 		expect(t.reads()).toBe(0);
 		const s = S.thermalAdvectionShader;
 		expect(s).toContain('reachable = segmentClear(vUv, vUv + disp)');
-		expect(s).toContain('if (!reachable) value = texture2D(uSource,vUv)');
+		expect(s).toContain('reachable && total > 0.000001');
 		expect(s).toContain('clear = clear && segmentClear(vUv,reverseCoord)');
 		expect(s).toContain('w *= donors');
+		expect(s).toContain('uClearanceSdf');
 		const loop =
 			/for \(int i = 1; i <= 256; i\+\+\) \{[\s\S]*?coord = candidate;/;
 		expect(s.match(loop)?.[0]?.replace(/\s+/g, '')).toBe(

@@ -33,6 +33,16 @@ export const baseVertexShader: string = `
     }
 `;
 
+export const baseVertexShader300: string = `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec2 aPosition;
+    out vec2 vUv;
+    void main () {
+        vUv = aPosition * 0.5 + 0.5;
+        gl_Position = vec4(aPosition, 0.0, 1.0);
+    }
+`;
+
 export const blurVertexShader: string = `
     precision highp float;
 
@@ -1804,6 +1814,8 @@ ${inlineMaskGLSL}
         return mix(mix(texture2D(source,base),texture2D(source,base+vec2(size.x,0.0)),f.x),mix(texture2D(source,base+vec2(0.0,size.y)),texture2D(source,base+size),f.x),f.y);
     }
     uniform vec2 uSolidMaskSize;
+    uniform sampler2D uClearanceSdf;
+    uniform float uHasClearanceSdf;
     bool maskCellClear(float x, float y) {
         if (x < 0.0 || y < 0.0 || x >= uSolidMaskSize.x || y >= uSolidMaskSize.y) return true;
         return texture2D(uSolidMask, (vec2(x, y) + 0.5) / uSolidMaskSize).r < 0.5;
@@ -1867,28 +1879,61 @@ ${inlineMaskGLSL}
         return segmentClear(departure, uv) ? 1.0 : 0.0;
     }
     void main () {
+        bool allThermal = uThermalChannels.r > 0.5 && uThermalChannels.g > 0.5 && uThermalChannels.b > 0.5 && uThermalChannels.a > 0.5;
+        if (solidAt(vUv) > 0.5) {
+            if (allThermal) {
+                gl_FragColor = vec4(0.0);
+                return;
+            }
+    #ifdef MANUAL_FILTERING
+            vec2 sCoord = vUv - dt * thermalBilerp(uVelocity, vUv, uVelocityTexel).xy * uVelocityTexel;
+            vec4 sSource = thermalBilerp(uSource, sCoord, texelSize);
+    #else
+            vec2 sCoord = vUv - dt * texture2D(uVelocity, vUv).xy * uVelocityTexel;
+            vec4 sSource = texture2D(uSource, sCoord);
+    #endif
+            vec4 sLegacy = clamp(sSource / (vec4(1.0) + dt * dissipationVector), -1000.0, 1000.0) * inlineMaskValue(vUv);
+            if (uHeightCeiling > 0.0) sLegacy.a = clamp(sLegacy.a, 0.0, uHeightCeiling);
+            gl_FragColor = mix(sLegacy, vec4(0.0), uThermalChannels);
+            return;
+        }
     #ifdef MANUAL_FILTERING
         vec2 coord = vUv - dt * thermalBilerp(uVelocity, vUv, uVelocityTexel).xy * uVelocityTexel;
-        vec4 source = thermalBilerp(uSource, coord, texelSize);
     #else
         vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * uVelocityTexel;
-        vec4 source = texture2D(uSource, coord);
     #endif
-        vec4 legacy = clamp(source / (vec4(1.0) + dt * dissipationVector), -1000.0, 1000.0) * inlineMaskValue(vUv);
-        if (uHeightCeiling > 0.0) legacy.a = clamp(legacy.a, 0.0, uHeightCeiling);
-        if (solidAt(vUv) > 0.5) {
-            gl_FragColor = mix(legacy, vec4(0.0), uThermalChannels);
-            return;
+        vec4 legacy = vec4(0.0);
+        if (!allThermal) {
+    #ifdef MANUAL_FILTERING
+            vec4 source = thermalBilerp(uSource, coord, texelSize);
+    #else
+            vec4 source = texture2D(uSource, coord);
+    #endif
+            legacy = clamp(source / (vec4(1.0) + dt * dissipationVector), -1000.0, 1000.0) * inlineMaskValue(vUv);
+            if (uHeightCeiling > 0.0) legacy.a = clamp(legacy.a, 0.0, uHeightCeiling);
         }
         vec2 disp = coord - vUv;
         float cells = ceil(max(abs(disp.x / texelSize.x), abs(disp.y / texelSize.y)) * 2.0);
         // Preserve the scalar-distance cap; collision safety uses the actual mask grid.
         float probes = min(cells, 256.0);
         if (cells > 256.0) disp *= 256.0 / cells;
+        bool interiorClear = false;
+        if (uHasClearanceSdf > 0.5 && cells <= 256.0) {
+            vec2 absDisp = abs(disp);
+            vec2 marginUv = absDisp + texelSize * 1.5;
+            if (vUv.x > marginUv.x && vUv.x < 1.0 - marginUv.x && vUv.y > marginUv.y && vUv.y < 1.0 - marginUv.y) {
+                vec2 reachMask = (absDisp + texelSize) * uSolidMaskSize;
+                float maxReach = length(reachMask) + 4.0;
+                float sdfDist = -texture2D(uClearanceSdf, vec2(vUv.x, 1.0 - vUv.y)).r;
+                interiorClear = sdfDist > maxReach;
+            }
+        }
         coord = vUv;
         bool forwardClear = cells <= 256.0;
         bool reachable = true;
-        if (uHasSolidMask > 0.5) {
+        if (interiorClear) {
+            coord = vUv + disp;
+        } else if (uHasSolidMask > 0.5) {
             reachable = segmentClear(vUv, vUv + disp);
             forwardClear = forwardClear && reachable;
             if (reachable) coord = vUv + disp;
@@ -1909,15 +1954,14 @@ ${inlineMaskGLSL}
         vec2 c = a + vec2(0.0, texelSize.y);
         vec2 d = a + texelSize;
         vec4 w = vec4((1.0-f.x)*(1.0-f.y), f.x*(1.0-f.y), (1.0-f.x)*f.y, f.x*f.y);
-        vec4 donors = vec4(
+        vec4 donors = interiorClear ? vec4(1.0) : vec4(
             w.x > 0.0 || uHasSolidMask < 0.5 ? donorWeight(a,coord) : 1.0,
             w.y > 0.0 || uHasSolidMask < 0.5 ? donorWeight(b,coord) : 1.0,
             w.z > 0.0 || uHasSolidMask < 0.5 ? donorWeight(c,coord) : 1.0,
             w.w > 0.0 || uHasSolidMask < 0.5 ? donorWeight(d,coord) : 1.0);
         w *= donors;
         float total = dot(w, vec4(1.0));
-        vec4 value = total > 0.000001 ? (w.x*texture2D(uSource,a) + w.y*texture2D(uSource,b) + w.z*texture2D(uSource,c) + w.w*texture2D(uSource,d))/total : texture2D(uSource,vUv);
-        if (!reachable) value = texture2D(uSource,vUv);
+        vec4 value;
         if (uCorrection > 0.5) {
             vec2 reverseCoord = vUv - disp;
             vec2 rs = reverseCoord / texelSize - 0.5;
@@ -1927,31 +1971,270 @@ ${inlineMaskGLSL}
             vec2 rx = ra + vec2(texelSize.x,0.0);
             vec2 ry = ra + vec2(0.0,texelSize.y);
             vec2 rd = ra + texelSize;
-            bool clear = forwardClear && all(greaterThan(donors,vec4(0.5))) && total > 0.99999;
-            if (uHasSolidMask > 0.5) {
-                clear = clear && segmentClear(vUv,reverseCoord);
-                if ((1.0-rf.x)*(1.0-rf.y) > 0.0) clear = clear && donorWeight(ra,reverseCoord) > 0.5;
-                if (rf.x*(1.0-rf.y) > 0.0) clear = clear && donorWeight(rx,reverseCoord) > 0.5;
-                if ((1.0-rf.x)*rf.y > 0.0) clear = clear && donorWeight(ry,reverseCoord) > 0.5;
-                if (rf.x*rf.y > 0.0) clear = clear && donorWeight(rd,reverseCoord) > 0.5;
-            } else {
-                clear = clear && donorWeight(ra,reverseCoord) > 0.5 && donorWeight(rx,reverseCoord) > 0.5 && donorWeight(ry,reverseCoord) > 0.5 && donorWeight(rd,reverseCoord) > 0.5;
-                float traceCells = ceil(max(abs(disp.x/texelSize.x),abs(disp.y/texelSize.y))*2.0);
-                for (int j = 1; j <= 256; j++) {
-                    if (float(j) > traceCells) break;
-                    vec2 probe = vUv - disp * float(j)/max(traceCells,1.0);
-                    if (inside(probe) < 0.5 || solidAt(probe) > 0.5) clear = false;
+            bool clear = interiorClear;
+            if (!clear) {
+                clear = forwardClear && all(greaterThan(donors,vec4(0.5))) && total > 0.99999;
+                if (clear) {
+                    if (uHasSolidMask > 0.5) {
+                        clear = clear && segmentClear(vUv,reverseCoord);
+                        if (clear && (1.0-rf.x)*(1.0-rf.y) > 0.0) clear = clear && donorWeight(ra,reverseCoord) > 0.5;
+                        if (clear && rf.x*(1.0-rf.y) > 0.0) clear = clear && donorWeight(rx,reverseCoord) > 0.5;
+                        if (clear && (1.0-rf.x)*rf.y > 0.0) clear = clear && donorWeight(ry,reverseCoord) > 0.5;
+                        if (clear && rf.x*rf.y > 0.0) clear = clear && donorWeight(rd,reverseCoord) > 0.5;
+                    } else {
+                        clear = clear && donorWeight(ra,reverseCoord) > 0.5 && donorWeight(rx,reverseCoord) > 0.5 && donorWeight(ry,reverseCoord) > 0.5 && donorWeight(rd,reverseCoord) > 0.5;
+                        float traceCells = ceil(max(abs(disp.x/texelSize.x),abs(disp.y/texelSize.y))*2.0);
+                        for (int j = 1; j <= 256; j++) {
+                            if (float(j) > traceCells) break;
+                            vec2 probe = vUv - disp * float(j)/max(traceCells,1.0);
+                            if (inside(probe) < 0.5 || solidAt(probe) > 0.5) clear = false;
+                        }
+                    }
                 }
             }
             vec4 phiHat = texture2D(uPhiHat,vUv);
-            vec4 phiBar = mix(mix(texture2D(uPhiHat,ra),texture2D(uPhiHat,rx),rf.x),mix(texture2D(uPhiHat,ry),texture2D(uPhiHat,rd),rf.x),rf.y);
-            vec4 corrected = phiHat + 0.5*(texture2D(uSource,vUv)-phiBar);
-            vec4 lo = min(min(texture2D(uSource,a),texture2D(uSource,b)),min(texture2D(uSource,c),texture2D(uSource,d)));
-            vec4 hi = max(max(texture2D(uSource,a),texture2D(uSource,b)),max(texture2D(uSource,c),texture2D(uSource,d)));
-            value = clear ? clamp(corrected,lo,hi) : phiHat;
+            if (clear) {
+                vec4 phiBar = mix(mix(texture2D(uPhiHat,ra),texture2D(uPhiHat,rx),rf.x),mix(texture2D(uPhiHat,ry),texture2D(uPhiHat,rd),rf.x),rf.y);
+                vec4 corrected = phiHat + 0.5*(texture2D(uSource,vUv)-phiBar);
+                vec4 sa = texture2D(uSource,a);
+                vec4 sb = texture2D(uSource,b);
+                vec4 sc = texture2D(uSource,c);
+                vec4 sd = texture2D(uSource,d);
+                vec4 lo = min(min(sa,sb),min(sc,sd));
+                vec4 hi = max(max(sa,sb),max(sc,sd));
+                value = clamp(corrected,lo,hi);
+            } else {
+                value = phiHat;
+            }
+        } else {
+            value = reachable && total > 0.000001
+                ? (w.x*texture2D(uSource,a) + w.y*texture2D(uSource,b) + w.z*texture2D(uSource,c) + w.w*texture2D(uSource,d))/total
+                : texture2D(uSource,vUv);
         }
         value /= vec4(1.0) + dt * dissipationVector;
-        gl_FragColor = mix(legacy, value, uThermalChannels);
+        gl_FragColor = allThermal ? value : mix(legacy, value, uThermalChannels);
+    }
+`;
+
+/**
+ * WebGL2 MRT thermal advection: advects concentration dye and thermal scalar
+ * simultaneously in one pass (2 passes total with MacCormack instead of 4),
+ * sharing the velocity backtrace, clearance-SDF check, and mask DDA raymarch.
+ */
+export const thermalAdvectionMrtShader: string = `#version 300 es
+    precision highp float;
+    precision highp sampler2D;
+
+    in vec2 vUv;
+    layout(location = 0) out vec4 outDye;
+    layout(location = 1) out vec4 outScalar;
+
+    uniform sampler2D uVelocity;
+    uniform sampler2D uDye;
+    uniform sampler2D uScalar;
+    uniform sampler2D uDyePhiHat;
+    uniform sampler2D uScalarPhiHat;
+    uniform sampler2D uClearanceSdf;
+    uniform float uHasClearanceSdf;
+    uniform vec2 uSolidMaskSize;
+    uniform vec2 uVelocityTexel;
+    uniform float dt;
+    uniform float uCorrection;
+    uniform float uDyeHeightCeiling;
+    uniform vec4 uDyeDissipation;
+    uniform vec4 uScalarDissipation;
+    uniform vec4 uDyeChannels;
+    uniform vec4 uScalarChannels;
+${thermalBoundaryGLSL.replaceAll('texture2D(', 'texture(')}
+${inlineMaskGLSL.replaceAll('texture2D(', 'texture(')}
+    bool maskCellClear(float x, float y) {
+        if (x < 0.0 || y < 0.0 || x >= uSolidMaskSize.x || y >= uSolidMaskSize.y) return true;
+        return texture(uSolidMask, (vec2(x, y) + 0.5) / uSolidMaskSize).r < 0.5;
+    }
+    bool maskEndpointClear(float x, float y) {
+        float cx = min(floor(x), uSolidMaskSize.x - 1.0);
+        float cy = min(floor(y), uSolidMaskSize.y - 1.0);
+        bool edgeX = x == floor(x) && x > 0.0 && x < uSolidMaskSize.x;
+        bool edgeY = y == floor(y) && y > 0.0 && y < uSolidMaskSize.y;
+        if (!maskCellClear(cx, cy)) return false;
+        if (edgeX && !maskCellClear(cx - 1.0, cy)) return false;
+        if (edgeY && !maskCellClear(cx, cy - 1.0)) return false;
+        if (edgeX && edgeY && !maskCellClear(cx - 1.0, cy - 1.0)) return false;
+        return true;
+    }
+    bool segmentClear(vec2 a, vec2 b) {
+        if (inside(a) < 0.5 || inside(b) < 0.5) return false;
+        if (uHasSolidMask < 0.5) return true;
+        float x = a.x * uSolidMaskSize.x;
+        float y = (1.0 - a.y) * uSolidMaskSize.y;
+        float ex = b.x * uSolidMaskSize.x;
+        float ey = (1.0 - b.y) * uSolidMaskSize.y;
+        if (!maskEndpointClear(x, y) || !maskEndpointClear(ex, ey)) return false;
+        float cx = min(floor(x), uSolidMaskSize.x - 1.0);
+        float cy = min(floor(y), uSolidMaskSize.y - 1.0);
+        float endX = min(floor(ex), uSolidMaskSize.x - 1.0);
+        float endY = min(floor(ey), uSolidMaskSize.y - 1.0);
+        float dx = ex - x;
+        float dy = ey - y;
+        float sx = sign(dx);
+        float sy = sign(dy);
+        float deltaX = 1.0 / max(abs(dx), 0.00000000000000000001);
+        float deltaY = 1.0 / max(abs(dy), 0.00000000000000000001);
+        float tx = dx == 0.0 ? 2.0 : (dx > 0.0 ? cx + 1.0 - x : x - cx) * deltaX;
+        float ty = dy == 0.0 ? 2.0 : (dy > 0.0 ? cy + 1.0 - y : y - cy) * deltaY;
+        bool lineX = dx == 0.0 && x == floor(x) && x > 0.0 && x < uSolidMaskSize.x;
+        bool lineY = dy == 0.0 && y == floor(y) && y > 0.0 && y < uSolidMaskSize.y;
+        for (int i = 0; i < 256; i++) {
+            if (!maskCellClear(cx, cy)) return false;
+            if (lineX && !maskCellClear(cx - 1.0, cy)) return false;
+            if (lineY && !maskCellClear(cx, cy - 1.0)) return false;
+            if (cx == endX && cy == endY) return true;
+            if (abs(tx - ty) <= 0.000001) {
+                if (!maskCellClear(cx + sx, cy) || !maskCellClear(cx, cy + sy)) return false;
+                cx += sx;
+                cy += sy;
+            } else if (tx < ty) {
+                cx += sx;
+            } else {
+                cy += sy;
+            }
+            tx = dx == 0.0 ? 2.0 : (dx > 0.0 ? cx + 1.0 - x : x - cx) * deltaX;
+            ty = dy == 0.0 ? 2.0 : (dy > 0.0 ? cy + 1.0 - y : y - cy) * deltaY;
+        }
+        return false;
+    }
+    float donorWeight(vec2 uv, vec2 departure) {
+        return segmentClear(departure, uv) ? 1.0 : 0.0;
+    }
+
+    void main () {
+        vec2 backCoord = vUv - dt * texture(uVelocity, vUv).xy * uVelocityTexel;
+        float im = inlineMaskValue(vUv);
+        vec4 dyeLegacy = clamp(texture(uDye, backCoord) / (vec4(1.0) + dt * uDyeDissipation), -1000.0, 1000.0) * im;
+        if (uDyeHeightCeiling > 0.0) dyeLegacy.a = clamp(dyeLegacy.a, 0.0, uDyeHeightCeiling);
+        vec4 scalLegacy = clamp(texture(uScalar, backCoord) / (vec4(1.0) + dt * uScalarDissipation), -1000.0, 1000.0) * im;
+
+        if (solidAt(vUv) > 0.5) {
+            outDye = mix(dyeLegacy, vec4(0.0), uDyeChannels);
+            outScalar = mix(scalLegacy, vec4(0.0), uScalarChannels);
+            return;
+        }
+
+        vec2 disp = backCoord - vUv;
+        float cells = ceil(max(abs(disp.x / texelSize.x), abs(disp.y / texelSize.y)) * 2.0);
+        float probes = min(cells, 256.0);
+        if (cells > 256.0) disp *= 256.0 / cells;
+        bool interiorClear = false;
+        if (uHasClearanceSdf > 0.5 && cells <= 256.0) {
+            vec2 absDisp = abs(disp);
+            vec2 marginUv = absDisp + texelSize * 1.5;
+            if (vUv.x > marginUv.x && vUv.x < 1.0 - marginUv.x && vUv.y > marginUv.y && vUv.y < 1.0 - marginUv.y) {
+                vec2 reachMask = (absDisp + texelSize) * uSolidMaskSize;
+                float maxReach = length(reachMask) + 4.0;
+                float sdfDist = -texture(uClearanceSdf, vec2(vUv.x, 1.0 - vUv.y)).r;
+                interiorClear = sdfDist > maxReach;
+            }
+        }
+        vec2 coord = vUv;
+        bool forwardClear = cells <= 256.0;
+        bool reachable = true;
+        if (interiorClear) {
+            coord = vUv + disp;
+        } else if (uHasSolidMask > 0.5) {
+            reachable = segmentClear(vUv, vUv + disp);
+            forwardClear = forwardClear && reachable;
+            if (reachable) coord = vUv + disp;
+        } else {
+            for (int i = 1; i <= 256; i++) {
+                if (float(i) > probes) break;
+                vec2 candidate = vUv + disp * (float(i) / max(probes, 1.0));
+                if (inside(candidate) < 0.5 || solidAt(candidate) > 0.5) { forwardClear = false; break; }
+                coord = candidate;
+            }
+        }
+        vec2 st = coord / texelSize - 0.5;
+        vec2 base = floor(st);
+        vec2 f = fract(st);
+        vec2 a = (base + vec2(0.5, 0.5)) * texelSize;
+        vec2 b = a + vec2(texelSize.x, 0.0);
+        vec2 c = a + vec2(0.0, texelSize.y);
+        vec2 d = a + texelSize;
+        vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+        vec4 donors = interiorClear ? vec4(1.0) : vec4(
+            w.x > 0.0 || uHasSolidMask < 0.5 ? donorWeight(a, coord) : 1.0,
+            w.y > 0.0 || uHasSolidMask < 0.5 ? donorWeight(b, coord) : 1.0,
+            w.z > 0.0 || uHasSolidMask < 0.5 ? donorWeight(c, coord) : 1.0,
+            w.w > 0.0 || uHasSolidMask < 0.5 ? donorWeight(d, coord) : 1.0);
+        w *= donors;
+        float total = dot(w, vec4(1.0));
+
+        vec4 dyeVal;
+        vec4 scalVal;
+        if (uCorrection > 0.5) {
+            vec2 reverseCoord = vUv - disp;
+            vec2 rs = reverseCoord / texelSize - 0.5;
+            vec2 rb = floor(rs);
+            vec2 rf = fract(rs);
+            vec2 ra = (rb + vec2(0.5)) * texelSize;
+            vec2 rx = ra + vec2(texelSize.x, 0.0);
+            vec2 ry = ra + vec2(0.0, texelSize.y);
+            vec2 rd = ra + texelSize;
+            bool clear = interiorClear;
+            if (!clear) {
+                clear = forwardClear && all(greaterThan(donors, vec4(0.5))) && total > 0.99999;
+                if (clear) {
+                    if (uHasSolidMask > 0.5) {
+                        clear = clear && segmentClear(vUv, reverseCoord);
+                        if (clear && (1.0 - rf.x) * (1.0 - rf.y) > 0.0) clear = clear && donorWeight(ra, reverseCoord) > 0.5;
+                        if (clear && rf.x * (1.0 - rf.y) > 0.0) clear = clear && donorWeight(rx, reverseCoord) > 0.5;
+                        if (clear && (1.0 - rf.x) * rf.y > 0.0) clear = clear && donorWeight(ry, reverseCoord) > 0.5;
+                        if (clear && rf.x * rf.y > 0.0) clear = clear && donorWeight(rd, reverseCoord) > 0.5;
+                    } else {
+                        clear = clear && donorWeight(ra, reverseCoord) > 0.5 && donorWeight(rx, reverseCoord) > 0.5 && donorWeight(ry, reverseCoord) > 0.5 && donorWeight(rd, reverseCoord) > 0.5;
+                        float traceCells = ceil(max(abs(disp.x / texelSize.x), abs(disp.y / texelSize.y)) * 2.0);
+                        for (int j = 1; j <= 256; j++) {
+                            if (float(j) > traceCells) break;
+                            vec2 probe = vUv - disp * float(j) / max(traceCells, 1.0);
+                            if (inside(probe) < 0.5 || solidAt(probe) > 0.5) clear = false;
+                        }
+                    }
+                }
+            }
+            vec4 dHat = texture(uDyePhiHat, vUv);
+            vec4 sHat = texture(uScalarPhiHat, vUv);
+            if (clear) {
+                vec4 dBar = mix(mix(texture(uDyePhiHat, ra), texture(uDyePhiHat, rx), rf.x), mix(texture(uDyePhiHat, ry), texture(uDyePhiHat, rd), rf.x), rf.y);
+                vec4 dCorr = dHat + 0.5 * (texture(uDye, vUv) - dBar);
+                vec4 da = texture(uDye, a);
+                vec4 db = texture(uDye, b);
+                vec4 dc = texture(uDye, c);
+                vec4 dd = texture(uDye, d);
+                dyeVal = clamp(dCorr, min(min(da, db), min(dc, dd)), max(max(da, db), max(dc, dd)));
+
+                vec4 sBar = mix(mix(texture(uScalarPhiHat, ra), texture(uScalarPhiHat, rx), rf.x), mix(texture(uScalarPhiHat, ry), texture(uScalarPhiHat, rd), rf.x), rf.y);
+                vec4 sCorr = sHat + 0.5 * (texture(uScalar, vUv) - sBar);
+                vec4 sa = texture(uScalar, a);
+                vec4 sb = texture(uScalar, b);
+                vec4 sc = texture(uScalar, c);
+                vec4 sd = texture(uScalar, d);
+                scalVal = clamp(sCorr, min(min(sa, sb), min(sc, sd)), max(max(sa, sb), max(sc, sd)));
+            } else {
+                dyeVal = dHat;
+                scalVal = sHat;
+            }
+        } else {
+            if (reachable && total > 0.000001) {
+                dyeVal = (w.x * texture(uDye, a) + w.y * texture(uDye, b) + w.z * texture(uDye, c) + w.w * texture(uDye, d)) / total;
+                scalVal = (w.x * texture(uScalar, a) + w.y * texture(uScalar, b) + w.z * texture(uScalar, c) + w.w * texture(uScalar, d)) / total;
+            } else {
+                dyeVal = texture(uDye, vUv);
+                scalVal = texture(uScalar, vUv);
+            }
+        }
+        dyeVal /= vec4(1.0) + dt * uDyeDissipation;
+        scalVal /= vec4(1.0) + dt * uScalarDissipation;
+        outDye = mix(dyeLegacy, dyeVal, uDyeChannels);
+        outScalar = mix(scalLegacy, scalVal, uScalarChannels);
     }
 `;
 
@@ -2807,6 +3090,40 @@ export const applyMaskShader: string = `
  * where accuracy matters, instead of ~0.25 texel at absolute coordinate 512.
  * |offset.x| > 5000 marks "no seed" (sentinel 1e4, see jump-flood.ts).
  */
+export const solidMaskFromCoverageShader: string = `
+    precision highp float;
+    precision highp sampler2D;
+
+    varying vec2 vUv;
+    uniform sampler2D uMaskTexture;
+
+    void main () {
+        float solid = texture2D(uMaskTexture, vUv).r < 0.5 ? 1.0 : 0.0;
+        gl_FragColor = vec4(solid, 0.0, 0.0, 1.0);
+    }
+`;
+
+export const solidNeighborsFromMaskShader: string = `
+    precision highp float;
+    precision highp sampler2D;
+
+    varying vec2 vUv;
+    uniform sampler2D uSolidMask;
+    uniform vec2 texelSize;
+
+    float sampleSolid(vec2 uv) {
+        return texture2D(uSolidMask, vec2(clamp(uv.x, 0.0, 1.0), 1.0 - clamp(uv.y, 0.0, 1.0))).r > 0.5 ? 1.0 : 0.0;
+    }
+
+    void main () {
+        float L = sampleSolid(vUv - vec2(texelSize.x, 0.0));
+        float R = sampleSolid(vUv + vec2(texelSize.x, 0.0));
+        float T = sampleSolid(vUv + vec2(0.0, texelSize.y));
+        float B = sampleSolid(vUv - vec2(0.0, texelSize.y));
+        gl_FragColor = vec4(L, R, T, B);
+    }
+`;
+
 export const jumpFloodSeedShader: string = `
     precision highp float;
     precision highp sampler2D;
