@@ -34,6 +34,7 @@
 import type { DoubleFBO, ExtInfo, FBO, ResolvedConfig } from './internal-types.js';
 import { flowDyeAt, flowPulseGain, validateFlowSourceClock } from './flow-source-clock.js';
 import type {
+	ContainerShape,
 	FlowConfig,
 	FlowForce,
 	FlowGridField,
@@ -171,6 +172,36 @@ export function _ownContextEngines(): number {
 const FLOW_SOURCE_BATCH_SIZE = 4;
 const FLOW_OUTLET_BATCH_SIZE = 4;
 
+function canUseGpuSvgMask(
+	ext: Pick<ExtInfo, 'isWebGL2'> | undefined,
+	useMacCormack: boolean,
+	config: ResolvedConfig
+): boolean {
+	const shape = config.CONTAINER_SHAPE;
+	return (
+		ext?.isWebGL2 === true &&
+		!useMacCormack &&
+		!config.FLOW &&
+		!(config.OBSTRUCTIONS && config.OBSTRUCTIONS.length) &&
+		shape?.type === 'svgPath' &&
+		!!shape.d
+	);
+}
+
+function canUseThermalMrt(
+	ext: Pick<ExtInfo, 'isWebGL2' | 'supportLinearFiltering'> | undefined,
+	config: ResolvedConfig
+): boolean {
+	return (
+		ext?.isWebGL2 === true &&
+		ext?.supportLinearFiltering === true &&
+		concentrationDyeActive(config) &&
+		!config.STICKY &&
+		!(config.OBSTRUCTIONS && config.OBSTRUCTIONS.length) &&
+		(hasThermalFlow(config.FLOW) || !!config.FLOW?.visualization?.emission)
+	);
+}
+
 const CORE_PROGRAM_NAMES = [
 	'copy',
 	'clear',
@@ -197,6 +228,7 @@ const OPTIONAL_PROGRAM_NAMES = [
 	'advectionMacCormack',
 	'flowSource',
 	'thermalAdvection',
+	'thermalAdvectionMrt',
 	'thermalCopy',
 	'scalarDiffusion',
 	'scalarDiffusionExtract',
@@ -214,6 +246,8 @@ const OPTIONAL_PROGRAM_NAMES = [
 	'tracerProbe',
 	'prescribedField',
 	'applyMask',
+	'solidMaskFromCoverage',
+	'solidNeighborsFromMask',
 	'glass'
 ] as const;
 
@@ -852,6 +886,7 @@ export class FluidEngine implements FluidHandle {
 
 	// --- Shaders kept for dispose ---
 	private baseVertexShader!: WebGLShader;
+	private baseVertexShader300: WebGLShader | null = null;
 	private blurVertexShader!: WebGLShader;
 	private fragmentShaders: WebGLShader[] = [];
 
@@ -879,6 +914,7 @@ export class FluidEngine implements FluidHandle {
 	private settleMaxProgram!: ProgramWrap;
 	private flowSourceProgram!: ProgramWrap;
 	private thermalAdvectionProgram!: ProgramWrap;
+	private thermalAdvectionMrtProgram!: ProgramWrap;
 	private thermalCopyProgram!: ProgramWrap;
 	private scalarDiffusionProgram!: ProgramWrap;
 	private scalarDiffusionExtractProgram!: ProgramWrap;
@@ -901,6 +937,8 @@ export class FluidEngine implements FluidHandle {
 	private prescribedFieldProgram!: ProgramWrap;
 	private displayMaterial!: Material;
 	private applyMaskProgram!: ProgramWrap;
+	private solidMaskFromCoverageProgram!: ProgramWrap;
+	private solidNeighborsFromMaskProgram!: ProgramWrap;
 	private glassProgram!: ProgramWrap;
 
 	// --- Distortion image texture ---
@@ -929,6 +967,9 @@ export class FluidEngine implements FluidHandle {
 	private maskW = 0;
 	private maskH = 0;
 	private maskAreaFractionCache = 1.0;
+	private maskCanvas: OffscreenCanvas | HTMLCanvasElement | null = null;
+	private maskCanvasCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
+	private maskPathProbe: { path: Path2D; fillRule: CanvasFillRule; width: number; height: number } | null = null;
 
 	// --- Jump-flood signed distance fields (ADR-0084, WebGL2 only) ---
 	// Built from the coverage masks when they change; R16F, in mask texels,
@@ -951,6 +992,7 @@ export class FluidEngine implements FluidHandle {
 
 	// --- Combined solid mask for pressure/projection (container exterior + obstructions) ---
 	private solidMaskTexture: WebGLTexture | null = null;
+	private solidMaskFBO: FBO | null = null;
 	private solidMaskData: Uint8Array | null = null;
 	private solidMaskW = 0;
 	private solidMaskH = 0;
@@ -958,6 +1000,7 @@ export class FluidEngine implements FluidHandle {
 	// --- Precomputed neighbor-solidity (face apertures) at sim resolution ---
 	// One RGBA fetch replaces four per-fragment solidAt probes (epic 0001 1b).
 	private solidNeighborTexture: WebGLTexture | null = null;
+	private solidNeighborFBO: FBO | null = null;
 	// Conservative MacCormack trace/stencil clearance at sim resolution.
 	private solidClearanceTexture: WebGLTexture | null = null;
 
@@ -1000,6 +1043,9 @@ export class FluidEngine implements FluidHandle {
 	private scalarDiffusionRhs: FBO | null = null;
 	private scalarDiffusion: DoubleFBO | null = null;
 	private scalarAdvected: FBO | null = null;
+	private dyeAdvected: FBO | null = null;
+	private thermalMrtFbo: WebGLFramebuffer | null = null;
+	private pairThermalAdvection = false;
 	private emission: FBO | null = null;
 	private bloom: FBO | null = null;
 	private bloomFramebuffers: FBO[] = [];
@@ -1055,6 +1101,7 @@ export class FluidEngine implements FluidHandle {
 	private settled = false;
 	private settleFrames = 0;
 	private settleQuietChecks = 0;
+	private settleInterval = SETTLE_CHECK_INTERVAL;
 	private readonly onFrameError?: (error: unknown) => void;
 	private benchmarkInstrument = false;
 	private benchmarkForceCpu = false;
@@ -2018,13 +2065,32 @@ export class FluidEngine implements FluidHandle {
 				}
 			}
 		};
-		const resourceChanged =
+		const otherResourceChanged =
 			outletRelaxChanged || tracersChanged || simChanged || dyeChanged || scalarNeedChanged || bloomResourceChanged || sunraysResourceChanged ||
-			shapeChanged || obstructionsChanged || openBoundaryChanged || prescribedChanged || displayChanged || glassChanged ||
+			obstructionsChanged || openBoundaryChanged || prescribedChanged || displayChanged || glassChanged ||
 			kwChanged || revealChanged || distortionChanged || distortionFieldChanged || obstructionColorChanged ||
 			stickyChanged || stickyMaskChanged || distortionImageChanged;
+		const resourceChanged = shapeChanged || otherResourceChanged;
+		// In-place GPU svgPath updates (e.g. FluidBackground scrolling) reuse the
+		// existing mask texture, solid FBOs, and SDF without allocating GL objects,
+		// so they skip the synchronous gl.getError() round-trips in transition().
+		const inPlaceGpuSvgMaskUpdate =
+			shapeChanged &&
+			!otherResourceChanged &&
+			this.canUseGpuSvgMask(b) &&
+			this.maskTexture !== null &&
+			this.solidMaskFBO !== null &&
+			this.solidNeighborFBO !== null &&
+			a.CONTAINER_SHAPE?.type === 'svgPath' &&
+			(a.CONTAINER_SHAPE.maskResolution ?? 512) === (b.CONTAINER_SHAPE?.type === 'svgPath' ? (b.CONTAINER_SHAPE.maskResolution ?? 512) : -1);
 		// Outlet chains are only staged when outletRelaxChanged/simChanged, both resource changes.
-		if (resourceChanged) this.transition('reconfigure', () => this.profileLifecycle('reconfigure', applyResourceChanges));
+		if (resourceChanged) {
+			if (inPlaceGpuSvgMaskUpdate) {
+				this.withGl(() => this.profileLifecycle('reconfigure', applyResourceChanges));
+			} else {
+				this.transition('reconfigure', () => this.profileLifecycle('reconfigure', applyResourceChanges));
+			}
+		}
 		if (pointerInputChanged || pointerTargetChanged) {
 			// Reinstall listeners when input toggles or target changes
 			this.removePointerListeners();
@@ -2135,6 +2201,7 @@ export class FluidEngine implements FluidHandle {
 		this.accelValid = false;
 		this.maskTexture = null;
 		this.maskData = null;
+		this.maskPathProbe = null;
 		this.maskW = 0;
 		this.maskH = 0;
 		this.jumpFlood = null;
@@ -2149,10 +2216,12 @@ export class FluidEngine implements FluidHandle {
 		this.obstructionMaskW = 0;
 		this.obstructionMaskH = 0;
 		this.solidMaskTexture = null;
+		this.solidMaskFBO = null;
 		this.solidMaskData = null;
 		this.solidMaskW = 0;
 		this.solidMaskH = 0;
 		this.solidNeighborTexture = null;
+		this.solidNeighborFBO = null;
 		this.solidClearanceTexture = null;
 		this.prescribedVelocityTexture = null;
 		this.prescribedScalarTexture = null;
@@ -2161,6 +2230,9 @@ export class FluidEngine implements FluidHandle {
 		this.scalarDiffusionRhs = null;
 		this.scalarDiffusion = null;
 		this.scalarAdvected = null;
+		this.dyeAdvected = null;
+		this.thermalMrtFbo = null;
+		this.baseVertexShader300 = null;
 		this.emission = null;
 		this.tracers = null;
 		this.tracerFailure = null;
@@ -2266,9 +2338,16 @@ export class FluidEngine implements FluidHandle {
 		if (this.scalarDiffusion) disposeDoubleFBO(gl, this.scalarDiffusion);
 		disposeFBO(gl, this.scalarRhs ?? undefined);
 		disposeFBO(gl, this.scalarAdvected ?? undefined);
+		disposeFBO(gl, this.dyeAdvected ?? undefined);
+		if (this.thermalMrtFbo) gl.deleteFramebuffer(this.thermalMrtFbo);
+		this.thermalMrtFbo = null;
+		this.dyeAdvected = null;
 		disposeFBO(gl, this.emission ?? undefined);
 		this.scalarRhs = null;
 		this.scalarAdvected = null;
+		this.dyeAdvected = null;
+		this.thermalMrtFbo = null;
+		this.baseVertexShader300 = null;
 		this.emission = null;
 		disposeFBO(gl, this.bloom ?? undefined);
 		this.bloom = null;
@@ -2303,6 +2382,9 @@ export class FluidEngine implements FluidHandle {
 			this.maskTexture = null;
 			this.maskData = null;
 		}
+		this.maskPathProbe = null;
+		this.maskCanvas = null;
+		this.maskCanvasCtx = null;
 
 		disposeFBO(gl, this.containerSdf ?? undefined);
 		disposeFBO(gl, this.obstructionSdf ?? undefined);
@@ -2330,16 +2412,8 @@ export class FluidEngine implements FluidHandle {
 			this.obstructionMaskData = null;
 		}
 
-		if (this.solidMaskTexture) {
-			gl.deleteTexture(this.solidMaskTexture);
-			this.solidMaskTexture = null;
-			this.solidMaskData = null;
-		}
-
-		if (this.solidNeighborTexture) {
-			gl.deleteTexture(this.solidNeighborTexture);
-			this.solidNeighborTexture = null;
-		}
+		this.disposeSolidMask();
+		this.disposeSolidNeighbors();
 
 		if (this.solidClearanceTexture) {
 			gl.deleteTexture(this.solidClearanceTexture);
@@ -2380,6 +2454,7 @@ export class FluidEngine implements FluidHandle {
 			this.settleMaxProgram,
 			this.flowSourceProgram,
 			this.thermalAdvectionProgram,
+			this.thermalAdvectionMrtProgram,
 			this.thermalCopyProgram,
 			this.scalarDiffusionProgram,
 			this.scalarDiffusionExtractProgram,
@@ -2393,6 +2468,8 @@ export class FluidEngine implements FluidHandle {
 			this.flowDisturbanceProgram,
 			this.prescribedFieldProgram,
 			this.applyMaskProgram,
+			this.solidMaskFromCoverageProgram,
+			this.solidNeighborsFromMaskProgram,
 			this.glassProgram
 		].filter((program): program is ProgramWrap => program != null);
 		this.displayMaterial?.dispose();
@@ -2409,6 +2486,8 @@ export class FluidEngine implements FluidHandle {
 
 		// Shaders
 		if (this.baseVertexShader) gl.deleteShader(this.baseVertexShader);
+		if (this.baseVertexShader300) gl.deleteShader(this.baseVertexShader300);
+		this.baseVertexShader300 = null;
 		if (this.blurVertexShader) gl.deleteShader(this.blurVertexShader);
 		for (const s of this.fragmentShaders) gl.deleteShader(s);
 		this.fragmentShaders = [];
@@ -2586,6 +2665,7 @@ export class FluidEngine implements FluidHandle {
 		add(this.scalarDiffusionRhs, (gl as WebGL2RenderingContext).RED, gl.FLOAT);
 		addDouble(this.scalarDiffusion, (gl as WebGL2RenderingContext).RED, gl.FLOAT);
 		add(this.scalarAdvected, this.ext.formatRGBA.format, scalarType);
+		add(this.dyeAdvected, this.ext.formatRGBA.format, scalarType);
 		add(this.emission, this.ext.formatRGBA.format);
 		addDouble(this.velocity, this.ext.formatRG.format);
 		add(this.velocitySource, this.ext.formatRG.format);
@@ -2722,6 +2802,7 @@ export class FluidEngine implements FluidHandle {
 		if (hasThermalFlow(flow) || concentrationDyeActive(config)) {
 			selected.add('thermalAdvection');
 			selected.add('thermalCopy');
+			if (canUseThermalMrt(this.ext, config)) selected.add('thermalAdvectionMrt');
 		}
 		if (needsThermalRhs(flow)) {
 			selected.add('scalarDiffusion');
@@ -2748,7 +2829,38 @@ export class FluidEngine implements FluidHandle {
 				(!!config.CONTAINER_SHAPE && !config.OPEN_BOUNDARY);
 			if (physicalMask) selected.add('applyMask');
 		}
+		if (canUseGpuSvgMask(this.ext, this.useMacCormack, config)) {
+			selected.add('solidMaskFromCoverage');
+			selected.add('solidNeighborsFromMask');
+		}
 		return selected;
+	}
+
+	private canUseGpuSvgMask(config = this.config): boolean {
+		return canUseGpuSvgMask(this.ext, this.useMacCormack, config);
+	}
+
+	private disposeSolidMask(): void {
+		if (this.solidMaskFBO) {
+			disposeFBO(this.gl, this.solidMaskFBO);
+			this.solidMaskFBO = null;
+			this.solidMaskTexture = null;
+		} else if (this.solidMaskTexture) {
+			this.gl.deleteTexture(this.solidMaskTexture);
+			this.solidMaskTexture = null;
+		}
+		this.solidMaskData = null;
+	}
+
+	private disposeSolidNeighbors(): void {
+		if (this.solidNeighborFBO) {
+			disposeFBO(this.gl, this.solidNeighborFBO);
+			this.solidNeighborFBO = null;
+			this.solidNeighborTexture = null;
+		} else if (this.solidNeighborTexture) {
+			this.gl.deleteTexture(this.solidNeighborTexture);
+			this.solidNeighborTexture = null;
+		}
 	}
 
 	private ensureProgramsFor(config: ResolvedConfig): void {
@@ -2809,6 +2921,7 @@ export class FluidEngine implements FluidHandle {
 			case 'gradientSubtract': return S.gradientSubtractShader;
 			case 'settleMax': return S.settleMaxShader;
 			case 'thermalAdvection': return S.thermalAdvectionShader;
+			case 'thermalAdvectionMrt': return S.thermalAdvectionMrtShader;
 			case 'thermalCopy': return S.thermalCopyShader;
 			case 'scalarDiffusion': return S.scalarDiffusionShader;
 			case 'scalarDiffusionExtract': return S.scalarDiffusionExtractShader;
@@ -2827,13 +2940,24 @@ export class FluidEngine implements FluidHandle {
 			case 'tracerProbe': return T.tracerBlendProbeShader;
 			case 'prescribedField': return S.prescribedFieldShader;
 			case 'applyMask': return S.applyMaskShader;
+			case 'solidMaskFromCoverage': return S.solidMaskFromCoverageShader;
+			case 'solidNeighborsFromMask': return S.solidNeighborsFromMaskShader;
 			case 'glass': return S.glassShaderSource;
 		}
 	}
 
 	/** Program from the shared host cache; keyed by engine pass name plus defines. */
 	private cachedProgram(name: EngineProgramName): ProgramWrap {
-		const vertex = name === 'tracerSplat' ? T.tracerSplatVertex : name.startsWith('tracer') ? T.tracerTriangleVertex : name === 'blur' ? S.blurVertexShader : S.baseVertexShader;
+		const vertex =
+			name === 'tracerSplat'
+				? T.tracerSplatVertex
+				: name.startsWith('tracer')
+					? T.tracerTriangleVertex
+					: name === 'thermalAdvectionMrt'
+						? S.baseVertexShader300
+						: name === 'blur'
+							? S.blurVertexShader
+							: S.baseVertexShader;
 		const defines = (name === 'advection' || name === 'thermalAdvection') && !this.ext.supportLinearFiltering ? ['MANUAL_FILTERING'] : undefined;
 		return this.host!.program(`fluid:${name}`, vertex, this.fragmentSource(name), defines);
 	}
@@ -2849,6 +2973,7 @@ export class FluidEngine implements FluidHandle {
 
 	private programVertex(name: EngineProgramName): WebGLShader {
 		if (name === 'tracerUpdate' || name === 'tracerSplat' || name === 'tracerProbe') return this.tracerVertices[name] ??= compileShader(this.gl, this.gl.VERTEX_SHADER, name === 'tracerSplat' ? T.tracerSplatVertex : T.tracerTriangleVertex);
+		if (name === 'thermalAdvectionMrt') return (this.baseVertexShader300 ??= compileShader(this.gl, this.gl.VERTEX_SHADER, S.baseVertexShader300));
 		return name === 'blur' ? this.blurVertexShader : this.baseVertexShader;
 	}
 
@@ -2863,6 +2988,7 @@ export class FluidEngine implements FluidHandle {
 			case 'sunrays': return this.sunraysProgram;
 			case 'advectionMacCormack': return this.advectionMacCormackProgram;
 			case 'thermalAdvection': return this.thermalAdvectionProgram;
+			case 'thermalAdvectionMrt': return this.thermalAdvectionMrtProgram;
 			case 'thermalCopy': return this.thermalCopyProgram;
 			case 'scalarDiffusion': return this.scalarDiffusionProgram;
 			case 'scalarDiffusionExtract': return this.scalarDiffusionExtractProgram;
@@ -2878,6 +3004,8 @@ export class FluidEngine implements FluidHandle {
 			case 'flowDisturbance': return this.flowDisturbanceProgram;
 			case 'prescribedField': return this.prescribedFieldProgram;
 			case 'applyMask': return this.applyMaskProgram;
+			case 'solidMaskFromCoverage': return this.solidMaskFromCoverageProgram;
+			case 'solidNeighborsFromMask': return this.solidNeighborsFromMaskProgram;
 			case 'glass': return this.glassProgram;
 		}
 	}
@@ -2906,6 +3034,7 @@ export class FluidEngine implements FluidHandle {
 			case 'gradientSubtract': this.gradientSubtractProgram = program; break;
 			case 'settleMax': this.settleMaxProgram = program; break;
 			case 'thermalAdvection': this.thermalAdvectionProgram = program; break;
+			case 'thermalAdvectionMrt': this.thermalAdvectionMrtProgram = program; break;
 			case 'thermalCopy': this.thermalCopyProgram = program; break;
 			case 'scalarDiffusion': this.scalarDiffusionProgram = program; break;
 			case 'scalarDiffusionExtract': this.scalarDiffusionExtractProgram = program; break;
@@ -2921,6 +3050,8 @@ export class FluidEngine implements FluidHandle {
 			case 'flowDisturbance': this.flowDisturbanceProgram = program; break;
 			case 'prescribedField': this.prescribedFieldProgram = program; break;
 			case 'applyMask': this.applyMaskProgram = program; break;
+			case 'solidMaskFromCoverage': this.solidMaskFromCoverageProgram = program; break;
+			case 'solidNeighborsFromMask': this.solidNeighborsFromMaskProgram = program; break;
 			case 'glass': this.glassProgram = program; break;
 		}
 	}
@@ -2935,6 +3066,7 @@ export class FluidEngine implements FluidHandle {
 		this.sunraysProgram = undefined!;
 		this.advectionMacCormackProgram = undefined!;
 		this.thermalAdvectionProgram = undefined!;
+		this.thermalAdvectionMrtProgram = undefined!;
 		this.thermalCopyProgram = undefined!;
 		this.scalarDiffusionProgram = undefined!;
 		this.scalarDiffusionExtractProgram = undefined!;
@@ -2950,6 +3082,8 @@ export class FluidEngine implements FluidHandle {
 		this.flowDisturbanceProgram = undefined!;
 		this.prescribedFieldProgram = undefined!;
 		this.applyMaskProgram = undefined!;
+		this.solidMaskFromCoverageProgram = undefined!;
+		this.solidNeighborsFromMaskProgram = undefined!;
 		this.glassProgram = undefined!;
 	}
 
@@ -3105,6 +3239,7 @@ export class FluidEngine implements FluidHandle {
 			}
 		}
 		this.scalarAdvected = sync(this.scalarAdvected, this.useMacCormack && (hasThermalFlow(this.config.FLOW) || concentrationDyeActive(this.config)));
+		this.dyeAdvected = sync(this.dyeAdvected, this.useMacCormack && canUseThermalMrt(this.ext, this.config));
 		this.emission = sync(this.emission, emissionActive(this.config), false);
 		this.scalarFloat = fullFloat;
 	}
@@ -3417,25 +3552,44 @@ export class FluidEngine implements FluidHandle {
 	}
 
 	/** Shared 2D mask rasterizer: aspect-matched dims (min 1px) + OffscreenCanvas/Canvas2D fallback. */
-	private createMaskCanvas(baseDim: number): {
+	private createMaskCanvas(baseDim: number, reuse = false): {
 		ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+		canvas: OffscreenCanvas | HTMLCanvasElement;
 		width: number;
 		height: number;
 	} {
 		const aspect = Math.max(1e-4, this.bufferWidth() / Math.max(1, this.bufferHeight()));
 		const width = Math.max(1, aspect >= 1 ? baseDim : Math.round(baseDim * aspect));
 		const height = Math.max(1, aspect >= 1 ? Math.round(baseDim / aspect) : baseDim);
+		if (reuse && this.maskCanvas && this.maskCanvasCtx) {
+			if (this.maskCanvas.width !== width || this.maskCanvas.height !== height) {
+				this.maskCanvas.width = width;
+				this.maskCanvas.height = height;
+			} else {
+				this.maskCanvasCtx.setTransform(1, 0, 0, 1, 0, 0);
+				this.maskCanvasCtx.clearRect(0, 0, width, height);
+			}
+			this.maskCanvasCtx.fillStyle = 'white';
+			return { ctx: this.maskCanvasCtx, canvas: this.maskCanvas, width, height };
+		}
+		let canvas: OffscreenCanvas | HTMLCanvasElement;
 		let ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 		if (typeof OffscreenCanvas !== 'undefined') {
-			ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+			canvas = new OffscreenCanvas(width, height);
+			ctx = canvas.getContext('2d')!;
 		} else {
 			const el = document.createElement('canvas');
 			el.width = width;
 			el.height = height;
+			canvas = el;
 			ctx = el.getContext('2d')!;
 		}
 		ctx.fillStyle = 'white';
-		return { ctx, width, height };
+		if (reuse) {
+			this.maskCanvas = canvas;
+			this.maskCanvasCtx = ctx;
+		}
+		return { ctx, canvas, width, height };
 	}
 
 	/** Draw one SVG path or text mask item into `ctx` (guards degenerate/whitespace bounds). */
@@ -3454,14 +3608,14 @@ export class FluidEngine implements FluidHandle {
 			offset?: { x: number; y: number };
 			padding?: number;
 		}
-	): void {
+	): Path2D | null {
 		const extraScale = spec.scale ?? 1;
 		// Canvas-y points down vs UV-y up, so positive UV y moves upward.
 		const offX = (spec.offset?.x ?? 0) * maskW;
 		const offY = -(spec.offset?.y ?? 0) * maskH;
 		if (spec.d) {
 			const [vx, vy, vw, vh] = spec.viewBox ?? [0, 0, 100, 100];
-			if (!(vw > 0 && vh > 0)) return;
+			if (!(vw > 0 && vh > 0)) return null;
 			ctx.translate(offX, offY);
 			if (spec.fit === 'fill') {
 				ctx.scale((maskW / vw) * extraScale, (maskH / vh) * extraScale);
@@ -3472,7 +3626,9 @@ export class FluidEngine implements FluidHandle {
 				ctx.scale(s, s);
 				ctx.translate(-vx, -vy);
 			}
-			ctx.fill(new Path2D(spec.d), spec.fillRule ?? 'nonzero');
+			const path = new Path2D(spec.d);
+			ctx.fill(path, spec.fillRule ?? 'nonzero');
+			return path;
 		} else if (spec.text) {
 			ctx.font = spec.font ?? 'bold 72px sans-serif';
 			ctx.textAlign = 'center';
@@ -3482,12 +3638,65 @@ export class FluidEngine implements FluidHandle {
 			const ascent = metrics.actualBoundingBoxAscent;
 			const descent = metrics.actualBoundingBoxDescent;
 			const textH = ascent + descent;
-			if (!(textW > 0 && textH > 0)) return;
+			if (!(textW > 0 && textH > 0)) return null;
 			const pad = spec.padding ?? 0.9;
 			const scale = Math.min((maskW * pad) / textW, (maskH * pad) / textH) * extraScale;
 			ctx.setTransform(scale, 0, 0, scale, maskW / 2 + offX, maskH / 2 + offY);
 			ctx.fillText(spec.text, 0, (ascent - descent) / 2);
 		}
+		return null;
+	}
+
+	/**
+	 * Upload a white-on-transparent mask canvas directly to an R8 WebGL2 texture
+	 * on the GPU (zero getImageData readback / GPU pipeline stall). Because fill
+	 * is white, premultiplied R equals alpha exactly.
+	 */
+	private uploadAlphaMaskDirect(
+		canvas: OffscreenCanvas | HTMLCanvasElement,
+		width: number,
+		height: number
+	): WebGLTexture {
+		const gl2 = this.gl as WebGL2RenderingContext;
+		const reuse = this.maskTexture !== null && this.maskW === width && this.maskH === height;
+		const texture = reuse ? this.maskTexture! : gl2.createTexture()!;
+		if (!reuse && this.maskTexture) gl2.deleteTexture(this.maskTexture);
+		gl2.bindTexture(gl2.TEXTURE_2D, texture);
+		if (!reuse) {
+			gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_MIN_FILTER, gl2.LINEAR);
+			gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_MAG_FILTER, gl2.LINEAR);
+			gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_WRAP_S, gl2.CLAMP_TO_EDGE);
+			gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_WRAP_T, gl2.CLAMP_TO_EDGE);
+		}
+		gl2.pixelStorei(gl2.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+		gl2.pixelStorei(gl2.UNPACK_ALIGNMENT, 1);
+		if (reuse) {
+			gl2.texSubImage2D(gl2.TEXTURE_2D, 0, 0, 0, gl2.RED, gl2.UNSIGNED_BYTE, canvas);
+		} else {
+			gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.R8, gl2.RED, gl2.UNSIGNED_BYTE, canvas);
+		}
+		gl2.pixelStorei(gl2.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+		gl2.pixelStorei(gl2.UNPACK_ALIGNMENT, 4);
+		return texture;
+	}
+
+	/** Coarse 16x16 Path2D coverage estimate for hdrMultiplier without getImageData. */
+	private estimatePathAreaFraction(
+		ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+		path: Path2D,
+		fillRule: CanvasFillRule,
+		width: number,
+		height: number
+	): number {
+		const N = 16;
+		let inside = 0;
+		for (let j = 0; j < N; j++) {
+			const y = ((j + 0.5) / N) * height;
+			for (let i = 0; i < N; i++) {
+				if (ctx.isPointInPath(path, ((i + 0.5) / N) * width, y, fillRule)) inside++;
+			}
+		}
+		return inside / (N * N);
 	}
 
 	/** Extract alpha from `ctx`, optionally blur, and upload as a single-channel LINEAR texture. */
@@ -3527,17 +3736,40 @@ export class FluidEngine implements FluidHandle {
 		const gl = this.gl;
 		const shape = this.config.CONTAINER_SHAPE;
 
-		if (this.maskTexture) {
-			gl.deleteTexture(this.maskTexture);
-			this.maskTexture = null;
-			this.maskData = null;
-		}
 		if (!shape || shape.type !== 'svgPath') {
+			if (this.maskTexture) {
+				gl.deleteTexture(this.maskTexture);
+				this.maskTexture = null;
+				this.maskData = null;
+			}
+			this.maskPathProbe = null;
 			disposeFBO(gl, this.containerSdf ?? undefined);
 			this.containerSdf = null;
 			return;
 		}
 
+		if (this.canUseGpuSvgMask()) {
+			const { ctx, canvas, width, height } = this.createMaskCanvas(shape.maskResolution ?? 512, true);
+			const path = this.drawMaskItem(ctx, width, height, shape);
+			const fillRule = shape.fillRule ?? 'nonzero';
+			this.maskTexture = this.uploadAlphaMaskDirect(canvas, width, height);
+			this.maskData = null;
+			this.maskW = width;
+			this.maskH = height;
+			this.maskPathProbe = path ? { path, fillRule, width, height } : null;
+			this.maskAreaFractionCache = path
+				? this.estimatePathAreaFraction(ctx, path, fillRule, width, height)
+				: 1.0;
+			this.containerSdf = this.buildMaskSdf(this.maskTexture, width, height, this.containerSdf);
+			return;
+		}
+
+		if (this.maskTexture) {
+			gl.deleteTexture(this.maskTexture);
+			this.maskTexture = null;
+			this.maskData = null;
+		}
+		this.maskPathProbe = null;
 		const { ctx, width, height } = this.createMaskCanvas(shape.maskResolution ?? 512);
 		this.drawMaskItem(ctx, width, height, shape);
 		const { data, texture } = this.uploadAlphaMask(ctx, width, height);
@@ -3620,19 +3852,43 @@ export class FluidEngine implements FluidHandle {
 	 */
 	private initSolidMaskTexture(): void {
 		const gl = this.gl;
-		if (this.solidMaskTexture) {
-			gl.deleteTexture(this.solidMaskTexture);
-			this.solidMaskTexture = null;
-			this.solidMaskData = null;
-		}
-
 		const shape = this.config.OPEN_BOUNDARY ? null : this.config.CONTAINER_SHAPE;
 		const hasObstruction = !!this.obstructionMaskData;
 		if (!shape && !hasObstruction) {
+			this.disposeSolidMask();
 			this.solidMaskW = 0;
 			this.solidMaskH = 0;
 			return;
 		}
+
+		// Zero-readback GPU solid mask for svgPath containers without obstructions/MacCormack/flow.
+		if (
+			this.canUseGpuSvgMask() &&
+			!this.config.OPEN_BOUNDARY &&
+			this.maskTexture &&
+			this.solidMaskFromCoverageProgram
+		) {
+			const gl2 = gl as WebGL2RenderingContext;
+			const w = this.maskW;
+			const h = this.maskH;
+			if (!this.solidMaskFBO || this.solidMaskFBO.width !== w || this.solidMaskFBO.height !== h) {
+				this.disposeSolidMask();
+				this.solidMaskFBO = createFBO(gl2, w, h, gl2.R8, gl2.RED, gl2.UNSIGNED_BYTE, gl2.NEAREST);
+			}
+			gl.disable(gl.BLEND);
+			this.solidMaskFromCoverageProgram.bind();
+			gl.activeTexture(gl.TEXTURE0);
+			gl.bindTexture(gl.TEXTURE_2D, this.maskTexture);
+			gl.uniform1i(this.solidMaskFromCoverageProgram.uniforms.uMaskTexture, 0);
+			this.blit(this.solidMaskFBO);
+			this.solidMaskTexture = this.solidMaskFBO.texture;
+			this.solidMaskData = null;
+			this.solidMaskW = w;
+			this.solidMaskH = h;
+			return;
+		}
+
+		this.disposeSolidMask();
 
 		const baseDim = Math.max(shape?.type === 'svgPath' ? (shape.maskResolution ?? 512) : 512, hasObstruction ? 512 : 0);
 		const aspect = this.bufferWidth() / this.bufferHeight();
@@ -3689,13 +3945,30 @@ export class FluidEngine implements FluidHandle {
 	 */
 	private initSolidNeighborTexture(): void {
 		const gl = this.gl;
-		if (this.solidNeighborTexture) {
-			gl.deleteTexture(this.solidNeighborTexture);
-			this.solidNeighborTexture = null;
+		if (!this.velocity || (!this.solidMaskData && !this.solidMaskFBO)) {
+			this.disposeSolidNeighbors();
+			return;
 		}
-		if (!this.solidMaskData || !this.velocity) return;
 		const simW = this.velocity.width;
 		const simH = this.velocity.height;
+		if (this.solidMaskFBO && this.solidMaskTexture && this.solidNeighborsFromMaskProgram) {
+			const gl2 = gl as WebGL2RenderingContext;
+			if (!this.solidNeighborFBO || this.solidNeighborFBO.width !== simW || this.solidNeighborFBO.height !== simH) {
+				this.disposeSolidNeighbors();
+				this.solidNeighborFBO = createFBO(gl2, simW, simH, gl2.RGBA8, gl2.RGBA, gl2.UNSIGNED_BYTE, gl2.NEAREST);
+			}
+			gl.disable(gl.BLEND);
+			this.solidNeighborsFromMaskProgram.bind();
+			gl.activeTexture(gl.TEXTURE0);
+			gl.bindTexture(gl.TEXTURE_2D, this.solidMaskTexture);
+			gl.uniform1i(this.solidNeighborsFromMaskProgram.uniforms.uSolidMask, 0);
+			gl.uniform2f(this.solidNeighborsFromMaskProgram.uniforms.texelSize, 1 / simW, 1 / simH);
+			this.blit(this.solidNeighborFBO);
+			this.solidNeighborTexture = this.solidNeighborFBO.texture;
+			return;
+		}
+		this.disposeSolidNeighbors();
+		if (!this.solidMaskData) return;
 		const data = bakeSolidNeighborData(
 			{ data: this.solidMaskData, width: this.solidMaskW, height: this.solidMaskH },
 			simW,
@@ -4025,13 +4298,14 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.settled = false;
 		this.settleFrames = 0;
 		this.settleQuietChecks = 0;
+		this.settleInterval = SETTLE_CHECK_INTERVAL;
 		this.resume();
 	}
 
 	/**
 	 * ADR 0099: three quiet issue-time snapshots; inert exact-zero transport is
 	 * a fixed point, ordinary thresholds retain their snapshot limits. Freeze both first reductions every SETTLE_CHECK_INTERVAL
-	 * frames; finish one immutable-chain draw per later frame, then read back
+	 * frames (backing off while actively moving); finish one immutable-chain draw per later frame, then read back
 	 * asynchronously. This deliberately delays the existing snapshot verdict.
 	 */
 	private trackSettle(): void {
@@ -4043,27 +4317,42 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		) {
 			this.settleFrames = 0;
 			this.settleQuietChecks = 0;
+			this.settleInterval = SETTLE_CHECK_INTERVAL;
 			// Drivers and pointers write fields without splat(); an in-flight probe missed that.
 			this.cancelSettleProbe();
 			return;
 		}
 		const quiet = this.pollSettleProbe();
 		if (this.failed) return;
-		if (quiet === false) this.settleQuietChecks = 0;
-		else if (quiet === true && ++this.settleQuietChecks >= SETTLE_CHECKS) {
-			// The final solve may have missed its presentation deadline. Never stop stale.
-			if (this.renderDirty) {
-				this.renderCore(null);
-				this.renderDirty = false;
+		if (quiet === false) {
+			this.settleQuietChecks = 0;
+			const perpetual =
+				this.config.DENSITY_DISSIPATION === 0 &&
+				this.config.VELOCITY_DISSIPATION === 0 &&
+				this.config.VISCOSITY === 0 &&
+				this.config.WALL_FRICTION === 0;
+			const maxInterval = perpetual ? 480 : 90;
+			this.settleInterval = Math.min(maxInterval, this.settleInterval * 2);
+		} else if (quiet === true) {
+			this.settleInterval = SETTLE_CHECK_INTERVAL;
+			if (++this.settleQuietChecks >= SETTLE_CHECKS) {
+				// The final solve may have missed its presentation deadline. Never stop stale.
+				if (this.renderDirty) {
+					this.renderCore(null);
+					this.renderDirty = false;
+				}
+				this.settled = true;
+				this.stopRaf();
+				this.resetPerformanceGovernor();
+				return;
 			}
-			this.settled = true;
-			this.stopRaf();
-			this.resetPerformanceGovernor();
-			return;
 		}
 		this.advanceSettleProbe();
 		if (this.failed) return;
-		if (++this.settleFrames % SETTLE_CHECK_INTERVAL === 0 && !this.settleProbe) this.issueSettleProbe();
+		if (++this.settleFrames >= this.settleInterval && !this.settleProbe) {
+			this.settleFrames = 0;
+			this.issueSettleProbe();
+		}
 	}
 
 	private settleCheckMs = 0;
@@ -4079,6 +4368,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	private cancelSettleProbe(): void {
 		this.settleEpoch++;
 		this.settleQuietChecks = 0;
+		this.settleInterval = SETTLE_CHECK_INTERVAL;
 		if (this.settleProbe?.sync && !this.contextLost) {
 			this.withGl(() => (this.gl as WebGL2RenderingContext).deleteSync(this.settleProbe!.sync));
 		}
@@ -4094,13 +4384,16 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			const inert = isInertSolver(this.config, this.elapsedSeconds(), [this.velocity.width, this.velocity.height, this.dye.width, this.dye.height]) &&
 				!this.maskTexture && !this.obstructionMaskTexture && !this.solidMaskTexture && !this.stickyMaskTexture && !this.scalar;
 			const gl = this.gl;
-			// Shared siblings' errors must not be attributed to this probe.
-			for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
+			const allocNeeded = this.settleVelocityChain.length === 0 || this.settleDyeChain.length === 0;
+			if (allocNeeded) {
+				// Shared siblings' errors must not be attributed to chain allocation.
+				for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
+			}
 			this.prepareSettleChain(this.velocity.read, this.settleVelocityChain, bytes);
 			this.prepareSettleChain(this.dye.read, this.settleDyeChain, bytes);
 			this.settleReducePass(this.velocity.read, this.settleVelocityChain[0], 1, 1, 0, bytes ? 1 : 0);
 			this.settleReducePass(this.dye.read, this.settleDyeChain[0], 1, 1, 1, bytes ? 2 : 0, inert ? 0 : heightVisibilityScale(this.config), inert ? 1 : dyeVisibilityGain(this.config), inert);
-			this.checkSettleGl();
+			if (allocNeeded) this.checkSettleGl();
 			this.settleProbe = { sync: null, epoch: this.settleEpoch, velocityLevel: 1, dyeLevel: 1, bytes, inert };
 		}); } catch (error) {
 			this.cancelSettleProbe();
@@ -4117,19 +4410,18 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const t0 = performance.now();
 		try { this.withGl(() => {
 			const gl = this.gl as WebGL2RenderingContext;
-			for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
 			if (probe.velocityLevel < this.settleVelocityChain.length) {
 				const i = probe.velocityLevel++;
 				this.settleReducePass(this.settleVelocityChain[i - 1], this.settleVelocityChain[i], 1, probe.bytes ? 1 : 0, probe.bytes ? 1 : 0, probe.bytes ? 3 : 0);
-				this.checkSettleGl();
 				return;
 			}
 			if (probe.dyeLevel < this.settleDyeChain.length) {
 				const i = probe.dyeLevel++;
 				this.settleReducePass(this.settleDyeChain[i - 1], this.settleDyeChain[i], 1, probe.bytes ? 1 : 0, probe.bytes ? 1 : 0, probe.bytes ? 3 : 0);
-				this.checkSettleGl();
 				return;
 			}
+			// Drain prior sibling errors once before the readback so checkSettleGl attributes only this readPixels.
+			for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
 			const v = this.settleVelocityChain[this.settleVelocityChain.length - 1];
 			const d = this.settleDyeChain[this.settleDyeChain.length - 1];
 			if (probe.bytes) {
@@ -4198,10 +4490,14 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		let result: boolean | null | undefined = null;
 		try { result = this.withGl(() => {
 			const gl = this.gl as WebGL2RenderingContext;
-			for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
 			const status = gl.getSyncParameter(sync, gl.SYNC_STATUS);
-			this.checkSettleGl();
-			if (status !== gl.SIGNALED) return null;
+			// Avoid synchronous gl.getError() IPC stalls on every unsignaled frame.
+			if (status === gl.UNSIGNALED) return null;
+			if (status !== gl.SIGNALED) {
+				this.checkSettleGl();
+				throw new Error('svelte-fluid: settle fence status check failed');
+			}
+			for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
 			gl.deleteSync(sync);
 			this.settleProbe = null;
 			// Field/config changes since issue invalidate the old quietness verdict.
@@ -4496,7 +4792,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 					// Accept only inside the container (if any) AND outside every
 					// obstruction. Same attempt cap + continue-on-exhaustion as before.
 					const rejected = (xx: number, yy: number) =>
-						(shape ? containerMask(shape, xx, yy, aspect, mc) < 0.5 : false) || obstructionMask(xx, yy, octx) >= 0.5;
+						(shape ? this.isOutsideContainer(shape, xx, yy, aspect, mc) : false) || obstructionMask(xx, yy, octx) >= 0.5;
 					let attempts = 10;
 					while (attempts > 0 && rejected(x, y)) {
 						if (!evenSpacing) x = Math.max(0, Math.min(1, spawnX + (this.rng() - 0.5) * spreadX));
@@ -5086,7 +5382,13 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	}
 
 	private advectScalar(dt: number): void {
+		const pair = this.pairThermalAdvection;
+		this.pairThermalAdvection = false;
 		if (!this.scalar) return;
+		if (pair && this.canUseThermalMrtNow()) {
+			this.advectThermalPair(dt);
+			return;
+		}
 		if (thermalFields(this.config.FLOW).length || this.config.FLOW?.visualization?.emission) {
 			this.advectThermalScalar(dt);
 			return;
@@ -5134,6 +5436,22 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.bindInlineMaskUniforms(p.uniforms, 2, 3);
 		this.bindSolidMaskUniforms(p.uniforms, 4, 5);
 		gl.uniform2f(p.uniforms.uSolidMaskSize, this.solidMaskW || 1, this.solidMaskH || 1);
+		// Conservative clearance SDF on unit 7: when -sdf(vUv) exceeds the trace +
+		// donor stencil reach, every forward/reverse segment and bilinear donor is
+		// guaranteed fluid without running 15 per-fragment mask-grid DDA raymarches.
+		const clearanceSdf =
+			this.containerSdf &&
+			this.config.CONTAINER_SHAPE?.type === 'svgPath' &&
+			!this.config.OPEN_BOUNDARY &&
+			!this.obstructionMaskTexture &&
+			this.containerSdf.width === this.solidMaskW &&
+			this.containerSdf.height === this.solidMaskH
+				? this.containerSdf
+				: null;
+		gl.activeTexture(gl.TEXTURE7);
+		gl.bindTexture(gl.TEXTURE_2D, clearanceSdf?.texture ?? this.stickyFallbackTexture);
+		gl.uniform1i(p.uniforms.uClearanceSdf, 7);
+		gl.uniform1f(p.uniforms.uHasClearanceSdf, clearanceSdf ? 1.0 : 0.0);
 		gl.uniform1i(p.uniforms.uVelocity, this.velocity.read.attach(0));
 		gl.uniform1i(p.uniforms.uSource, scalar.read.attach(1));
 		gl.uniform2f(p.uniforms.texelSize, scalar.texelSizeX, scalar.texelSizeY);
@@ -5161,6 +5479,102 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			gl.uniform4f(p.uniforms.dissipationVector, dissipation.r, dissipation.g, dissipation.b, this.currentDensityDissipation());
 		}
 		this.blit(scalar.write);
+		scalar.swap();
+	}
+
+	/** Draw fullscreen quad into two WebGL2 MRT color attachments simultaneously. */
+	private blitMrt(att0: FBO, att1: FBO): void {
+		const gl2 = this.gl as WebGL2RenderingContext;
+		const fbo = (this.thermalMrtFbo ??= gl2.createFramebuffer());
+		gl2.bindFramebuffer(gl2.FRAMEBUFFER, fbo);
+		gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT0, gl2.TEXTURE_2D, att0.texture, 0);
+		gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT1, gl2.TEXTURE_2D, att1.texture, 0);
+		gl2.drawBuffers([gl2.COLOR_ATTACHMENT0, gl2.COLOR_ATTACHMENT1]);
+		gl2.viewport(0, 0, att0.width, att0.height);
+		gl2.drawElements(gl2.TRIANGLES, 6, gl2.UNSIGNED_SHORT, 0);
+		gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT0, gl2.TEXTURE_2D, null, 0);
+		gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT1, gl2.TEXTURE_2D, null, 0);
+	}
+
+	/** Advect concentration dye and thermal scalar together in one WebGL2 MRT pass pair. */
+	private canUseThermalMrtNow(): boolean {
+		return (
+			canUseThermalMrt(this.ext, this.config) &&
+			this.thermalAdvectionMrtProgram != null &&
+			this.scalar != null &&
+			this.dye.width === this.scalar.width &&
+			this.dye.height === this.scalar.height &&
+			(!this.scalarAdvected || this.dyeAdvected != null)
+		);
+	}
+
+	private advectThermalPair(dt: number): void {
+		const scalar = this.scalar!;
+		const gl = this.gl;
+		const p = this.thermalAdvectionMrtProgram;
+		p.bind();
+		// Stay within WebGL1-guaranteed units 0..7:
+		// 0=vel, 1=dye, 2=scalar, 3=dyePhiHat, 4=scalarPhiHat, 5=solidMask, 6=clearanceSdf, 7=containerMask.
+		// Obstructions are excluded by canUseThermalMrt(), so uObstructionMask (unit 5)
+		// is never sampled; unit 5 is immediately bound to uSolidMask below.
+		this.bindInlineMaskUniforms(p.uniforms, 7, 5);
+		const hasSolid = !!this.solidMaskTexture && !!this.solidNeighborTexture;
+		gl.uniform1f(p.uniforms.uHasSolidMask, hasSolid ? 1.0 : 0.0);
+		gl.activeTexture(gl.TEXTURE5);
+		gl.bindTexture(gl.TEXTURE_2D, hasSolid ? this.solidMaskTexture : this.stickyFallbackTexture);
+		gl.uniform1i(p.uniforms.uSolidMask, 5);
+		gl.uniform2f(p.uniforms.uSolidMaskSize, this.solidMaskW || 1, this.solidMaskH || 1);
+		const clearanceSdf =
+			this.containerSdf &&
+			this.config.CONTAINER_SHAPE?.type === 'svgPath' &&
+			!this.config.OPEN_BOUNDARY &&
+			!this.obstructionMaskTexture &&
+			this.containerSdf.width === this.solidMaskW &&
+			this.containerSdf.height === this.solidMaskH
+				? this.containerSdf
+				: null;
+		gl.activeTexture(gl.TEXTURE6);
+		gl.bindTexture(gl.TEXTURE_2D, clearanceSdf?.texture ?? this.stickyFallbackTexture);
+		gl.uniform1i(p.uniforms.uClearanceSdf, 6);
+		gl.uniform1f(p.uniforms.uHasClearanceSdf, clearanceSdf ? 1.0 : 0.0);
+
+		gl.uniform1i(p.uniforms.uVelocity, this.velocity.read.attach(0));
+		gl.uniform1i(p.uniforms.uDye, this.dye.read.attach(1));
+		gl.uniform1i(p.uniforms.uScalar, scalar.read.attach(2));
+		gl.uniform2f(p.uniforms.texelSize, this.dye.texelSizeX, this.dye.texelSizeY);
+		gl.uniform2f(p.uniforms.uVelocityTexel, this.velocity.texelSizeX, this.velocity.texelSizeY);
+
+		const scalarChannels = this.thermalChannelVector(() => 1);
+		const emission = this.config.FLOW?.visualization?.emission;
+		if (emission) scalarChannels[flowScalarChannel(emission.scalar, this.config.FLOW?.scalarFields)] = 1;
+		gl.uniform4f(p.uniforms.uDyeChannels, 1, 1, 1, 0);
+		gl.uniform4f(p.uniforms.uScalarChannels, ...scalarChannels);
+		gl.uniform1f(p.uniforms.uDyeHeightCeiling, S.DYE_HEIGHT_CEILING);
+
+		const decay = this.currentDensityDissipation();
+		const sDiss = this.scalarDissipationVector();
+		gl.uniform4f(p.uniforms.uOpenEdges, ...this.flowOpenEdges());
+		gl.uniform1f(p.uniforms.dt, dt);
+		gl.uniform1f(p.uniforms.uCorrection, 0);
+		gl.activeTexture(gl.TEXTURE3);
+		gl.bindTexture(gl.TEXTURE_2D, this.stickyFallbackTexture);
+		gl.uniform1i(p.uniforms.uDyePhiHat, 3);
+		gl.activeTexture(gl.TEXTURE4);
+		gl.bindTexture(gl.TEXTURE_2D, this.stickyFallbackTexture);
+		gl.uniform1i(p.uniforms.uScalarPhiHat, 4);
+
+		if (this.scalarAdvected && this.dyeAdvected) {
+			gl.uniform4f(p.uniforms.uDyeDissipation, 0, 0, 0, 0);
+			gl.uniform4f(p.uniforms.uScalarDissipation, 0, 0, 0, 0);
+			this.blitMrt(this.dyeAdvected, this.scalarAdvected);
+			gl.uniform1i(p.uniforms.uDyePhiHat, this.dyeAdvected.attach(3));
+			gl.uniform1i(p.uniforms.uScalarPhiHat, this.scalarAdvected.attach(4));
+			gl.uniform1f(p.uniforms.uCorrection, 1);
+		}
+		gl.uniform4f(p.uniforms.uDyeDissipation, decay, decay, decay, decay);
+		gl.uniform4f(p.uniforms.uScalarDissipation, sDiss.r, sDiss.g, sDiss.b, decay);
+		this.blitMrt(this.dye.write, scalar.write);
+		this.dye.swap();
 		scalar.swap();
 	}
 
@@ -5574,7 +5988,8 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			// Container/obstruction masking is folded into the advection
 			// shader itself (epic 0001 1a) — no separate applyMask blits.
 			if (simulateDye) {
-				this.advectDye(dt);
+				if (this.canUseThermalMrtNow()) this.pairThermalAdvection = true;
+				else this.advectDye(dt);
 			}
 			this.advectScalar(dt);
 			this.applyScalarTransport(dt);
@@ -5617,7 +6032,8 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 		const simulateDye = this.shouldSimulateDye();
 		if (simulateDye) {
-			this.advectDye(dt);
+			if (this.canUseThermalMrtNow()) this.pairThermalAdvection = true;
+			else this.advectDye(dt);
 		}
 		this.advectScalar(dt);
 		this.applyScalarTransport(dt);
@@ -6135,6 +6551,25 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		return { data: this.maskData, width: this.maskW, height: this.maskH };
 	}
 
+	/** Check whether UV lies outside the container, using Path2D when the GPU mask skipped CPU readback. */
+	private isOutsideContainer(
+		shape: ContainerShape,
+		uvX: number,
+		uvY: number,
+		aspect: number,
+		mc?: MaskContext
+	): boolean {
+		if (shape.type === 'svgPath' && !mc && this.maskPathProbe && this.maskCanvasCtx) {
+			return !this.maskCanvasCtx.isPointInPath(
+				this.maskPathProbe.path,
+				uvX * this.maskPathProbe.width,
+				(1 - uvY) * this.maskPathProbe.height,
+				this.maskPathProbe.fillRule
+			);
+		}
+		return containerMask(shape, uvX, uvY, aspect, mc) < 0.5;
+	}
+
 	/** Build a MaskContext for CPU-side obstruction sampling, or undefined if N/A. */
 	private getObstructionCtx(): MaskContext | undefined {
 		if (!this.obstructionMaskData) return undefined;
@@ -6185,7 +6620,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 				const mc = this.getMaskCtx();
 				const octx = this.getObstructionCtx();
 				const rejected = (xx: number, yy: number) =>
-					(shape ? containerMask(shape, xx, yy, aspect, mc) < 0.5 : false) || obstructionMask(xx, yy, octx) >= 0.5;
+					(shape ? this.isOutsideContainer(shape, xx, yy, aspect, mc) : false) || obstructionMask(xx, yy, octx) >= 0.5;
 				// Opening splats run once, so afford more tries than per-frame auto
 				// splats: 10 dropped the only splat for ~4% of seeds in small shapes.
 				let attempts = 64;

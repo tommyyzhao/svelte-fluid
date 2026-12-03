@@ -612,8 +612,25 @@
 		// `lazy="once"`: wait for first intersection, instantiate once, then autoPause.
 		// `autoPause` (without lazy teardown): pause/resume the RAF loop.
 		let io: IntersectionObserver | undefined;
+		let lazyIo: IntersectionObserver | undefined;
 		let inViewport = true;
-		if (stableLazyTeardown || stableLazyOnce || stableAutoPause) {
+		if (stableLazyOnce) {
+			lazyIo = new IntersectionObserver(
+				(entries) => {
+					if (mountedOnce) return;
+					if (entries.some((entry) => entry.isIntersecting)) {
+						mountedOnce = true;
+						isVisible = true;
+						reconcile();
+						lazyIo?.disconnect();
+						lazyIo = undefined;
+					}
+				},
+				{ rootMargin: '240px' }
+			);
+			lazyIo.observe(container);
+		}
+		if (stableLazyTeardown || stableAutoPause) {
 			io = new IntersectionObserver(
 				(entries) => {
 					for (const entry of entries) {
@@ -623,12 +640,6 @@
 							if (entry.isIntersecting === isVisible) continue;
 							isVisible = entry.isIntersecting;
 							reconcile();
-						} else if (stableLazyOnce && !mountedOnce) {
-							if (entry.isIntersecting) {
-								mountedOnce = true;
-								isVisible = true;
-								reconcile();
-							}
 						} else if (stableAutoPause) {
 							// autoPause mode: pause/resume RAF without context churn
 							if (entry.isIntersecting) {
@@ -639,7 +650,7 @@
 						}
 					}
 				},
-				{ rootMargin: stableLazyOnce ? '240px' : '50px' }
+				{ rootMargin: stableLazyTeardown ? '50px' : '0px' }
 			);
 			io.observe(container);
 		}
@@ -665,6 +676,7 @@
 			stopReduced();
 			ro.disconnect();
 			io?.disconnect();
+			lazyIo?.disconnect();
 			if (onVisibilityChange) {
 				document.removeEventListener('visibilitychange', onVisibilityChange);
 			}
