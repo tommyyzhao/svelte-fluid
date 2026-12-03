@@ -134,7 +134,6 @@
 	excludeRadius={20}
 	excludePad={6}
 	maxPixelRatio={1}
-	maxFps={30}
 	colorful={false}
 	shading
 	bloom
