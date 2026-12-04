@@ -20,7 +20,15 @@
 	} from '$lib/index.js';
 	import { PRESETS as REGISTRY_PRESETS, PRESET_BY_ID } from '$lib/presets/registry.js';
 	import { presetUsageSnippet, presetScaffoldSnippet, configValueLiteral } from './presetSnippet.js';
-	import { parsePresetParam, presetToEditorState } from './presetTransfer.js';
+	import {
+		flowPresetToCustomControls,
+		parsePresetParam,
+		presetToEditorState,
+		type FlowBoundaryPreset,
+		type FlowScene,
+		type FlowTransferChoice,
+		type FlowVisualizationChoice
+	} from './presetTransfer.js';
 	import CopyButton from './CopyButton.svelte';
 	import IconAction from './IconAction.svelte';
 
@@ -41,10 +49,6 @@
 	} = $props();
 
 	export type PlaygroundMode = 'fluid' | 'flow' | 'reveal' | 'sticky' | 'distortion';
-	type FlowScene = 'TeslaValve' | 'GasFlare' | 'Venturi' | 'Karman' | 'CustomFlow';
-	type FlowBoundaryPreset = 'channel' | 'open' | 'box';
-	type FlowVisualizationChoice = 'dye' | 'speed' | 'temperature';
-	type FlowTransferChoice = 'ink' | 'water' | 'fire' | 'cfd';
 	type ContainerChoice = 'none' | 'circle' | 'roundedRect' | 'frame' | 'annulus';
 
 	let mode = $state<PlaygroundMode>('fluid');
@@ -96,16 +100,18 @@
 	let distortionField = $state<'pressure' | 'acceleration' | 'velocity'>('pressure');
 
 	// Custom Flow controls
+	const FLOW_OUTLET_WIDTH = 0.04;
 	let flowBoundaryPreset = $state<FlowBoundaryPreset>('channel');
 	let flowSourceRate = $state(44);
 	let flowSourceVelocity = $state(360);
 	let flowSourceWidth = $state(0.58);
-	let flowOutletWidth = $state(0.04);
 	let flowScalarHeat = $state(1.4);
 	let flowPressureForce = $state(18);
 	let flowBuoyancy = $state(55);
 	let flowVisualization = $state<FlowVisualizationChoice>('dye');
 	let flowTransfer = $state<FlowTransferChoice>('ink');
+
+	const effectiveStickyText = $derived(stickyText.trim() || 'FLUID');
 
 	let stickyKey = $state(0);
 	let distortKey = $state(0);
@@ -220,14 +226,53 @@
 		return { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
 	}
 
+	function parseHexColor(raw: string): RGB | null {
+		const trimmed = raw.trim().replace(/^#/, '');
+		if (/^[a-f\d]{6}$/i.test(trimmed)) return hexToRgb(`#${trimmed}`);
+		if (/^[a-f\d]{3}$/i.test(trimmed)) {
+			const expanded = trimmed
+				.split('')
+				.map((ch) => ch + ch)
+				.join('');
+			return hexToRgb(`#${expanded}`);
+		}
+		return null;
+	}
+
 	let backColorHex = $derived(rgbToHex(backColor));
+	let backColorInput = $state('#f4ede0');
+
+	$effect(() => {
+		backColorInput = backColorHex;
+	});
 
 	function onColorChange(hex: string) {
-		if (/^#[a-f\d]{6}$/i.test(hex)) {
-			backColor = hexToRgb(hex);
+		const parsed = parseHexColor(hex);
+		if (parsed) {
+			backColor = parsed;
 			backColorCustom = true;
 			markCustom();
 		}
+	}
+
+	function onColorTextInput(raw: string) {
+		backColorInput = raw;
+		const trimmed = raw.trim().replace(/^#/, '');
+		if (/^[a-f\d]{6}$/i.test(trimmed)) {
+			backColor = hexToRgb(`#${trimmed}`);
+			backColorCustom = true;
+			markCustom();
+		}
+	}
+
+	function onColorTextBlur() {
+		const parsed = parseHexColor(backColorInput);
+		if (parsed) {
+			backColor = parsed;
+			backColorCustom = true;
+			markCustom();
+		}
+		backColorInput = rgbToHex(backColor);
 	}
 
 	function markCustom() {
@@ -351,11 +396,15 @@
 		}
 	};
 
-	export function applyQuickPreset(name: string, container?: ContainerChoice, scroll = false) {
-		if (!QUICK_PRESETS[name]) return;
-		// Layer on Default and reset every unlisted control, so a chip (or Reset)
-		// gives the same result whatever was selected before it.
-		const p = { ...QUICK_PRESETS.Default, ...QUICK_PRESETS[name] };
+	function resetEditorControls() {
+		const d = QUICK_PRESETS.Default;
+		curl = d.curl!;
+		splatRadius = d.splatRadius!;
+		splatForce = d.splatForce!;
+		densityDissipation = d.densityDissipation!;
+		velocityDissipation = d.velocityDissipation!;
+		pressure = d.pressure!;
+		pressureIterations = d.pressureIterations!;
 		maxTimeStep = 1 / 60;
 		substeps = 1;
 		viscosity = 0;
@@ -365,7 +414,14 @@
 		autoSplatRate = 0.45;
 		autoSplatCount = 1;
 		autoSplatSwirl = 350;
+		bloom = d.bloom!;
+		shading = d.shading!;
+		sunrays = d.sunrays!;
+		colorful = d.colorful!;
+		splatOnHover = d.splatOnHover!;
 		transparent = false;
+		containerType = d.containerType!;
+		glass = d.glass!;
 		revealSensitivity = 0.1;
 		revealAutoReveal = false;
 		revealFadeBack = true;
@@ -373,46 +429,11 @@
 		stickyAutoAnimateOn = true;
 		distortionStrength = 0.35;
 		distortionIntensity = 24;
-		presetView = null;
-		showFullRecipe = false;
-		mode = p.mode;
-		if (p.curl !== undefined) curl = p.curl;
-		if (p.splatRadius !== undefined) splatRadius = p.splatRadius;
-		if (p.splatForce !== undefined) splatForce = p.splatForce;
-		if (p.densityDissipation !== undefined) densityDissipation = p.densityDissipation;
-		if (p.velocityDissipation !== undefined) velocityDissipation = p.velocityDissipation;
-		if (p.pressure !== undefined) pressure = p.pressure;
-		if (p.pressureIterations !== undefined) pressureIterations = p.pressureIterations;
-		if (p.bloom !== undefined) bloom = p.bloom;
-		if (p.shading !== undefined) shading = p.shading;
-		if (p.sunrays !== undefined) sunrays = p.sunrays;
-		if (p.colorful !== undefined) colorful = p.colorful;
-		if (p.splatOnHover !== undefined) splatOnHover = p.splatOnHover;
-		if (p.containerType !== undefined) containerType = p.containerType;
-		if (p.glass !== undefined) glass = p.glass;
-		if (p.flowScene !== undefined) flowScene = p.flowScene;
-		if (p.distortionField !== undefined) distortionField = p.distortionField;
-		if (p.autoAnimate !== undefined) revealAutoReveal = p.autoAnimate;
 		backColorCustom = false;
 		backColor = { ...paperColor };
-		activeQuick = name;
-		if (container !== undefined) {
-			containerType = container;
-			activeQuick = null;
-		}
-		if (mode === 'sticky') stickyKey++;
-		if (mode === 'distortion') distortKey++;
-		if (mode === 'reveal') revealKey++;
-		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
 	}
 
-	export function openRegistryPreset(id: string, scroll = true) {
-		const def = PRESET_BY_ID[id];
-		if (!def) return;
-		const s = presetToEditorState(def);
-		showFullRecipe = false;
-		mode = s.mode;
-		if (s.flowScene) flowScene = s.flowScene;
+	function applyEditorState(s: ReturnType<typeof presetToEditorState>) {
 		containerType = s.containerType;
 		glass = s.glass;
 		if (s.backColor) {
@@ -443,9 +464,79 @@
 		if (bo.colorful !== undefined) colorful = bo.colorful;
 		if (bo.splatOnHover !== undefined) splatOnHover = bo.splatOnHover;
 		if (bo.transparent !== undefined) transparent = bo.transparent;
+	}
+
+	export function applyQuickPreset(name: string, container?: ContainerChoice, scroll = false) {
+		if (!QUICK_PRESETS[name]) return;
+		// Layer on Default and reset every unlisted control, so a chip (or Reset)
+		// gives the same result whatever was selected before it.
+		const p = { ...QUICK_PRESETS.Default, ...QUICK_PRESETS[name] };
+		resetEditorControls();
+		presetView = null;
+		showFullRecipe = false;
+		mode = p.mode;
+		if (p.curl !== undefined) curl = p.curl;
+		if (p.splatRadius !== undefined) splatRadius = p.splatRadius;
+		if (p.splatForce !== undefined) splatForce = p.splatForce;
+		if (p.densityDissipation !== undefined) densityDissipation = p.densityDissipation;
+		if (p.velocityDissipation !== undefined) velocityDissipation = p.velocityDissipation;
+		if (p.pressure !== undefined) pressure = p.pressure;
+		if (p.pressureIterations !== undefined) pressureIterations = p.pressureIterations;
+		if (p.bloom !== undefined) bloom = p.bloom;
+		if (p.shading !== undefined) shading = p.shading;
+		if (p.sunrays !== undefined) sunrays = p.sunrays;
+		if (p.colorful !== undefined) colorful = p.colorful;
+		if (p.splatOnHover !== undefined) splatOnHover = p.splatOnHover;
+		if (p.containerType !== undefined) containerType = p.containerType;
+		if (p.glass !== undefined) glass = p.glass;
+		if (p.flowScene !== undefined) flowScene = p.flowScene;
+		if (p.distortionField !== undefined) distortionField = p.distortionField;
+		if (p.autoAnimate !== undefined) revealAutoReveal = p.autoAnimate;
+		activeQuick = name;
+		if (container !== undefined) {
+			containerType = container;
+			activeQuick = null;
+		}
+		if (mode === 'sticky') stickyKey++;
+		if (mode === 'distortion') distortKey++;
+		if (mode === 'reveal') revealKey++;
+		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
+	}
+
+	export function openRegistryPreset(id: string, scroll = true) {
+		const def = PRESET_BY_ID[id];
+		if (!def) return;
+		const s = presetToEditorState(def);
+		resetEditorControls();
+		showFullRecipe = false;
+		mode = s.mode;
+		if (s.flowScene) flowScene = s.flowScene;
+		applyEditorState(s);
 		activeQuick = null;
 		presetView = id;
 		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
+	}
+
+	function forkFlowPresetToCustom() {
+		const def = flowScene !== 'CustomFlow' ? PRESET_BY_ID[flowScene] : undefined;
+		if (def) {
+			resetEditorControls();
+			applyEditorState(presetToEditorState(def));
+			const c = flowPresetToCustomControls(def);
+			flowBoundaryPreset = c.boundary;
+			flowSourceRate = c.sourceRate;
+			flowSourceVelocity = c.sourceVelocity;
+			flowSourceWidth = c.sourceWidth;
+			flowScalarHeat = c.scalarHeat;
+			flowPressureForce = c.pressureForce;
+			flowBuoyancy = c.buoyancy;
+			flowVisualization = c.visualization;
+			flowTransfer = c.transfer;
+		}
+		presetView = null;
+		activeQuick = null;
+		showFullRecipe = false;
+		flowScene = 'CustomFlow';
 	}
 
 	export function openFlowScene(scene: FlowScene, scroll = true) {
@@ -570,7 +661,7 @@
 					edge: 'right',
 					from: 0,
 					to: 1,
-					width: flowOutletWidth,
+					width: FLOW_OUTLET_WIDTH,
 					clearDye: 0.18,
 					clearScalars: true,
 					clearVelocity: true
@@ -648,7 +739,7 @@
 			lines.push('\tsimResolution={128}', '\tdyeResolution={512}', '\tbackColor={{ r: 6, g: 10, b: 14 }}');
 		}
 		if (mode === 'sticky') {
-			lines.push(`\ttext="${stickyText}"`, '\tfont="900 110px Geist, Inter, sans-serif"');
+			lines.push(`\ttext=${JSON.stringify(effectiveStickyText)}`, '\tfont="900 110px Geist, Inter, sans-serif"');
 			lines.push('\tautoAnimateDuration={4}');
 			bool('autoAnimate', stickyAutoAnimateOn);
 		}
@@ -841,7 +932,7 @@
 							lazy="once"
 							maxPixelRatio={1.5}
 							seed={42}
-							text={stickyText}
+							text={effectiveStickyText}
 							font="900 110px Geist, Inter, sans-serif"
 							autoAnimate={stickyAutoAnimateOn && stickyAutoAnimate}
 							autoAnimateDuration={4}
@@ -994,13 +1085,9 @@
 							<button
 								type="button"
 								class="pill-btn"
-								onclick={() => {
-									presetView = null;
-									activeQuick = null;
-									flowScene = 'CustomFlow';
-								}}
+								onclick={forkFlowPresetToCustom}
 							>
-								Edit Custom FlowConfig
+								Fork to Custom Flow
 							</button>
 							<button
 								type="button"
@@ -1171,6 +1258,7 @@
 								class="text-input"
 								bind:value={stickyText}
 								oninput={markCustom}
+								placeholder="FLUID"
 								maxlength="16"
 							/>
 						</label>
@@ -1234,8 +1322,9 @@
 							<input
 								type="text"
 								class="text-input color-text"
-								value={backColorHex}
-								oninput={(e) => onColorChange((e.currentTarget as HTMLInputElement).value)}
+								value={backColorInput}
+								oninput={(e) => onColorTextInput((e.currentTarget as HTMLInputElement).value)}
+								onblur={onColorTextBlur}
 								maxlength="7"
 								spellcheck="false"
 								aria-label="Background color hex"

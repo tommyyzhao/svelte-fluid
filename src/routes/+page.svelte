@@ -196,7 +196,7 @@
 
 			<div class="hero-copy">
 				<h1 class="hero-title">Fluid physics for Svelte 5.</h1>
-				<p class="hero-sub">Real WebGL Navier–Stokes. Zero runtime dependencies.</p>
+				<p class="hero-sub">WebGL Navier–Stokes. Zero runtime dependencies.</p>
 			</div>
 
 			<div class="hero-actions">
