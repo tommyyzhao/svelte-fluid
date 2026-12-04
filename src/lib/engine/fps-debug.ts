@@ -45,7 +45,11 @@ function inFixed(el: Element | null): boolean {
 }
 
 function badgeFor(t: Tracked): HTMLElement | null {
-	if (!t.canvas.isConnected) return null;
+	if (!t.canvas.isConnected) {
+		t.badge?.remove();
+		t.badge = null;
+		return null;
+	}
 	if (t.badge?.isConnected) return t.badge;
 	const el = document.createElement('span');
 	el.setAttribute('aria-hidden', 'true');
@@ -71,6 +75,11 @@ function refresh(): void {
 	});
 	for (const { t, el, rect } of rows) {
 		if (!el) continue;
+		if (rect.width === 0 && rect.height === 0) {
+			el.style.display = 'none';
+			continue;
+		}
+		el.style.display = '';
 		const fixed = el.style.position === 'fixed';
 		const r = rates(t.history);
 		el.textContent = `${r.p.toFixed(0).padStart(3)} fps\n${r.s.toFixed(0).padStart(3)} step/s`;
