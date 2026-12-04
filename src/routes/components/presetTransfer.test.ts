@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRESETS, PRESET_BY_ID } from '$lib/presets/registry.js';
-import { parsePresetParam, presetToEditorState } from './presetTransfer.js';
+import { flowPresetToCustomControls, parsePresetParam, presetToEditorState } from './presetTransfer.js';
 
 describe('presetToEditorState', () => {
 	it('maps a classic preset (LavaLamp) to fluid mode with hydrated controls', () => {
@@ -65,5 +65,45 @@ describe('parsePresetParam', () => {
 		expect(parsePresetParam('Nope', ids)).toBeNull();
 		expect(parsePresetParam('', ids)).toBeNull();
 		expect(parsePresetParam(null, ids)).toBeNull();
+	});
+});
+
+describe('flowPresetToCustomControls', () => {
+	it('forks GasFlare into buoyant fire temperature flow', () => {
+		const c = flowPresetToCustomControls(PRESET_BY_ID.GasFlare);
+		expect(c.boundary).toBe('open');
+		expect(c.visualization).toBe('temperature');
+		expect(c.transfer).toBe('fire');
+		expect(c.buoyancy).toBe(160);
+		expect(c.scalarHeat).toBe(2.4);
+		expect(c.sourceRate).toBe(60);
+	});
+
+	it('forks Venturi into pressure-driven speed channel flow', () => {
+		const c = flowPresetToCustomControls(PRESET_BY_ID.Venturi);
+		expect(c.boundary).toBe('channel');
+		expect(c.visualization).toBe('speed');
+		expect(c.transfer).toBe('cfd');
+		expect(c.pressureForce).toBe(42);
+		expect(c.buoyancy).toBe(0);
+	});
+
+	it('forks Karman into open dye streakline flow', () => {
+		const c = flowPresetToCustomControls(PRESET_BY_ID.Karman);
+		expect(c.boundary).toBe('open');
+		expect(c.visualization).toBe('dye');
+		expect(c.sourceWidth).toBe(0.6);
+		expect(c.pressureForce).toBe(40);
+		expect(c.sourceRate).toBe(26);
+	});
+
+	it('forks TeslaValve into channel thermal flow', () => {
+		const c = flowPresetToCustomControls(PRESET_BY_ID.TeslaValve);
+		expect(c.boundary).toBe('channel');
+		expect(c.visualization).toBe('temperature');
+		expect(c.transfer).toBe('fire');
+		expect(c.pressureForce).toBe(56);
+		expect(c.sourceVelocity).toBe(240);
+		expect(c.scalarHeat).toBe(1);
 	});
 });

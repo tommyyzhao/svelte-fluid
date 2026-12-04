@@ -18,11 +18,11 @@
 	<!-- name="description" is per page (SvelteKit does not dedupe head tags, so a layout copy would double up). -->
 	<meta
 		property="og:description"
-		content="Multi-instance, resize-stable, deterministic-seeded port of GPU stable fluids (Stam 1999/2003, Harris GPU Gems Ch. 38 2004). Fourteen presets, 90+ configurable props, zero runtime dependencies."
+		content="WebGL Navier-Stokes fluid simulation for Svelte 5: presets, liquid-glass buttons, shaped containers, flow scenes, reveals and distortion."
 	/>
 	<meta
 		name="twitter:description"
-		content="WebGL fluid simulation as a Svelte 5 component. Fourteen presets, 90+ configurable props."
+		content="WebGL Navier-Stokes fluid simulation for Svelte 5: presets, liquid-glass buttons, shaped containers, flow scenes, reveals and distortion."
 	/>
 </svelte:head>
 
