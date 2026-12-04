@@ -1957,7 +1957,7 @@ export class FluidEngine implements FluidHandle {
 			a.MIN_CONTRAST > 1 !== b.MIN_CONTRAST > 1 || a.CONTRAST_MODE !== b.CONTRAST_MODE ||
 			(a.CONTRAST_COLOR === null) !== (b.CONTRAST_COLOR === null) || a.TRANSPARENT !== b.TRANSPARENT;
 		const shapeChanged = !containerShapeEqual(a.CONTAINER_SHAPE, b.CONTAINER_SHAPE);
-		const glassChanged = a.GLASS !== b.GLASS || shapeChanged;
+		const glassChanged = (a.GLASS && !!a.CONTAINER_SHAPE) !== (b.GLASS && !!b.CONTAINER_SHAPE);
 		const revealChanged = a.REVEAL !== b.REVEAL;
 		const distortionChanged = a.DISTORTION !== b.DISTORTION;
 		const distortionFieldChanged = a.DISTORTION_FIELD !== b.DISTORTION_FIELD;
@@ -1972,7 +1972,13 @@ export class FluidEngine implements FluidHandle {
 		// color value itself is a per-frame uniform (Bucket A).
 		const obstructionColorChanged = !!a.OBSTRUCTION_COLOR !== !!b.OBSTRUCTION_COLOR;
 		const tracersChanged = !!a.FLOW?.tracers !== !!b.FLOW?.tracers || (a.FLOW?.tracers?.capacity ?? TRACERS.capacity) !== (b.FLOW?.tracers?.capacity ?? TRACERS.capacity);
-		const scalarNeedChanged = needsScalarFBOForFlow(a.FLOW) !== needsScalarFBOForFlow(b.FLOW) || needsThermalRhs(a.FLOW) !== needsThermalRhs(b.FLOW) || emissionActive(a) !== emissionActive(b) || concentrationDyeActive(a) !== concentrationDyeActive(b) || hasThermalFlow(a.FLOW) !== hasThermalFlow(b.FLOW);
+		const scalarNeedChanged =
+			needsScalarFBOForFlow(a.FLOW) !== needsScalarFBOForFlow(b.FLOW) ||
+			needsThermalRhs(a.FLOW) !== needsThermalRhs(b.FLOW) ||
+			emissionActive(a) !== emissionActive(b) ||
+			concentrationDyeActive(a) !== concentrationDyeActive(b) ||
+			hasThermalFlow(a.FLOW) !== hasThermalFlow(b.FLOW) ||
+			canUseThermalMrt(this.ext, a) !== canUseThermalMrt(this.ext, b);
 		const prescribedChanged = !prescribedFlowEqual(a.FLOW?.prescribed, b.FLOW?.prescribed) || (a.FLOW?.visualization?.scalar ?? a.FLOW?.scalarFields?.[0]?.name) !== (b.FLOW?.visualization?.scalar ?? b.FLOW?.scalarFields?.[0]?.name);
 		const displayChanged = this.displayKeywords(a).join(',') !== this.displayKeywords(b).join(',');
 		const solidDefinitionChanged = shapeChanged || obstructionsChanged || openBoundaryChanged;
@@ -2096,7 +2102,6 @@ export class FluidEngine implements FluidHandle {
 			this.removePointerListeners();
 			if (b.POINTER_INPUT) {
 				this.installPointerListeners();
-			} else {
 			}
 		}
 		if (configChanged) this.invalidateRender();
@@ -2340,14 +2345,11 @@ export class FluidEngine implements FluidHandle {
 		disposeFBO(gl, this.scalarAdvected ?? undefined);
 		disposeFBO(gl, this.dyeAdvected ?? undefined);
 		if (this.thermalMrtFbo) gl.deleteFramebuffer(this.thermalMrtFbo);
-		this.thermalMrtFbo = null;
-		this.dyeAdvected = null;
 		disposeFBO(gl, this.emission ?? undefined);
 		this.scalarRhs = null;
 		this.scalarAdvected = null;
 		this.dyeAdvected = null;
 		this.thermalMrtFbo = null;
-		this.baseVertexShader300 = null;
 		this.emission = null;
 		disposeFBO(gl, this.bloom ?? undefined);
 		this.bloom = null;
@@ -3239,7 +3241,12 @@ export class FluidEngine implements FluidHandle {
 			}
 		}
 		this.scalarAdvected = sync(this.scalarAdvected, this.useMacCormack && (hasThermalFlow(this.config.FLOW) || concentrationDyeActive(this.config)));
-		this.dyeAdvected = sync(this.dyeAdvected, this.useMacCormack && canUseThermalMrt(this.ext, this.config));
+		const useMrt = canUseThermalMrt(this.ext, this.config);
+		this.dyeAdvected = sync(this.dyeAdvected, this.useMacCormack && useMrt);
+		if (!useMrt && this.thermalMrtFbo) {
+			gl.deleteFramebuffer(this.thermalMrtFbo);
+			this.thermalMrtFbo = null;
+		}
 		this.emission = sync(this.emission, emissionActive(this.config), false);
 		this.scalarFloat = fullFloat;
 	}
@@ -5494,6 +5501,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		gl2.drawElements(gl2.TRIANGLES, 6, gl2.UNSIGNED_SHORT, 0);
 		gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT0, gl2.TEXTURE_2D, null, 0);
 		gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.COLOR_ATTACHMENT1, gl2.TEXTURE_2D, null, 0);
+		gl2.bindFramebuffer(gl2.FRAMEBUFFER, null);
 	}
 
 	/** Advect concentration dye and thermal scalar together in one WebGL2 MRT pass pair. */

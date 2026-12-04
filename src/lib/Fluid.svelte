@@ -162,6 +162,7 @@
 	const stableMaxPixelRatio = untrack(() => maxPixelRatio);
 	let isVisible = stableLazy === false;
 	let mountedOnce = stableLazy === false;
+	let inViewport = true;
 
 	/**
 	 * The last engine-init WebGL failure, or `null` when the engine is running.
@@ -482,10 +483,10 @@
 			lastError = null;
 			// Reduced motion: settle the opening into a finished still, no RAF.
 			if (reduced) created.settleStill();
-			// `autoPause` must hold for a tab that is already hidden: the engine
-			// starts its RAF loop in the constructor, so stop it again here. The
-			// visibilitychange handler resumes it.
+			// `autoPause` must hold for a tab that is already hidden, and when `lazy="once"`
+			// pre-mounted this engine while it is still outside the viewport.
 			if (stableAutoPause && typeof document !== 'undefined' && document.hidden) engine.pause();
+			if (stableAutoPause && !inViewport) engine.pause();
 			// The constructor schedules the first frame (unless the tab is hidden).
 			notifyHost(onReady, 'onReady');
 		} catch (err) {
@@ -613,7 +614,6 @@
 		// `autoPause` (without lazy teardown): pause/resume the RAF loop.
 		let io: IntersectionObserver | undefined;
 		let lazyIo: IntersectionObserver | undefined;
-		let inViewport = true;
 		if (stableLazyOnce) {
 			lazyIo = new IntersectionObserver(
 				(entries) => {
