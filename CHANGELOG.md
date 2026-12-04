@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.6.0
+
+### Minor Changes
+
+- [`129ccd6`](https://github.com/tommyyzhao/svelte-fluid/commit/129ccd60750a60f877e6848e42ad2c5e5a522fe0) Thanks [@tommyyzhao](https://github.com/tommyyzhao)! - `<FluidBackground>`: non-rectangular exclusion zones.
+
+  - An element in the content can publish an outline with `data-fluid-exclude-path` (SVG path data) and `data-fluid-exclude-viewbox` (`"x y w h"`, default `"0 0 100 100"`). The path is fitted into the element's bounding box, centred at uniform scale, and only that outline blocks the fluid. It needs no `exclude` match, ignores `excludeRadius` and `excludePad`, and is skipped inside an element `exclude` already matches.
+  - `<TeslaValve>` with the default transparent walls publishes its channel outline this way.
+
+  Visible changes for existing users:
+
+  - A transparent-wall `<TeslaValve>` inside a `<FluidBackground>` now blocks background fluid along its channel outline. To keep a rectangular hole, list its wrapper in `exclude`. Any other `wallColor` publishes nothing.
+  - Eight preset `blurb` strings in the registry are shorter.
+
+  Docs: `PresetSplat` `dx`/`dy` are simulation texels per second, not pixels per frame.
+
+- [#29](https://github.com/tommyyzhao/svelte-fluid/pull/29) [`9efb75b`](https://github.com/tommyyzhao/svelte-fluid/commit/9efb75b224193e9408d153828a7ba10485514cef) Thanks [@tommyyzhao](https://github.com/tommyyzhao)! - FluidButton: liquid-glass axes and a glass-only mode.
+
+  - `glassAlpha` (0–1): one glass tint over everything seen through the lens, under the label. Raise it for text on glass and keep it low for icon "glass blobs".
+  - `frostiness` (CSS px): one blur axis that drives the backdrop blur, the lens frost and the fluid blur. Explicit `filter.backdropBlur` / `filter.blur` still take precedence.
+  - `fluid={false}`: keeps the bezel lens, rim, sheen and resting wash but never creates a WebGL engine. Use it for dense toolbars and card actions.
+  - The `glass` variant is now calibrated as a clear glass blob: 0.7 px frost, a slimmer refracting bezel and gentler chromatic aberration.
+  - Chromatic aberration now follows real glass: blue refracts further than red. This applies to both the SVG lens and the GL glass shader.
+  - The bezel displacement maps are now baked once per geometry and cached. Hovering or pressing previously re-encoded two PNGs per change.
+
+### Patch Changes
+
+- [`78a17c9`](https://github.com/tommyyzhao/svelte-fluid/commit/78a17c96cf8cbfa5a4eeb99598ad003131cd4e7f) Thanks [@tommyyzhao](https://github.com/tommyyzhao)! - Engine performance optimizations (bit-identical or within 1 LSB):
+
+  - **WebGL2 MRT thermal advection + clearance-SDF fast path:** thermal flow scenes with concentration dye (such as `<TeslaValve>`) now advect dye and thermal scalar together in two MRT passes instead of four, and skip per-fragment mask-grid DDA raymarches in the container interior when the conservative jump-flood clearance SDF guarantees fluid clearance.
+  - **Zero-readback GPU `svgPath` mask upload:** WebGL2 `svgPath` containers without obstructions, flow or MacCormack (including `<FluidBackground>` exclusion updates on scroll) upload coverage directly via `texSubImage2D` (`R8`) and build solid/neighbor textures on the GPU, eliminating main-thread `getImageData` stalls and redundant `gl.getError()` round-trips on in-place mask updates.
+  - **Non-stalling idle settle probes:** removed per-level and unsignaled `gl.getError()` IPC round-trips from `trackSettle()` and added adaptive backoff on continuously active scenes.
+  - **`lazy="once"` + `autoPause`:** separated the `lazy="once"` pre-mount observer (`240px`) from `autoPause` (`0px`) so off-screen canvases pre-mount ahead of entry without stepping while outside the viewport.
+
+- [`ae9e838`](https://github.com/tommyyzhao/svelte-fluid/commit/ae9e83853f6f05893aa012e68b1c73657e7c06f7) Thanks [@tommyyzhao](https://github.com/tommyyzhao)! - Debug frame-rate readout for local development. On `localhost`, `127.0.0.1` or `[::1]` with `?fps` in the page URL, every fluid canvas (`<Fluid>` and everything built on it, `InkPaper`, the `Liquid*` controls, `LiquidCaustics` and `EnamelText`) shows a small badge at its top-right corner with presented frames per second and solver steps per second, averaged over about a second. The switch is read once at page load. Anywhere else nothing is rendered and no timer runs. No prop or public API changes.
+
+- [`9a00aaf`](https://github.com/tommyyzhao/svelte-fluid/commit/9a00aafadc9de30639c2b084fc725d65c4f42bc8) Thanks [@tommyyzhao](https://github.com/tommyyzhao)! - `TeslaValve`: the temperature field's implicit diffusion runs 3 Jacobi iterations per step instead of 11. The solve is warm-started from the previous field and is already converged at 3: presented pixels differ from 11 iterations by at most one 8-bit level, and velocity and salt dye are bit-identical. This cuts the preset's largest per-step pass by about two thirds.
+
 ## 1.5.0
 
 ### Minor Changes
