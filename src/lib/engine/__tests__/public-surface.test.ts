@@ -56,7 +56,7 @@ describe('public API surface', () => {
 		const code = engineSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 		expect(leaks(engineSrc)).toEqual([]);
 		expect(code).not.toMatch(/\.svelte|from\s+['"]svelte/);
-		expect(Object.keys(engineEntry).sort()).toEqual(['FluidEngine', 'WebGLUnavailableError', 'isWebGLAvailable']);
+		expect(Object.keys(engineEntry).sort()).toEqual(['FluidEngine', 'MetaballEngine', 'WebGLUnavailableError', 'isWebGLAvailable']);
 	});
 
 	it('experimental entry is GL-type free and stays out of the root', () => {

@@ -17,6 +17,8 @@ export { default as FluidText } from './FluidText.svelte';
 
 export { default as FluidButton } from './FluidButton.svelte';
 
+export { default as MetaballButton } from './MetaballButton.svelte';
+
 // Interface primitives on the shared WebGL2 host. Without
 // WebGL2 each falls back to a plain native control.
 export { default as InkPaper } from './InkPaper.svelte';
@@ -35,6 +37,7 @@ export { default as LiquidToggle } from './LiquidToggle.svelte';
 export { default as EnamelText } from './EnamelText.svelte';
 
 export { FluidEngine, type FluidEngineOptions } from './engine/FluidEngine.js';
+export { MetaballEngine } from './engine/metaball/MetaballEngine.js';
 export {
 	isWebGLAvailable,
 	WebGLUnavailableError,
@@ -50,6 +53,7 @@ export type {
 	PresetSplat,
 	RGB,
 	ToneMapping,
+	RevealCoverFit,
 	ContainerShape,
 	Obstruction,
 	StickyMask,
@@ -97,7 +101,18 @@ export type {
 	LiquidDropZoneProps,
 	LiquidCausticsProps,
 	LiquidToggleProps,
-	EnamelTextProps
+	EnamelTextProps,
+	MetaballMaterial,
+	MetaballLook,
+	MetaballCursorMode,
+	MetaballShape,
+	MetaballTone,
+	MetaballRect,
+	MetaballLabelTransform,
+	MetaballConfig,
+	MetaballEngineOptions,
+	MetaballButtonSize,
+	MetaballButtonProps
 } from './engine/types.js';
 // Deprecated helper re-exports. Thin wrappers (not `export { } from`) so the
 // `@deprecated` tag lives on the root declaration, in the emitted .d.ts and in

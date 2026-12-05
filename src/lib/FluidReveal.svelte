@@ -67,10 +67,12 @@
 		backColor = { r: 0, g: 0, b: 0 },
 		coverColor,
 		revealCoverColor,
+		revealCoverImageUrl,
 		accentColor,
 		revealAccentColor,
 		fringeColor,
 		revealFringeColor,
+		poster,
 		...fluidProps
 	}: FluidRevealProps = $props();
 
@@ -234,8 +236,10 @@
 			revealSensitivity={revealSensitivity ?? sensitivity}
 			revealCurve={revealCurve ?? curve}
 			revealCoverColor={revealCoverColor ?? coverColor}
-			revealAccentColor={revealAccentColor ?? accentColor}
-			revealFringeColor={revealFringeColor ?? fringeColor}
+			{revealCoverImageUrl}
+			revealAccentColor={revealAccentColor !== undefined ? revealAccentColor : accentColor}
+			revealFringeColor={revealFringeColor !== undefined ? revealFringeColor : fringeColor}
+			poster={poster ?? revealCoverImageUrl ?? undefined}
 			densityDissipation={dissipation}
 			{splatRadius}
 			{splatOnHover}

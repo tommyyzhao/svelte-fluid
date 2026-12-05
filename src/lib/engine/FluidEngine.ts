@@ -398,8 +398,13 @@ export const DEFAULTS: ResolvedConfig = {
 	REVEAL_SENSITIVITY: 0.1,
 	REVEAL_CURVE: 0.5,
 	REVEAL_COVER_COLOR: { r: 1, g: 1, b: 1 },
+	REVEAL_COVER_IMAGE_URL: null,
+	REVEAL_COVER_FIT: 'cover' as const,
+	REVEAL_COVER_SCALE: 1.0,
 	REVEAL_ACCENT_COLOR: { r: 0.05, g: 0.16, b: 0.32 },
 	REVEAL_FRINGE_COLOR: { r: 0.6, g: 0.7, b: 0.85 },
+	REVEAL_HAS_ACCENT_COLOR: false,
+	REVEAL_HAS_FRINGE_COLOR: false,
 	DISTORTION: false,
 	DISTORTION_POWER: 0.4,
 	DISTORTION_FIELD: 'pressure' as const,
@@ -549,8 +554,32 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	if (input.revealSensitivity !== undefined) out.REVEAL_SENSITIVITY = input.revealSensitivity;
 	if (input.revealCurve !== undefined) out.REVEAL_CURVE = input.revealCurve;
 	if (input.revealCoverColor !== undefined) out.REVEAL_COVER_COLOR = input.revealCoverColor;
-	if (input.revealAccentColor !== undefined) out.REVEAL_ACCENT_COLOR = input.revealAccentColor;
-	if (input.revealFringeColor !== undefined) out.REVEAL_FRINGE_COLOR = input.revealFringeColor;
+	if (input.revealCoverImageUrl !== undefined) out.REVEAL_COVER_IMAGE_URL = input.revealCoverImageUrl || null;
+	if (input.revealCoverFit !== undefined) {
+		if (input.revealCoverFit !== 'cover' && input.revealCoverFit !== 'contain' && input.revealCoverFit !== 'tile') {
+			throw new RangeError(`svelte-fluid: unknown revealCoverFit "${String(input.revealCoverFit)}"`);
+		}
+		out.REVEAL_COVER_FIT = input.revealCoverFit;
+	}
+	if (input.revealCoverScale !== undefined) out.REVEAL_COVER_SCALE = Math.max(0.01, input.revealCoverScale);
+	if (input.revealAccentColor !== undefined) {
+		if (input.revealAccentColor === null) {
+			out.REVEAL_ACCENT_COLOR = DEFAULTS.REVEAL_ACCENT_COLOR;
+			out.REVEAL_HAS_ACCENT_COLOR = false;
+		} else {
+			out.REVEAL_ACCENT_COLOR = input.revealAccentColor;
+			out.REVEAL_HAS_ACCENT_COLOR = true;
+		}
+	}
+	if (input.revealFringeColor !== undefined) {
+		if (input.revealFringeColor === null) {
+			out.REVEAL_FRINGE_COLOR = DEFAULTS.REVEAL_FRINGE_COLOR;
+			out.REVEAL_HAS_FRINGE_COLOR = false;
+		} else {
+			out.REVEAL_FRINGE_COLOR = input.revealFringeColor;
+			out.REVEAL_HAS_FRINGE_COLOR = true;
+		}
+	}
 	if (input.distortion !== undefined) out.DISTORTION = input.distortion;
 	if (input.distortionPower !== undefined) out.DISTORTION_POWER = input.distortionPower;
 	if (input.distortionField !== undefined) {
@@ -748,7 +777,10 @@ export function viscosityAlpha(viscosity: number, dt: number, width: number, hei
  */
 export function curlScale(curl: number, width: number, height: number, nRef = DEFAULTS.SIM_RESOLUTION): number {
 	const nActual = Math.min(width, height);
-	return curl * (nRef / nActual);
+	if (nActual <= 0) return curl;
+	// Never amplify curl on coarse grids (N < nRef); doing so destabilizes explicit
+	// vorticity confinement on small button/badge surfaces (e.g. simResolution=24..48).
+	return curl * Math.min(1, nRef / nActual);
 }
 
 /**
@@ -942,6 +974,14 @@ export class FluidEngine implements FluidHandle {
 	private solidMaskFromCoverageProgram!: ProgramWrap;
 	private solidNeighborsFromMaskProgram!: ProgramWrap;
 	private glassProgram!: ProgramWrap;
+
+	// --- Reveal cover image texture ---
+	private revealCoverTexture: WebGLTexture | null = null;
+	private revealCoverImgRatio = 1.0;
+	private revealCoverLoadedUrl: string | null = null;
+	private revealCoverReady = false;
+	private revealCoverTextureW = 0;
+	private revealCoverTextureH = 0;
 
 	// --- Distortion image texture ---
 	private distortionTexture: WebGLTexture | null = null;
@@ -1186,6 +1226,9 @@ export class FluidEngine implements FluidHandle {
 					this.checkGlErrors('construction');
 					if (this.config.DISTORTION_IMAGE_URL) {
 						this.loadDistortionImage(this.config.DISTORTION_IMAGE_URL);
+					}
+					if (this.config.REVEAL_COVER_IMAGE_URL) {
+						this.loadRevealCoverImage(this.config.REVEAL_COVER_IMAGE_URL);
 					}
 					this.replayOpeningScene();
 				});
@@ -1961,6 +2004,7 @@ export class FluidEngine implements FluidHandle {
 		const shapeChanged = !containerShapeEqual(a.CONTAINER_SHAPE, b.CONTAINER_SHAPE);
 		const glassChanged = (a.GLASS && !!a.CONTAINER_SHAPE) !== (b.GLASS && !!b.CONTAINER_SHAPE);
 		const revealChanged = a.REVEAL !== b.REVEAL;
+		const revealCoverImageChanged = a.REVEAL_COVER_IMAGE_URL !== b.REVEAL_COVER_IMAGE_URL;
 		const distortionChanged = a.DISTORTION !== b.DISTORTION;
 		const distortionFieldChanged = a.DISTORTION_FIELD !== b.DISTORTION_FIELD;
 		const distortionImageChanged = a.DISTORTION_IMAGE_URL !== b.DISTORTION_IMAGE_URL;
@@ -2065,6 +2109,7 @@ export class FluidEngine implements FluidHandle {
 				if (distortionChanged || distortionFieldChanged) this.syncAccelTarget();
 				if (stickyChanged || stickyMaskChanged) this.initStickyMaskTexture();
 				if (distortionImageChanged) this.loadDistortionImage(b.DISTORTION_IMAGE_URL);
+				if (revealCoverImageChanged) this.loadRevealCoverImage(b.REVEAL_COVER_IMAGE_URL);
 			} finally {
 				// Free unadopted staged outlet targets inside the GL scope, before a shared
 				// transition failure can dispose this engine (adopted ones dispose frees).
@@ -2076,7 +2121,7 @@ export class FluidEngine implements FluidHandle {
 		const otherResourceChanged =
 			outletRelaxChanged || tracersChanged || simChanged || dyeChanged || scalarNeedChanged || bloomResourceChanged || sunraysResourceChanged ||
 			obstructionsChanged || openBoundaryChanged || prescribedChanged || displayChanged || glassChanged ||
-			kwChanged || revealChanged || distortionChanged || distortionFieldChanged || obstructionColorChanged ||
+			kwChanged || revealChanged || revealCoverImageChanged || distortionChanged || distortionFieldChanged || obstructionColorChanged ||
 			stickyChanged || stickyMaskChanged || distortionImageChanged;
 		const resourceChanged = shapeChanged || otherResourceChanged;
 		// In-place GPU svgPath updates (e.g. FluidBackground scrolling) reuse the
@@ -2161,9 +2206,12 @@ export class FluidEngine implements FluidHandle {
 				this.profileLifecycle('programLink', () => this.initBuffersAndPrograms());
 				this.profileLifecycle('initialAllocation', () => this.allocateResources());
 				this.checkGlErrors('context restore');
-				// Re-load distortion image (GL texture was lost with context)
+				// Re-load distortion / reveal cover images (GL textures were lost with context)
 				if (this.config.DISTORTION_IMAGE_URL) {
 					this.loadDistortionImage(this.config.DISTORTION_IMAGE_URL);
+				}
+				if (this.config.REVEAL_COVER_IMAGE_URL) {
+					this.loadRevealCoverImage(this.config.REVEAL_COVER_IMAGE_URL);
 				}
 				this.replayOpeningScene();
 			});
@@ -2204,6 +2252,11 @@ export class FluidEngine implements FluidHandle {
 		this.distortionLoadedUrl = null;
 		this.distortionTextureW = 0;
 		this.distortionTextureH = 0;
+		this.revealCoverTexture = null;
+		this.revealCoverLoadedUrl = null;
+		this.revealCoverReady = false;
+		this.revealCoverTextureW = 0;
+		this.revealCoverTextureH = 0;
 		this.accelPrev = null;
 		this.accelValid = false;
 		this.maskTexture = null;
@@ -2379,6 +2432,16 @@ export class FluidEngine implements FluidHandle {
 		}
 		this.distortionTextureW = 0;
 		this.distortionTextureH = 0;
+
+		// Reveal cover image texture
+		if (this.revealCoverTexture) {
+			gl.deleteTexture(this.revealCoverTexture);
+			this.revealCoverTexture = null;
+			this.revealCoverLoadedUrl = null;
+		}
+		this.revealCoverReady = false;
+		this.revealCoverTextureW = 0;
+		this.revealCoverTextureH = 0;
 
 		// Mask texture
 		if (this.maskTexture) {
@@ -2695,6 +2758,7 @@ export class FluidEngine implements FluidHandle {
 		byteTexture(this.solidNeighborTexture, this.velocity.width, this.velocity.height, 4);
 		byteTexture(this.solidClearanceTexture, this.velocity.width, this.velocity.height, 1);
 		byteTexture(this.distortionTexture, this.distortionTextureW, this.distortionTextureH, 4);
+		byteTexture(this.revealCoverTexture, this.revealCoverTextureW, this.revealCoverTextureH, 4);
 		byteTexture(this.ditheringTexture?.texture, this.ditheringTexture?.width ?? 0, this.ditheringTexture?.height ?? 0, 3);
 		const prescribed = this.config.FLOW?.prescribed;
 		if (prescribed?.kind === 'grid') {
@@ -3560,6 +3624,77 @@ export class FluidEngine implements FluidHandle {
 		this.invalidateRender();
 	}
 
+	/**
+	 * Load an image from a URL and upload it as the reveal cover texture.
+	 * While loading or on error, `revealCoverReady` stays false so the shader
+	 * falls back to solid `revealCoverColor` without exposing hidden content.
+	 */
+	private loadRevealCoverImage(url: string | null): void {
+		if (!url) {
+			if (this.revealCoverTexture) {
+				this.gl.deleteTexture(this.revealCoverTexture);
+				this.revealCoverTexture = null;
+			}
+			this.revealCoverLoadedUrl = null;
+			this.revealCoverReady = false;
+			this.revealCoverTextureW = 0;
+			this.revealCoverTextureH = 0;
+			this.revealCoverImgRatio = 1.0;
+			this.invalidateRender();
+			return;
+		}
+		if (url === this.revealCoverLoadedUrl && this.revealCoverReady) return;
+
+		const image = new Image();
+		image.crossOrigin = 'anonymous';
+		image.onload = () => {
+			if (this.disposed || this.contextLost) return;
+			if (this.config.REVEAL_COVER_IMAGE_URL !== url) return;
+			try {
+				this.withGl(() => this.uploadRevealCoverImage(this.gl, image, url));
+			} catch {
+				// Context lost between check and GL calls — ignore
+			}
+		};
+		image.onerror = () => {
+			if (this.disposed || this.contextLost) return;
+			if (this.config.REVEAL_COVER_IMAGE_URL !== url) return;
+			this.withGl(() => {
+				if (this.revealCoverTexture) {
+					this.gl.deleteTexture(this.revealCoverTexture);
+					this.revealCoverTexture = null;
+				}
+			});
+			this.revealCoverLoadedUrl = null;
+			this.revealCoverReady = false;
+			this.revealCoverTextureW = 0;
+			this.revealCoverTextureH = 0;
+			this.revealCoverImgRatio = 1.0;
+			this.invalidateRender();
+		};
+		image.src = url;
+	}
+
+	private uploadRevealCoverImage(gl: GL, image: HTMLImageElement, url: string): void {
+		if (!(image.naturalWidth > 0 && image.naturalHeight > 0)) return;
+		if (!this.revealCoverTexture) {
+			this.revealCoverTexture = gl.createTexture()!;
+		}
+		gl.bindTexture(gl.TEXTURE_2D, this.revealCoverTexture);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+		this.revealCoverImgRatio = image.naturalWidth / image.naturalHeight;
+		this.revealCoverLoadedUrl = url;
+		this.revealCoverReady = true;
+		this.revealCoverTextureW = image.naturalWidth;
+		this.revealCoverTextureH = image.naturalHeight;
+		this.invalidateRender();
+	}
+
 	/** Shared 2D mask rasterizer: aspect-matched dims (min 1px) + OffscreenCanvas/Canvas2D fallback. */
 	private createMaskCanvas(baseDim: number, reuse = false): {
 		ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -4273,6 +4408,9 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			const field = distortionFieldKeyword(config.DISTORTION_FIELD);
 			if (field) keywords.push(field);
 		} else if (config.REVEAL) keywords.push('REVEAL');
+		if (config.REVEAL && !config.DISTORTION && config.REVEAL_COVER_IMAGE_URL) {
+			keywords.push('REVEAL_COVER_IMAGE');
+		}
 		return keywords;
 	}
 
@@ -6331,6 +6469,25 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			gl.uniform3f(this.displayMaterial.uniforms.uRevealAccentColor, ac.r, ac.g, ac.b);
 			const fc = this.config.REVEAL_FRINGE_COLOR;
 			gl.uniform3f(this.displayMaterial.uniforms.uRevealFringeColor, fc.r, fc.g, fc.b);
+			if (this.config.REVEAL_COVER_IMAGE_URL) {
+				const ready = this.revealCoverReady && this.revealCoverTexture != null;
+				gl.activeTexture(gl.TEXTURE5);
+				gl.bindTexture(gl.TEXTURE_2D, ready ? this.revealCoverTexture : this.stickyFallbackTexture);
+				gl.uniform1i(this.displayMaterial.uniforms.uRevealCoverTexture, 5);
+				gl.uniform1f(this.displayMaterial.uniforms.uHasRevealCoverImage, ready ? 1.0 : 0.0);
+				gl.uniform1f(this.displayMaterial.uniforms.uRevealImgRatio, this.revealCoverImgRatio);
+				gl.uniform1f(this.displayMaterial.uniforms.uRevealCanvasRatio, width / Math.max(height, 1));
+				gl.uniform1f(this.displayMaterial.uniforms.uRevealCoverScale, this.config.REVEAL_COVER_SCALE);
+				const fitCode =
+					this.config.REVEAL_COVER_FIT === 'tile'
+						? 2
+						: this.config.REVEAL_COVER_FIT === 'contain'
+							? 1
+							: 0;
+				gl.uniform1i(this.displayMaterial.uniforms.uRevealCoverFit, fitCode);
+				gl.uniform1f(this.displayMaterial.uniforms.uRevealUseFringe, this.config.REVEAL_HAS_FRINGE_COLOR ? 1.0 : 0.0);
+				gl.uniform1f(this.displayMaterial.uniforms.uRevealUseAccent, this.config.REVEAL_HAS_ACCENT_COLOR ? 1.0 : 0.0);
+			}
 		}
 		this.blit(target);
 		if (this.config.DISTORTION && this.config.DISTORTION_FIELD === 'acceleration') this.snapshotAccelVelocity();

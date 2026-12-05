@@ -364,6 +364,17 @@ export const displayShaderSource: string = `
     uniform vec3 uRevealFringeColor;
 #endif
 
+#if defined(REVEAL) && defined(REVEAL_COVER_IMAGE)
+    uniform sampler2D uRevealCoverTexture;
+    uniform float uHasRevealCoverImage;
+    uniform float uRevealImgRatio;
+    uniform float uRevealCanvasRatio;
+    uniform float uRevealCoverScale;
+    uniform int uRevealCoverFit;
+    uniform float uRevealUseFringe;
+    uniform float uRevealUseAccent;
+#endif
+
 #ifdef DISTORTION
     uniform sampler2D uDistortionTexture;
     uniform sampler2D uVelocity;
@@ -755,12 +766,61 @@ ${DYE_GEOMETRY_GLSL}
         // Below ~0.1 shaped: solid cover. Above 0.5: fully revealed.
         float revealAmount = smoothstep(0.0, 0.5, pow(raw, uRevealCurve));
         float alpha = (1.0 - revealAmount) * cmask;
+    #ifdef REVEAL_COVER_IMAGE
+        vec3 baseCover = uRevealCoverColor;
+        if (uHasRevealCoverImage > 0.5) {
+            float coverScale = max(uRevealCoverScale, 0.01);
+            vec2 coverUv;
+            bool inBounds = true;
+            if (uRevealCoverFit == 2) {
+                // Tile: preserve image aspect ratio and wrap with fract() so non-POT
+                // textures tile cleanly on both WebGL1 and WebGL2.
+                vec2 centered = vUv - 0.5;
+                centered.x *= uRevealCanvasRatio / max(uRevealImgRatio, 0.0001);
+                coverUv = fract(centered / coverScale + 0.5);
+            } else {
+                vec2 centered = vUv - 0.5;
+                if (uRevealCoverFit == 0) {
+                    // Cover: image fills canvas, cropping excess
+                    if (uRevealCanvasRatio > uRevealImgRatio) {
+                        centered.y *= uRevealImgRatio / uRevealCanvasRatio;
+                    } else {
+                        centered.x *= uRevealCanvasRatio / uRevealImgRatio;
+                    }
+                } else {
+                    // Contain: full image visible; uRevealCoverColor fills margins
+                    if (uRevealCanvasRatio > uRevealImgRatio) {
+                        centered.x *= uRevealCanvasRatio / uRevealImgRatio;
+                    } else {
+                        centered.y *= uRevealImgRatio / uRevealCanvasRatio;
+                    }
+                }
+                coverUv = centered / coverScale + 0.5;
+                inBounds = coverUv.x >= 0.0 && coverUv.x <= 1.0 && coverUv.y >= 0.0 && coverUv.y <= 1.0;
+            }
+            if (inBounds) {
+                vec4 sampled = texture2D(uRevealCoverTexture, vec2(coverUv.x, 1.0 - coverUv.y));
+                baseCover = mix(uRevealCoverColor, sampled.rgb, sampled.a);
+            }
+        }
+        // Clean feathered alpha by default; only tint the cutout edge when the
+        // caller explicitly supplied revealFringeColor and/or revealAccentColor.
+        vec3 color = baseCover;
+        if (uRevealUseFringe > 0.5 || uRevealUseAccent > 0.5) {
+            float outerBlend = smoothstep(0.0, 0.15, revealAmount);
+            float innerBlend = smoothstep(0.15, 0.4, revealAmount);
+            vec3 fringeCol = uRevealUseFringe > 0.5 ? uRevealFringeColor : baseCover;
+            vec3 accentCol = uRevealUseAccent > 0.5 ? uRevealAccentColor : fringeCol;
+            color = mix(mix(baseCover, fringeCol, outerBlend), accentCol, innerBlend);
+        }
+    #else
         // Two-tone fringe: cover → fringeColor at the outer edge,
         // fringeColor → accentColor toward the transparent center.
         // Avoids dark intermediate values from mixing distant colors.
         float outerBlend = smoothstep(0.0, 0.15, revealAmount);
         float innerBlend = smoothstep(0.15, 0.4, revealAmount);
         vec3 color = mix(mix(uRevealCoverColor, uRevealFringeColor, outerBlend), uRevealAccentColor, innerBlend);
+    #endif
         // The canvas context is premultiplied: emit colour × alpha so revealed
         // pixels composite as see-through instead of brightening the page.
         gl_FragColor = vec4(clamp(color + ditherNoise(), 0.0, 1.0) * alpha, alpha);

@@ -182,18 +182,18 @@ export const FLUID_BUTTON_VARIANTS: Record<FluidButtonVariant, FluidButtonVarian
 		filter: { blur: 0, saturate: 1.12, brightness: 1.06, contrast: 1.04, opacity: 0.78, backdropBlur: 0.7, hueRotate: 0 },
 		bezel: { depth: 0.32, maxPx: 30, strength: 2.3, dispersion: 0.62, backdropGain: 0.06 },
 		restOpacity: 0.5,
-		glassRefraction: 0.86,
-		glassReflectivity: 0.34,
-		glassChromatic: 0.5,
-		glassThickness: 0.18,
-		curl: 30,
-		viscosity: 0.008,
-		densityDissipation: 0.42,
-		velocityDissipation: 0.15,
+		glassRefraction: 0.42,
+		glassReflectivity: 0.24,
+		glassChromatic: 0.22,
+		glassThickness: 0.08,
+		curl: 12,
+		viscosity: 0.025,
+		densityDissipation: 0.55,
+		velocityDissipation: 0.35,
 		bloom: false,
 		bloomIntensity: 0.25,
-		shading: true,
-		initialSplats: 6
+		shading: false,
+		initialSplats: 4
 	},
 	primary: {
 		label: 'Primary Liquid Glass',
@@ -214,18 +214,18 @@ export const FLUID_BUTTON_VARIANTS: Record<FluidButtonVariant, FluidButtonVarian
 		filter: { blur: 0.4, saturate: 1.12, brightness: 1.0, contrast: 1.08, opacity: 0.96, backdropBlur: 0, hueRotate: 0 },
 		bezel: NO_BEZEL,
 		restOpacity: 0.9,
-		glassRefraction: 0.64,
+		glassRefraction: 0.52,
 		glassReflectivity: 0.24,
-		glassChromatic: 0.38,
-		glassThickness: 0.12,
-		curl: 28,
-		viscosity: 0.012,
-		densityDissipation: 0.38,
-		velocityDissipation: 0.16,
+		glassChromatic: 0.3,
+		glassThickness: 0.1,
+		curl: 18,
+		viscosity: 0.018,
+		densityDissipation: 0.42,
+		velocityDissipation: 0.26,
 		bloom: true,
-		bloomIntensity: 0.38,
+		bloomIntensity: 0.36,
 		shading: true,
-		initialSplats: 6
+		initialSplats: 5
 	},
 	secondary: {
 		label: 'Washed-Out Secondary',
@@ -246,18 +246,18 @@ export const FLUID_BUTTON_VARIANTS: Record<FluidButtonVariant, FluidButtonVarian
 		filter: { blur: 0.4, saturate: 0.68, brightness: 1.06, contrast: 1.03, opacity: 0.92, backdropBlur: 1.5, hueRotate: 0 },
 		bezel: { depth: 0.36, maxPx: 26, strength: 2.0, dispersion: 0.58, backdropGain: 0.04 },
 		restOpacity: 0.8,
-		glassRefraction: 0.66,
-		glassReflectivity: 0.24,
-		glassChromatic: 0.42,
-		glassThickness: 0.14,
-		curl: 28,
-		viscosity: 0.01,
-		densityDissipation: 0.3,
-		velocityDissipation: 0.15,
+		glassRefraction: 0.46,
+		glassReflectivity: 0.22,
+		glassChromatic: 0.28,
+		glassThickness: 0.1,
+		curl: 16,
+		viscosity: 0.02,
+		densityDissipation: 0.42,
+		velocityDissipation: 0.28,
 		bloom: false,
 		bloomIntensity: 0.24,
-		shading: true,
-		initialSplats: 7
+		shading: false,
+		initialSplats: 5
 	},
 	frosted: {
 		label: 'Frosted Liquid Glass',
@@ -342,18 +342,18 @@ export const FLUID_BUTTON_VARIANTS: Record<FluidButtonVariant, FluidButtonVarian
 		filter: { blur: 0.5, saturate: 0.95, brightness: 0.92, contrast: 1.12, opacity: 0.94, backdropBlur: 0, hueRotate: 0 },
 		bezel: NO_BEZEL,
 		restOpacity: 0.86,
-		glassRefraction: 0.68,
-		glassReflectivity: 0.28,
-		glassChromatic: 0.44,
-		glassThickness: 0.13,
-		curl: 28,
-		viscosity: 0.012,
-		densityDissipation: 0.42,
-		velocityDissipation: 0.16,
+		glassRefraction: 0.54,
+		glassReflectivity: 0.26,
+		glassChromatic: 0.34,
+		glassThickness: 0.1,
+		curl: 18,
+		viscosity: 0.018,
+		densityDissipation: 0.44,
+		velocityDissipation: 0.26,
 		bloom: true,
-		bloomIntensity: 0.4,
+		bloomIntensity: 0.38,
 		shading: true,
-		initialSplats: 6
+		initialSplats: 5
 	},
 	prismatic: {
 		label: 'Prismatic Chroma',
@@ -374,18 +374,18 @@ export const FLUID_BUTTON_VARIANTS: Record<FluidButtonVariant, FluidButtonVarian
 		filter: { blur: 0, saturate: 1.24, brightness: 1.04, contrast: 1.06, opacity: 0.98, backdropBlur: 0, hueRotate: 0 },
 		bezel: NO_BEZEL,
 		restOpacity: 0.92,
-		glassRefraction: 0.9,
+		glassRefraction: 0.68,
 		glassReflectivity: 0.28,
-		glassChromatic: 0.88,
-		glassThickness: 0.15,
-		curl: 34,
-		viscosity: 0.008,
-		densityDissipation: 0.36,
-		velocityDissipation: 0.14,
+		glassChromatic: 0.64,
+		glassThickness: 0.11,
+		curl: 20,
+		viscosity: 0.016,
+		densityDissipation: 0.4,
+		velocityDissipation: 0.24,
 		bloom: true,
-		bloomIntensity: 0.48,
+		bloomIntensity: 0.44,
 		shading: true,
-		initialSplats: 7
+		initialSplats: 6
 	},
 	milk: {
 		label: 'Translucent Milk Glass',
@@ -438,18 +438,18 @@ export const FLUID_BUTTON_VARIANTS: Record<FluidButtonVariant, FluidButtonVarian
 		filter: { blur: 0.3, saturate: 1.28, brightness: 1.08, contrast: 1.08, opacity: 0.96, backdropBlur: 0, hueRotate: 0 },
 		bezel: NO_BEZEL,
 		restOpacity: 0.88,
-		glassRefraction: 0.72,
+		glassRefraction: 0.56,
 		glassReflectivity: 0.26,
-		glassChromatic: 0.54,
-		glassThickness: 0.13,
-		curl: 32,
-		viscosity: 0.01,
-		densityDissipation: 0.34,
-		velocityDissipation: 0.14,
+		glassChromatic: 0.42,
+		glassThickness: 0.1,
+		curl: 20,
+		viscosity: 0.016,
+		densityDissipation: 0.4,
+		velocityDissipation: 0.24,
 		bloom: true,
-		bloomIntensity: 0.62,
+		bloomIntensity: 0.56,
 		shading: true,
-		initialSplats: 6
+		initialSplats: 5
 	},
 	subtle: {
 		label: 'Quiet Glass Utility',
@@ -557,13 +557,13 @@ export function motionProfile(motion: FluidButtonMotion): {
 } {
 	switch (motion) {
 		case 'still':
-			return { autoSplatRate: 0, autoSplatSwirl: 0, splatForce: 3200, hoverBoost: 0, clickBurstCount: 0, clickBurstForce: 0 };
+			return { autoSplatRate: 0, autoSplatSwirl: 0, splatForce: 2400, hoverBoost: 0, clickBurstCount: 0, clickBurstForce: 0 };
 		case 'hover':
-			return { autoSplatRate: 0, autoSplatSwirl: 240, splatForce: 5600, hoverBoost: 1.35, clickBurstCount: 12, clickBurstForce: 1240 };
+			return { autoSplatRate: 0, autoSplatSwirl: 85, splatForce: 3200, hoverBoost: 1.2, clickBurstCount: 8, clickBurstForce: 480 };
 		case 'ambient':
-			return { autoSplatRate: 0.46, autoSplatSwirl: 300, splatForce: 6000, hoverBoost: 1.45, clickBurstCount: 12, clickBurstForce: 1300 };
+			return { autoSplatRate: 0.42, autoSplatSwirl: 95, splatForce: 3600, hoverBoost: 1.3, clickBurstCount: 8, clickBurstForce: 520 };
 		case 'energetic':
-			return { autoSplatRate: 1.15, autoSplatSwirl: 480, splatForce: 7200, hoverBoost: 1.75, clickBurstCount: 14, clickBurstForce: 1480 };
+			return { autoSplatRate: 0.95, autoSplatSwirl: 150, splatForce: 4200, hoverBoost: 1.5, clickBurstCount: 10, clickBurstForce: 620 };
 	}
 }
 

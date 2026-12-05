@@ -7,6 +7,9 @@
 /** Display tone map selector. See {@link FluidConfig.toneMapping}. */
 export type ToneMapping = 'neutral' | 'agx' | 'none';
 
+/** Sizing and tiling mode for {@link FluidConfig.revealCoverImageUrl}. */
+export type RevealCoverFit = 'cover' | 'contain' | 'tile';
+
 /**
  * RGB triple. The unit range depends on the field that takes it:
  *
@@ -860,25 +863,56 @@ export interface FluidConfig {
 	revealCurve?: number;
 	/**
 	 * Solid color of the reveal cover layer (visible before scratching).
+	 * When `revealCoverImageUrl` is set, this color also acts as the cover
+	 * fallback while the image loads, on load failure, behind transparent pixels,
+	 * and in letterbox margins of `'contain'` mode so underlying content is never
+	 * exposed prematurely.
 	 * RGB components in 0–1 linear range. Default `{ r: 1, g: 1, b: 1 }`
 	 * (white). Hot-updatable.
 	 */
 	revealCoverColor?: RGB;
 	/**
-	 * Accent color shown in the fringe zone between the solid cover and
-	 * the fully revealed content. Controls the colored gradient at reveal
-	 * edges. RGB components in 0–1 linear range. Default
-	 * `{ r: 0.05, g: 0.16, b: 0.32 }` (deep navy). Hot-updatable.
+	 * URL of an image or texture for the top reveal cover layer. Loaded
+	 * asynchronously and uploaded as a WebGL texture. Scratching fades the cover
+	 * texture cleanly to transparent without a tinted halo unless
+	 * `revealFringeColor` or `revealAccentColor` is also explicitly set.
+	 * Pass `null` to revert to the solid `revealCoverColor` layer.
+	 * Default `null`.
 	 */
-	revealAccentColor?: RGB;
+	revealCoverImageUrl?: string | null;
+	/**
+	 * How `revealCoverImageUrl` fits the canvas:
+	 * - `'cover'` (default): fills the canvas, cropping excess.
+	 * - `'contain'`: fits the entire image; `revealCoverColor` fills margins.
+	 * - `'tile'`: repeats the image seamlessly across the canvas while preserving
+	 *   its aspect ratio (works on both WebGL1 and WebGL2 for any image dimensions).
+	 * Unknown values throw a `RangeError`. Hot-updatable.
+	 */
+	revealCoverFit?: RevealCoverFit;
+	/**
+	 * Texture size multiplier for `revealCoverImageUrl`. Values `> 1` enlarge
+	 * the cover image (zoom in / larger tiles); values `< 1` shrink it
+	 * (zoom out / denser tiles in `'tile'` mode). Default `1.0`. Hot-updatable.
+	 */
+	revealCoverScale?: number;
+	/**
+	 * Accent color shown in the inner fringe zone between the cover and the
+	 * fully revealed content. RGB components in 0–1 linear range. Default
+	 * `{ r: 0.05, g: 0.16, b: 0.32 }` (deep navy) for solid covers; omitted by
+	 * default when `revealCoverImageUrl` is set (pass an RGB to opt in, or
+	 * `null` to clear). Hot-updatable.
+	 */
+	revealAccentColor?: RGB | null;
 	/**
 	 * Fringe color at the outer edge of the reveal boundary, between
-	 * the cover color and the accent color. Creates a two-tone fringe:
+	 * the cover and the accent color. Creates a two-tone fringe:
 	 * cover → fringeColor → accentColor → transparent. RGB components
 	 * in 0–1 linear range. Default `{ r: 0.6, g: 0.7, b: 0.85 }`
-	 * (soft blue). Hot-updatable.
+	 * (soft blue) for solid covers; omitted by default when
+	 * `revealCoverImageUrl` is set (pass an RGB to opt in, or `null` to clear).
+	 * Hot-updatable.
 	 */
-	revealFringeColor?: RGB;
+	revealFringeColor?: RGB | null;
 	/**
 	 * Enable distortion mode. The chosen fluid field (pressure by default;
 	 * see `distortionField`) warps an underlying image instead of rendering dye
@@ -1087,4 +1121,104 @@ export interface FluidHandle {
 	 * emitted, so applications can read this when rendering diagnostics.
 	 */
 	getPerformanceState(): PerformanceState;
+}
+
+/* ------------------------------------------------------------------------ */
+/*             Metaball droplet engine (Rayleigh-Lamb modes)                */
+/* ------------------------------------------------------------------------ */
+
+/** Physical material preset governing capillary frequency, viscous decay, and snap-off recoil. */
+export type MetaballMaterial = 'mercury' | 'water' | 'jelly' | 'honey';
+
+/** Optical surface shading preset for the deforming metaball silhouette. */
+export type MetaballLook = 'glass' | 'mercury' | 'gel' | 'fluid';
+
+/** Cursor interaction mode with the droplet boundary. */
+export type MetaballCursorMode = 'attract' | 'repel';
+
+/** Rest contour geometry of the metaball droplet. */
+export type MetaballShape = 'pill' | 'circle' | 'squircle' | 'rounded';
+
+/** Resolved page lighting tone for rim contrast and drop-shadow calibration. */
+export type MetaballTone = 'light' | 'dark';
+
+/** DOM CSS px rectangle relative to the canvas's top-left corner. */
+export interface MetaballRect {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** Clamped inertia transform applied to the button's DOM label. */
+export interface MetaballLabelTransform {
+	/** Horizontal translation in CSS px (clamped). */
+	tx: number;
+	/** Vertical translation in CSS px (clamped, DOM y-down). */
+	ty: number;
+	/** Subtle horizontal squash/stretch scale factor near 1. */
+	sx: number;
+	/** Subtle vertical squash/stretch scale factor near 1. */
+	sy: number;
+}
+
+/** Configuration for {@link MetaballEngine}. Every field is hot-updatable. */
+export interface MetaballConfig {
+	/** Physical capillary material preset. Default `'water'`. */
+	material?: MetaballMaterial;
+	/** Optical surface appearance. Default `'glass'`. */
+	look?: MetaballLook;
+	/** Whether the pointer pulls a liquid tether (`'attract'`) or indents the rim (`'repel'`). Default `'attract'`. */
+	cursorMode?: MetaballCursorMode;
+	/** Rest droplet shape. Default `'pill'`. */
+	shape?: MetaballShape;
+	/** Page tone for rim speculars and contact shadow. Default `'light'`. */
+	tone?: MetaballTone;
+	/** Enable Plateau-Rayleigh neck pinch-off and recoil when pulling past breakup. Default `true`. */
+	pinchOff?: boolean;
+	/**
+	 * Gravitational acceleration on pinched-off droplets competing with cursor
+	 * magnetic attraction. `false` / `0` disables gravity (default); `true` applies
+	 * realistic downward gravity; a finite number scales downward gravity; `{ x, y }`
+	 * supplies a custom DOM-coordinate acceleration vector in CSS px/s² (`y > 0` is down).
+	 */
+	gravity?: boolean | number | Vec2;
+	/**
+	 * Render pinched-off droplets in a lightweight floating viewport canvas so they
+	 * stay visible across component boundaries, `overflow: hidden` ancestors, and
+	 * full-screen gravity arcs. Default `true`.
+	 */
+	escapeBounds?: boolean;
+	/** Optional RGB tint (0–1 linear) for `'gel'` body absorption and `'glass'`/`'fluid'` rim sheen. */
+	accent?: RGB;
+	/** Button rest bounding box inside the bleed canvas (DOM CSS px). */
+	rect?: MetaballRect;
+	/** Explicit corner radius in CSS px; omit to derive from `shape` and `rect`. */
+	radius?: number;
+	/** Frequency multiplier on the material's natural Rayleigh-Lamb stiffness (0.3–2.5). Default `1`. */
+	stiffness?: number;
+	/** Multiplier on viscous mode damping (0.25–3.0). Default `1`. */
+	damping?: number;
+	/** Multiplier on pointer attraction/repulsion strength (0–2.0). Default `1`. */
+	pull?: number;
+	/** Canvas bleed margin around the button in CSS px. Default `56`. */
+	bleed?: number;
+	/** Render a focus ring that follows the deforming SDF contour. Default `false`. */
+	focus?: boolean;
+	/** Settled still state: no capillary ripples, tether stretch, or label inertia. Default `false`. */
+	reducedMotion?: boolean;
+}
+
+/** Constructor options for {@link MetaballEngine}. */
+export interface MetaballEngineOptions {
+	canvas: HTMLCanvasElement;
+	config?: MetaballConfig;
+	/** Called when the clamped DOM label transform changes. */
+	onLabelTransform?: (transform: MetaballLabelTransform) => void;
+	/** Called whenever a Plateau-Rayleigh neck pinch-off snaps. */
+	onPinchOff?: (info: { angle: number; count: number }) => void;
+	/** The shared frame scheduler evicted this instance; it will not render again. */
+	onFrameError?: (error: unknown) => void;
+	onContextLost?: () => void;
+	onContextRestored?: () => void;
 }
