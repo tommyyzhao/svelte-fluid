@@ -45,7 +45,7 @@
 
 <div class="preset-ref">
 	<div class="preset-ref-actions">
-		<a class="ref-btn" href="{base}/?preset={id}#playground">
+		<a class="ref-btn" href="{base}/playground?preset={id}">
 			Open in Playground →
 		</a>
 		<button

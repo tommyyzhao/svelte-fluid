@@ -1,12 +1,12 @@
 <!--
   Shared minimalist top navigation bar across home, docs, and for-agents.
   Features a live <FluidText> wordmark logo, hairline frosted chrome, explicit
-  pointer-events: auto so clicks always work above FluidBackground, and theme switcher.
+  pointer-events: auto so clicks always work above FluidBackground, and light/dark toggle.
 -->
 <script lang="ts">
 	import { base } from '$app/paths';
 	import { FluidText, type FluidHandle } from '$lib/index.js';
-	import { THEME_GROUPS, THEMES, hexToRgb255, type DemoTheme } from './themes.js';
+	import { DARK_THEME_ID, hexToRgb255, toggleThemeId, type DemoTheme, type DemoThemeId } from './themes.js';
 
 	let {
 		theme,
@@ -15,11 +15,12 @@
 		onSelectTheme
 	}: {
 		theme?: DemoTheme;
-		themeId?: string;
-		active?: 'home' | 'docs' | 'presets' | 'api' | 'for-agents';
-		onSelectTheme?: (id: string) => void;
+		themeId?: DemoThemeId;
+		active?: 'home' | 'playground' | 'docs' | 'presets' | 'api' | 'for-agents';
+		onSelectTheme?: (id: DemoThemeId) => void;
 	} = $props();
 
+	const isDark = $derived(themeId === DARK_THEME_ID || theme?.group === 'Dark');
 	const contrastRgb = $derived(theme ? hexToRgb255(theme.card) : { r: 235, g: 227, b: 210 });
 
 	let brandEl = $state<HTMLAnchorElement | undefined>(undefined);
@@ -97,6 +98,7 @@
 	</a>
 
 	<div class="nav-links">
+		<a href="{base}/playground" class:active={active === 'playground'}>Playground</a>
 		<a href="{base}/docs" class:active={active === 'docs'}>Docs</a>
 		<a href="{base}/docs/presets" class:active={active === 'presets'}>Presets</a>
 		<a href="{base}/docs/api" class:active={active === 'api'}>API</a>
@@ -105,22 +107,35 @@
 	</div>
 
 	{#if theme && themeId && onSelectTheme}
-		<label class="theme-switcher" title="Color theme">
-			<span class="theme-dot" style:background={theme.accent} aria-hidden="true"></span>
-			<select
-				value={themeId}
-				onchange={(e) => onSelectTheme((e.currentTarget as HTMLSelectElement).value)}
-				aria-label="Color theme"
-			>
-				{#each THEME_GROUPS as group (group)}
-					<optgroup label={group}>
-						{#each THEMES.filter((t) => t.group === group) as t (t.id)}
-							<option value={t.id}>{t.name}</option>
-						{/each}
-					</optgroup>
-				{/each}
-			</select>
-		</label>
+		<button
+			type="button"
+			class="theme-toggle"
+			aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+			aria-pressed={isDark}
+			title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+			onclick={() => onSelectTheme(toggleThemeId(themeId))}
+		>
+			{#if isDark}
+				<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+					<circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4" />
+					<path
+						d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.47 3.47l1.13 1.13M11.4 11.4l1.13 1.13M12.53 3.47 11.4 4.6M4.6 11.4l-1.13 1.13"
+						stroke="currentColor"
+						stroke-width="1.35"
+						stroke-linecap="round"
+					/>
+				</svg>
+			{:else}
+				<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+					<path
+						d="M13.1 10.1A5.6 5.6 0 0 1 5.9 2.9a5.6 5.6 0 1 0 7.2 7.2Z"
+						stroke="currentColor"
+						stroke-width="1.4"
+						stroke-linejoin="round"
+					/>
+				</svg>
+			{/if}
+		</button>
 	{/if}
 </nav>
 
@@ -189,47 +204,28 @@
 		color: var(--ink, #1a1814);
 		background: var(--hover, rgba(26, 24, 20, 0.06));
 	}
-	.theme-switcher {
+	.theme-toggle {
 		display: inline-flex;
 		align-items: center;
-		gap: 7px;
-		padding: 5px 10px;
+		justify-content: center;
+		width: 30px;
+		height: 30px;
+		padding: 0;
 		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
 		border-radius: 999px;
 		background: var(--paper, #f4ede0);
+		color: var(--ink-soft, rgba(26, 24, 20, 0.65));
 		cursor: pointer;
 		flex-shrink: 0;
+		transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 	}
-	.theme-dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		flex: none;
-	}
-	.theme-switcher select {
-		appearance: none;
-		-webkit-appearance: none;
-		border: none;
-		background: transparent;
+	.theme-toggle:hover {
 		color: var(--ink, #1a1814);
-		font: inherit;
-		font-size: 12px;
-		font-weight: 500;
-		cursor: pointer;
-		padding-right: 12px;
-		background-image:
-			linear-gradient(45deg, transparent 50%, currentColor 50%),
-			linear-gradient(135deg, currentColor 50%, transparent 50%);
-		background-position:
-			right 4px top 54%,
-			right 0px top 54%;
-		background-size: 4px 4px;
-		background-repeat: no-repeat;
+		border-color: var(--rule, rgba(26, 24, 20, 0.18));
 	}
-	.theme-switcher select:focus-visible {
+	.theme-toggle:focus-visible {
 		outline: 2px solid var(--accent, #8c2a1d);
 		outline-offset: 2px;
-		border-radius: 4px;
 	}
 
 	@media (max-width: 760px) {

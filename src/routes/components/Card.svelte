@@ -17,6 +17,7 @@
 		fullSnippet,
 		height = 280,
 		deferMount = true,
+		playgroundHref,
 		onCustomize,
 		children
 	}: {
@@ -33,6 +34,8 @@
 		 * teardown/recompilation churn on scroll.
 		 */
 		deferMount?: boolean;
+		/** Direct link to open this card's configuration on `/playground`. */
+		playgroundHref?: string;
 		onCustomize?: () => void;
 		children: Snippet;
 	} = $props();
@@ -74,9 +77,11 @@
 					<span class="card-blurb">{blurb}</span>
 				{/if}
 			</div>
-			{#if onCustomize || snippet}
+			{#if playgroundHref || onCustomize || snippet}
 				<div class="card-actions">
-					{#if onCustomize}
+					{#if playgroundHref}
+						<IconAction icon="playground" label="Open {title} in playground" href={playgroundHref} />
+					{:else if onCustomize}
 						<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
 					{/if}
 					{#if snippet}

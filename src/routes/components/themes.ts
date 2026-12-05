@@ -1,18 +1,14 @@
-// Unified demo-site theme registry.
-//
-// Each theme is a palette distilled from one of the design-competition
-// entries (src/routes/design1..design20), ordered light → mid → dark so
-// the switcher reads as a brightness spectrum. The demo pages derive
-// every color they paint — CSS vars, fluid backColor, reveal cover —
-// from the active theme, so all presets sit on the theme's background.
+// Unified demo-site theme registry: canonical Light (Paper Glass) and Dark (Velvet).
+// Every demo page derives its CSS vars, fluid backColor, and reveal cover from the active theme.
 
 import type { RGB } from '$lib/index.js';
 
+export type DemoThemeId = 'paper-glass' | 'velvet';
+
 export interface DemoTheme {
-	id: string;
-	/** Display name shown in the switcher. */
+	id: DemoThemeId;
 	name: string;
-	group: 'Light' | 'Mid' | 'Dark';
+	group: 'Light' | 'Dark';
 	/** Page background (hex). */
 	paper: string;
 	/** Card / surface background (hex). */
@@ -23,8 +19,10 @@ export interface DemoTheme {
 	accent: string;
 }
 
+export const LIGHT_THEME_ID: DemoThemeId = 'paper-glass';
+export const DARK_THEME_ID: DemoThemeId = 'velvet';
+
 export const THEMES: DemoTheme[] = [
-	// ---- Light ----
 	{
 		id: 'paper-glass',
 		name: 'Paper Glass',
@@ -35,125 +33,30 @@ export const THEMES: DemoTheme[] = [
 		accent: '#8c2a1d'
 	},
 	{
-		id: 'corporate-bento',
-		name: 'Corporate Bento',
-		group: 'Light',
-		paper: '#faf8f5',
-		card: '#ffffff',
-		ink: '#111111',
-		accent: '#2563eb'
-	},
-	{
-		id: 'editorial-print',
-		name: 'Editorial Print',
-		group: 'Light',
-		paper: '#f5f1ea',
-		card: '#efe9df',
-		ink: '#0a0a0a',
-		accent: '#ff2d2d'
-	},
-	{
-		id: 'editorial-amber',
-		name: 'Editorial Amber',
-		group: 'Light',
-		paper: '#f5f1ea',
-		card: '#efe9df',
-		ink: '#0a0a0a',
-		accent: '#ffb84d'
-	},
-	{
-		id: 'warm-pastel',
-		name: 'Warm Pastel',
-		group: 'Light',
-		paper: '#fbf5ee',
-		card: '#fffaf4',
-		ink: '#2b2430',
-		accent: '#e8927c'
-	},
-	{
-		id: 'bubblegum',
-		name: 'Bubblegum',
-		group: 'Light',
-		paper: '#fff5ee',
-		card: '#ffeaf0',
-		ink: '#3a1d2c',
-		accent: '#e88ba2'
-	},
-	// ---- Mid ----
-	{
 		id: 'velvet',
 		name: 'Velvet',
-		group: 'Mid',
+		group: 'Dark',
 		paper: '#3a1f2c',
 		card: '#4a2a37',
 		ink: '#f5e8d4',
 		accent: '#d4b896'
-	},
-	{
-		id: 'lagoon',
-		name: 'Lagoon',
-		group: 'Mid',
-		paper: '#1d3845',
-		card: '#264a59',
-		ink: '#f0e6d2',
-		accent: '#d49b6a'
-	},
-	{
-		id: 'vortex',
-		name: 'Vortex',
-		group: 'Mid',
-		paper: '#3a1f5c',
-		card: '#4a2a72',
-		ink: '#f0e8ff',
-		accent: '#ff3aa3'
-	},
-	// ---- Dark ----
-	{
-		id: 'modern-saas',
-		name: 'Modern SaaS',
-		group: 'Dark',
-		paper: '#0a0a0a',
-		card: '#141414',
-		ink: '#d0d0d0',
-		accent: '#8b5cf6'
-	},
-	{
-		id: 'terminal',
-		name: 'Terminal',
-		group: 'Dark',
-		paper: '#0a0a0a',
-		card: '#0f140f',
-		ink: '#e6e6e6',
-		accent: '#4ade80'
-	},
-	{
-		id: 'liquid-glass',
-		name: 'Liquid Glass',
-		group: 'Dark',
-		paper: '#000000',
-		card: '#101018',
-		ink: '#f5f5ff',
-		accent: '#6366f1'
-	},
-	{
-		id: 'magazine-noir',
-		name: 'Magazine Noir',
-		group: 'Dark',
-		paper: '#000000',
-		card: '#111111',
-		ink: '#f5f1e8',
-		accent: '#c9a96a'
 	}
 ];
 
-export const THEME_GROUPS: DemoTheme['group'][] = ['Light', 'Mid', 'Dark'];
-
-export const DEFAULT_THEME_ID = 'paper-glass';
+export const DEFAULT_THEME_ID: DemoThemeId = LIGHT_THEME_ID;
 
 export const THEME_STORAGE_KEY = 'svelte-fluid-demo-theme';
 
+export function resolveStoredThemeId(saved: string | null | undefined): DemoThemeId {
+	return saved === DARK_THEME_ID ? DARK_THEME_ID : LIGHT_THEME_ID;
+}
+
+export function toggleThemeId(current: string): DemoThemeId {
+	return current === DARK_THEME_ID ? LIGHT_THEME_ID : DARK_THEME_ID;
+}
+
 export function themeById(id: string | null | undefined): DemoTheme {
-	return THEMES.find((t) => t.id === id) ?? THEMES[0];
+	return id === DARK_THEME_ID ? THEMES[1] : THEMES[0];
 }
 
 /** Parse `#rrggbb` into the engine's 0–255 backColor convention. */
@@ -190,7 +93,7 @@ export function mix01(hexA: string, hexB: string, t: number): RGB {
 
 /** Inline style string that overrides the page's themable CSS vars. */
 export function themeStyle(t: DemoTheme): string {
-	const isDark = t.group === 'Dark' || t.group === 'Mid';
+	const isDark = t.group === 'Dark';
 	return [
 		`--paper: ${t.paper}`,
 		`--card: ${t.card}`,

@@ -41,7 +41,7 @@
 	let {
 		exclude: excludeSelector,
 		excludeRadius = 16,
-		excludePad = 4,
+		excludePad = 0,
 		class: className,
 		style,
 		children,
@@ -91,7 +91,7 @@
 		const pad = excludePad;
 		const r = excludeRadius;
 
-		const q = (n: number) => Math.round(n / 2) * 2;
+		const q = (n: number) => Math.round(n);
 		// A publisher inside an excluded element is already walled off by that
 		// rectangle; a second subpath there would flip it back to fluid (evenodd).
 		const inExcluded = (el: Element) => {
@@ -104,9 +104,18 @@
 			for (const el of contentEl.querySelectorAll(excludeSelector)) {
 				if (el.matches(OUTLINE)) continue; // outline replaces the rectangle
 				const b = el.getBoundingClientRect();
-				if (b.bottom < -pad || b.top > vh + pad || b.right < -pad || b.left > vw + pad)
+				const padMargin = Math.max(0, pad);
+				if (
+					b.bottom < -padMargin ||
+					b.top > vh + padMargin ||
+					b.right < -padMargin ||
+					b.left > vw + padMargin
+				)
 					continue;
-				d += rrPath(q(b.left - pad), q(b.top - pad), q(b.width + pad * 2), q(b.height + pad * 2), r + pad);
+				const w = q(b.width + pad * 2);
+				const h = q(b.height + pad * 2);
+				if (w <= 0 || h <= 0) continue;
+				d += rrPath(q(b.left - pad), q(b.top - pad), w, h, Math.max(0, r + pad));
 			}
 		}
 		for (const el of outlines) {

@@ -142,7 +142,6 @@ export function presetScaffoldSnippet(id: string, height = 420): string {
 			.map((l) => '\t\t\t\t' + l.replace(/\n/g, '\n\t\t\t\t'))
 			.join('\n');
 		const fluid = `\t\t\t<Fluid\n${attrs}\n\t\t\t/>`;
-		const back = (def.config.backColor ?? { r: 0, g: 0, b: 0 }) as { r: number; g: number; b: number };
 		return [
 			'<' + 'script>',
 			"\timport { Fluid } from 'svelte-fluid';",
@@ -154,8 +153,8 @@ export function presetScaffoldSnippet(id: string, height = 420): string {
 			`<div style="width: 100%; height: ${height}px">`,
 			`\t<div style="width: 100%; height: 100%; display: grid; place-items: center; container-type: size; background: ${frame.wallColor}">`,
 			`\t\t<div style="position: relative; width: min(100cqw, calc(100cqh * ${frame.aspect})); aspect-ratio: ${frame.aspect}">`,
-			`\t\t\t<svg viewBox={containerShape.viewBox.join(' ')} style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">`,
-			`\t\t\t\t<path d={containerShape.d} fill="rgb(${back.r} ${back.g} ${back.b})" fill-rule="evenodd" />`,
+			`\t\t\t<svg viewBox={containerShape.viewBox.join(' ')} style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: rgb(0 0 0 / 0.24); filter: blur(clamp(3px, 1.8cqh, 10px)); transform: translateY(clamp(2px, 1.4cqh, 7px))" aria-hidden="true">`,
+			`\t\t\t\t<path d={containerShape.d} fill-rule="evenodd" />`,
 			'\t\t\t</svg>',
 			fluid,
 			'\t\t</div>',

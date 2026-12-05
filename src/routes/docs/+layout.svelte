@@ -3,20 +3,23 @@
 	import { base } from '$app/paths';
 	import { tick } from 'svelte';
 	import {
+		DARK_THEME_ID,
 		DEFAULT_THEME_ID,
-		THEME_GROUPS,
 		THEME_STORAGE_KEY,
-		THEMES,
+		resolveStoredThemeId,
 		themeById,
-		themeStyle
+		themeStyle,
+		toggleThemeId,
+		type DemoThemeId
 	} from '../components/themes.js';
 
 	let { children } = $props();
 
 	let menuOpen = $state(false);
 	let contentEl: HTMLElement | undefined = $state();
-	let themeId = $state(DEFAULT_THEME_ID);
+	let themeId = $state<DemoThemeId>(DEFAULT_THEME_ID);
 	const theme = $derived(themeById(themeId));
+	const isDark = $derived(themeId === DARK_THEME_ID);
 
 	const nav = [
 		{ label: 'Getting Started', href: `${base}/docs` },
@@ -31,14 +34,13 @@
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
-		const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-		if (saved && THEMES.some((t) => t.id === saved) && saved !== themeId) {
-			themeId = saved;
-		}
+		const saved = resolveStoredThemeId(window.localStorage.getItem(THEME_STORAGE_KEY));
+		if (saved !== themeId) themeId = saved;
 	});
 
-	function selectTheme(e: Event) {
-		const next = (e.currentTarget as HTMLSelectElement).value;
+	function handleToggleTheme(e: MouseEvent) {
+		e.stopPropagation();
+		const next = toggleThemeId(themeId);
 		themeId = next;
 		try {
 			window.localStorage.setItem(THEME_STORAGE_KEY, next);
@@ -148,18 +150,37 @@
 		</nav>
 
 		<div class="sidebar-footer">
-			<label class="sidebar-theme" title="Color theme" onclick={(e) => e.stopPropagation()}>
-				<span class="theme-dot" style:background={theme.accent} aria-hidden="true"></span>
-				<select value={themeId} onchange={selectTheme} aria-label="Color theme">
-					{#each THEME_GROUPS as group (group)}
-						<optgroup label={group}>
-							{#each THEMES.filter((t) => t.group === group) as t (t.id)}
-								<option value={t.id}>{t.name}</option>
-							{/each}
-						</optgroup>
-					{/each}
-				</select>
-			</label>
+			<button
+				type="button"
+				class="sidebar-theme-toggle"
+				aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+				aria-pressed={isDark}
+				onclick={handleToggleTheme}
+			>
+				{#if isDark}
+					<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+						<circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4" />
+						<path
+							d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.47 3.47l1.13 1.13M11.4 11.4l1.13 1.13M12.53 3.47 11.4 4.6M4.6 11.4l-1.13 1.13"
+							stroke="currentColor"
+							stroke-width="1.35"
+							stroke-linecap="round"
+						/>
+					</svg>
+					<span>Light mode</span>
+				{:else}
+					<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+						<path
+							d="M13.1 10.1A5.6 5.6 0 0 1 5.9 2.9a5.6 5.6 0 1 0 7.2 7.2Z"
+							stroke="currentColor"
+							stroke-width="1.4"
+							stroke-linejoin="round"
+						/>
+					</svg>
+					<span>Dark mode</span>
+				{/if}
+			</button>
+			<a href="{base}/playground" class="back-link">Playground →</a>
 			<a href="{base}/" class="back-link">← Back to home</a>
 			<a href="https://github.com/tommyyzhao/svelte-fluid" rel="noreferrer" target="_blank" class="back-link">
 				GitHub ↗
@@ -283,34 +304,26 @@
 		gap: 8px;
 	}
 
-	.sidebar-theme {
+	.sidebar-theme-toggle {
 		display: inline-flex;
 		align-items: center;
 		gap: 7px;
-		padding: 5px 10px;
+		padding: 6px 11px;
 		border-radius: 999px;
 		border: 1px solid var(--hairline);
 		background: var(--paper);
-		cursor: pointer;
-		margin-bottom: 4px;
-	}
-	.theme-dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		flex: none;
-	}
-	.sidebar-theme select {
-		appearance: none;
-		-webkit-appearance: none;
-		border: 0;
-		background: transparent;
-		color: var(--ink);
+		color: var(--ink-soft);
 		font: inherit;
 		font-size: 12px;
 		font-weight: 500;
 		cursor: pointer;
-		width: 100%;
+		margin-bottom: 4px;
+		align-self: flex-start;
+		transition: color 0.14s ease, border-color 0.14s ease;
+	}
+	.sidebar-theme-toggle:hover {
+		color: var(--ink);
+		border-color: var(--rule);
 	}
 
 	.back-link {
