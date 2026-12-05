@@ -677,19 +677,37 @@
 			<td><code>revealCoverColor</code></td>
 			<td><code>RGB</code></td>
 			<td><code>{'{ r: 1, g: 1, b: 1 }'}</code></td>
-			<td></td>
+			<td>Solid cover colour (0–1 linear). Also fills while <code>revealCoverImageUrl</code> loads, on error, and in <code>'contain'</code> margins.</td>
+		</tr>
+		<tr>
+			<td><code>revealCoverImageUrl</code></td>
+			<td><code>string | null</code></td>
+			<td><code>null</code></td>
+			<td>URL of an image or texture for the top cover layer. Clean feathered alpha by default; pass <code>null</code> to revert to solid cover.</td>
+		</tr>
+		<tr>
+			<td><code>revealCoverFit</code></td>
+			<td><code>'cover' | 'contain' | 'tile'</code></td>
+			<td><code>'cover'</code></td>
+			<td>Sizing/tiling mode for <code>revealCoverImageUrl</code>. <code>'tile'</code> wraps seamlessly on WebGL1 and WebGL2.</td>
+		</tr>
+		<tr>
+			<td><code>revealCoverScale</code></td>
+			<td><code>number</code></td>
+			<td><code>1.0</code></td>
+			<td>Texture size multiplier (<code>&gt; 1</code> zooms in / larger tiles, <code>&lt; 1</code> shrinks / denser tiles).</td>
 		</tr>
 		<tr>
 			<td><code>revealAccentColor</code></td>
-			<td><code>RGB</code></td>
+			<td><code>RGB | null</code></td>
 			<td><code>{'{ r: 0.05, g: 0.16, b: 0.32 }'}</code></td>
-			<td>Inner fringe, between cover and revealed content.</td>
+			<td>Inner fringe, between cover and revealed content. Off by default with a cover texture; pass an RGB to opt in or <code>null</code> to clear.</td>
 		</tr>
 		<tr>
 			<td><code>revealFringeColor</code></td>
-			<td><code>RGB</code></td>
+			<td><code>RGB | null</code></td>
 			<td><code>{'{ r: 0.6, g: 0.7, b: 0.85 }'}</code></td>
-			<td>Outer fringe. Order: cover → fringe → accent → transparent.</td>
+			<td>Outer fringe. Order: cover → fringe → accent → transparent. Off by default with a cover texture; pass an RGB to opt in or <code>null</code> to clear.</td>
 		</tr>
 	</tbody>
 </table>

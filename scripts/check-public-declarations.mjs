@@ -8,17 +8,21 @@ const root = process.cwd();
 const file = path.join(root, '__public_declaration_consumer__.ts');
 const engineFile = path.join(root, '__engine_only_consumer__.ts');
 const engineSource = `
-import { FluidEngine, isWebGLAvailable, WebGLUnavailableError,
+import { FluidEngine, MetaballEngine, isWebGLAvailable, WebGLUnavailableError,
 	type FluidEngineOptions, type FluidConfig, type FluidHandle, type FlowConfig,
+	type MetaballEngineOptions, type MetaballConfig, type MetaballMaterial, type MetaballLook,
 	type ContainerShape, type Obstruction, type ContextProbeAttributes,
 	type WebGLUnavailableReason } from './dist/engine.js';
 export const engine: typeof FluidEngine = FluidEngine;
+export const metaballEngine: typeof MetaballEngine = MetaballEngine;
+export const metaballOpts: MetaballEngineOptions | undefined = undefined;
+export const metaballCfg: MetaballConfig = { material: 'mercury', look: 'glass' };
 export const opts: FluidEngineOptions | undefined = undefined;
 export const cfg: FluidConfig = { curl: 20 };
 export const handle: FluidHandle | undefined = undefined;
 export const check: (a?: ContextProbeAttributes) => boolean = isWebGLAvailable;
 export const err: typeof WebGLUnavailableError = WebGLUnavailableError;
-export type Types = [FlowConfig, ContainerShape, Obstruction, WebGLUnavailableReason];
+export type Types = [FlowConfig, ContainerShape, Obstruction, WebGLUnavailableReason, MetaballMaterial, MetaballLook];
 `;
 const source = `
 import { Fluid, FluidBackground, FluidReveal, FluidDistortion, FluidStick, FluidText, FluidEngine,

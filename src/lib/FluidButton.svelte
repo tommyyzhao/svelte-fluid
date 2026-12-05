@@ -171,9 +171,13 @@
 	});
 
 	const resolvedBackColor = $derived(backColor ?? spec.backColor);
-	const resolvedAutoSplatColor = $derived(
-		resolvedPalette.colorful ? undefined : resolvedPalette.colors[0]
-	);
+	// Pre-scale palette RGB by 0.18 to match generateColor() before FluidEngine's
+	// ~10x HDR multiplier so ambient plumes stay translucent and painterly.
+	const resolvedAutoSplatColor = $derived.by(() => {
+		if (resolvedPalette.colorful) return undefined;
+		const c = resolvedPalette.colors[0];
+		return { r: c.r * 0.18, g: c.g * 0.18, b: c.b * 0.18 };
+	});
 	const resolvedGlassRefraction = $derived(
 		Math.min(1.35, (glassRefraction ?? spec.glassRefraction) * (pressed ? 1.32 : hovered ? 1.2 : 1))
 	);
@@ -187,9 +191,7 @@
 		Math.min(0.28, (glassThickness ?? spec.glassThickness) * (pressed ? 1.22 : hovered ? 1.14 : 1))
 	);
 	const resolvedCurl = $derived(curl ?? spec.curl);
-	// Lean micro-solver defaults viscosity to 0 (saves 8 Jacobi passes/frame);
-	// explicit consumer `viscosity` still passes straight through.
-	const resolvedViscosity = $derived(viscosity ?? 0);
+	const resolvedViscosity = $derived(viscosity ?? spec.viscosity);
 	const resolvedBloom = $derived(bloom ?? spec.bloom);
 	const resolvedDpr = $derived(maxPixelRatio !== undefined ? maxPixelRatio : isBlurred ? 1 : 1.25);
 	const resolvedMaxFps = $derived(
@@ -280,13 +282,20 @@
 	function wakeFluid(deferred?: () => void) {
 		clearTimeout(sleepTimer);
 		if (reducedMotion || disabled || !fluidEnabled) return;
-		if (!fluidAwake) {
+		if (!mountFluid) {
 			fluidAwake = true;
 			fluidReady = false;
 			if (deferred) pendingAction = deferred;
-		} else if (deferred) {
-			if (fluidReady) deferred();
-			else pendingAction = deferred;
+		} else {
+			fluidAwake = true;
+			if (deferred) {
+				if (fluidReady || fluidComp?.handle) {
+					fluidReady = true;
+					deferred();
+				} else {
+					pendingAction = deferred;
+				}
+			}
 		}
 	}
 
@@ -325,23 +334,23 @@
 		const fire = () => {
 			const h = fluidComp?.handle;
 			if (!h) return;
-			const count = Math.max(10, profile.clickBurstCount || 12);
-			const baseForce = (profile.clickBurstForce || 1240) * splatStrength * scale;
-			const ringR = 0.045;
+			const count = Math.max(6, profile.clickBurstCount || 8);
+			const baseForce = (profile.clickBurstForce || 480) * splatStrength * scale;
+			const ringR = 0.05;
 			const cy = 1 - ny;
 
-			// Wave 1: explosive outward radial shockwave
+			// Wave 1: outward radial liquid ripple
 			for (let i = 0; i < count; i++) {
 				const angle = (i / count) * Math.PI * 2 + 0.15;
-				const ox = Math.max(0.02, Math.min(0.98, nx + Math.cos(angle) * ringR));
-				const oy = Math.max(0.02, Math.min(0.98, cy + Math.sin(angle) * ringR));
-				const swirl = angle + 0.2;
+				const ox = Math.max(0.04, Math.min(0.96, nx + Math.cos(angle) * ringR));
+				const oy = Math.max(0.04, Math.min(0.96, cy + Math.sin(angle) * ringR));
+				const swirl = angle + 0.25;
 				h.splat(
 					ox,
 					oy,
 					Math.cos(swirl) * baseForce,
 					Math.sin(swirl) * baseForce,
-					nextColor(1.85)
+					nextColor(1.05)
 				);
 			}
 
@@ -350,19 +359,19 @@
 			wave2Timer = setTimeout(() => {
 				const h2 = fluidComp?.handle;
 				if (!h2 || reducedMotion || disabled) return;
-				const secondary = Math.max(8, Math.round(count * 0.65));
-				const f2 = baseForce * 0.72;
+				const secondary = Math.max(6, Math.round(count * 0.65));
+				const f2 = baseForce * 0.68;
 				for (let i = 0; i < secondary; i++) {
 					const angle = (i / secondary) * Math.PI * 2 + 0.5;
-					const ox = Math.max(0.02, Math.min(0.98, nx + Math.cos(angle) * 0.09));
-					const oy = Math.max(0.02, Math.min(0.98, cy + Math.sin(angle) * 0.09));
+					const ox = Math.max(0.04, Math.min(0.96, nx + Math.cos(angle) * 0.09));
+					const oy = Math.max(0.04, Math.min(0.96, cy + Math.sin(angle) * 0.09));
 					const swirl = angle - 0.36;
 					h2.splat(
 						ox,
 						oy,
 						Math.cos(swirl) * f2,
 						Math.sin(swirl) * f2,
-						nextColor(1.55)
+						nextColor(0.85)
 					);
 				}
 			}, 55);
@@ -383,23 +392,23 @@
 				wakeFluid(() => {
 					const h = fluidComp?.handle;
 					if (!h) return;
-					const vx = (0.5 - pt.nx) * 620 * splatStrength;
-					const vy = (pt.ny - 0.5) * 440 * splatStrength;
-					// 3-jet smooth entry wake so hovering immediately produces clear swirling fluid
-					h.splat(pt.nx, 1 - pt.ny, vx, vy, nextColor(1.45));
+					const vx = (0.5 - pt.nx) * 260 * splatStrength;
+					const vy = (pt.ny - 0.5) * 180 * splatStrength;
+					// Smooth entry wake so hovering immediately produces cohesive swirling fluid
+					h.splat(pt.nx, 1 - pt.ny, vx, vy, nextColor(0.9));
 					h.splat(
-						Math.max(0.05, Math.min(0.95, pt.nx + (0.5 - pt.nx) * 0.25)),
-						Math.max(0.05, Math.min(0.95, 1 - pt.ny + 0.08)),
-						vx * 0.75 + 160,
-						vy * 0.75 + 180,
-						nextColor(1.35)
+						Math.max(0.08, Math.min(0.92, pt.nx + (0.5 - pt.nx) * 0.25)),
+						Math.max(0.08, Math.min(0.92, 1 - pt.ny + 0.08)),
+						vx * 0.75 + 70,
+						vy * 0.75 + 80,
+						nextColor(0.8)
 					);
 					h.splat(
-						Math.max(0.05, Math.min(0.95, pt.nx + (0.5 - pt.nx) * 0.25)),
-						Math.max(0.05, Math.min(0.95, 1 - pt.ny - 0.08)),
-						vx * 0.75 - 160,
-						vy * 0.75 - 180,
-						nextColor(1.35)
+						Math.max(0.08, Math.min(0.92, pt.nx + (0.5 - pt.nx) * 0.25)),
+						Math.max(0.08, Math.min(0.92, 1 - pt.ny - 0.08)),
+						vx * 0.75 - 70,
+						vy * 0.75 - 80,
+						nextColor(0.8)
 					);
 				});
 			}
@@ -413,18 +422,18 @@
 			sheenX = pt.nx * 100;
 			sheenY = pt.ny * 100;
 			rimAngle = Math.round((Math.atan2(pt.ny - 0.5, pt.nx - 0.5) * 180) / Math.PI + 225);
-			if (lastPointer && !reducedMotion && !disabled && fluidReady) {
+			if (lastPointer && !reducedMotion && !disabled && (fluidReady || fluidComp?.handle)) {
 				const dx = e.clientX - lastPointer.x;
 				const dy = e.clientY - lastPointer.y;
 				const dist = Math.hypot(dx, dy);
 				if (dist > 1.0) {
-					const gain = 20 * Math.max(1.2, profile.hoverBoost) * splatStrength;
+					const gain = 10 * Math.max(1.1, profile.hoverBoost) * splatStrength;
 					fluidComp?.handle?.splat(
 						pt.nx,
 						1 - pt.ny,
-						Math.max(-1150, Math.min(1150, dx * gain)),
-						Math.max(-1150, Math.min(1150, -dy * gain)),
-						nextColor(1.45)
+						Math.max(-420, Math.min(420, dx * gain)),
+						Math.max(-420, Math.min(420, -dy * gain)),
+						nextColor(0.88)
 					);
 				}
 			}
@@ -513,9 +522,9 @@
 				{seed}
 				maxPixelRatio={resolvedDpr}
 				maxFps={resolvedMaxFps}
-				simResolution={24}
-				dyeResolution={isBlurred ? 80 : 128}
-				pressureIterations={6}
+				simResolution={48}
+				dyeResolution={isBlurred ? 64 : 96}
+				pressureIterations={12}
 				transparent={spec.transparent}
 				backColor={resolvedBackColor}
 				{containerShape}
@@ -525,25 +534,28 @@
 				glassChromatic={resolvedGlassChromatic}
 				glassThickness={resolvedGlassThickness}
 				curl={resolvedCurl}
+				vorticityAdaptive={0.5}
 				viscosity={resolvedViscosity}
+				viscosityIterations={4}
 				densityDissipation={spec.densityDissipation}
 				velocityDissipation={spec.velocityDissipation}
-				splatRadius={0.48}
+				splatRadius={1.35}
 				splatForce={profile.splatForce}
 				shading={!isBlurred && spec.shading}
+				toneMapping="neutral"
 				bloom={resolvedBloom}
 				bloomResolution={64}
 				bloomIterations={3}
 				bloomIntensity={spec.bloomIntensity}
 				sunrays={false}
 				colorful={resolvedPalette.colorful}
-				initialSplatCount={isAlwaysLive ? Math.min(7, spec.initialSplats) : 4}
+				initialSplatCount={isAlwaysLive ? Math.min(5, spec.initialSplats) : 3}
 				autoSplatRate={profile.autoSplatRate}
 				autoSplatCount={1}
 				autoSplatColor={resolvedAutoSplatColor}
 				autoSplatSwirl={profile.autoSplatSwirl}
-				autoSplatBandWidth={0.9}
-				autoSplatBandHeight={0.9}
+				autoSplatBandWidth={0.76}
+				autoSplatBandHeight={0.58}
 				pointerInput={false}
 				splatOnHover={false}
 				fallbackText=""

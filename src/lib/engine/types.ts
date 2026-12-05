@@ -6,7 +6,18 @@
 import type { Snippet } from 'svelte';
 import type { HTMLButtonAttributes, HTMLCanvasAttributes } from 'svelte/elements';
 import type { WebGLUnavailableReason } from './gl-support.js';
-import type { ContainerShape, FluidConfig, FluidHandle, RGB, StickyMask } from './engine-types.js';
+import type {
+	ContainerShape,
+	FluidConfig,
+	FluidHandle,
+	MetaballCursorMode,
+	MetaballLook,
+	MetaballMaterial,
+	MetaballShape,
+	RGB,
+	StickyMask,
+	Vec2
+} from './engine-types.js';
 
 export type * from './engine-types.js';
 
@@ -855,5 +866,72 @@ export interface EnamelTextProps extends Omit<import('svelte/elements').HTMLAttr
 	tone?: LiquidTone;
 	/** Enamel body colour, any CSS colour. Default: the inherited text colour. */
 	color?: string;
+}
+
+/* ------------------------------------------------------------------------ */
+/*             MetaballButton (Rayleigh-Lamb liquid droplet)                */
+/* ------------------------------------------------------------------------ */
+
+/** Size scale for `<MetaballButton>`. */
+export type MetaballButtonSize = 'sm' | 'md' | 'lg';
+
+/**
+ * Props for `<MetaballButton />`: a native `<button>` (or `<a href>` when
+ * `href` is supplied) backed by a Rayleigh-Lamb capillary metaball droplet on
+ * the shared WebGL2 host. Without WebGL2 it renders as a plain styled native
+ * button.
+ */
+export interface MetaballButtonProps extends Omit<HTMLButtonAttributes, 'children' | 'style' | 'class'> {
+	/** Physical capillary material preset. Default `'water'`. */
+	material?: MetaballMaterial;
+	/** Optical surface appearance. Default `'glass'`. */
+	look?: MetaballLook;
+	/** Cursor interaction with the droplet rim. Default `'attract'`. */
+	cursorMode?: MetaballCursorMode;
+	/** Rest contour geometry. Default `'pill'`. */
+	shape?: MetaballShape;
+	/** Size preset (`'sm' | 'md' | 'lg'`). Default `'md'`. */
+	size?: MetaballButtonSize;
+	/** Page lighting tone (`'auto'` measures the page behind the button). Default `'auto'`. */
+	tone?: LiquidTone;
+	/** Enable Plateau-Rayleigh neck pinch-off and capillary recoil when pulling past breakup. Default `true`. */
+	pinchOff?: boolean;
+	/**
+	 * Gravitational acceleration on pinched-off droplets competing with cursor
+	 * magnetic attraction. `false` / `0` disables gravity (default); `true` applies
+	 * realistic downward gravity; a finite number scales downward gravity; `{ x, y }`
+	 * supplies a custom DOM acceleration vector in CSS px/s² (`y > 0` is down).
+	 */
+	gravity?: boolean | number | Vec2;
+	/**
+	 * Render pinched-off droplets in a lightweight floating viewport canvas so they
+	 * remain visible across component boundaries and `overflow: hidden` ancestors.
+	 * Default `true`.
+	 */
+	escapeBounds?: boolean;
+	/** Optional tint color (RGB 0–1 linear or `#rrggbb` hex string). */
+	accent?: RGB | string;
+	/** Frequency multiplier on natural Rayleigh-Lamb stiffness (0.3–2.5). Default `1`. */
+	stiffness?: number;
+	/** Multiplier on viscous mode damping (0.25–3.0). Default `1`. */
+	damping?: number;
+	/** Multiplier on cursor pull/repel coupling (0–2.0). Default `1`. */
+	pull?: number;
+	/** Canvas overflow bleed in CSS px around the button for tethers and ripples. Default `56`. */
+	bleed?: number;
+	/** Render as an `<a>` element instead of a `<button>`. */
+	href?: string;
+	/** Anchor `target` attribute (only used with `href`). */
+	target?: string;
+	/** Anchor `rel` attribute (only used with `href`). */
+	rel?: string;
+	/** Called whenever a Plateau-Rayleigh neck pinch-off snaps. */
+	onpinchoff?: (info: { angle: number; count: number }) => void;
+	/** Extra CSS classes on the outer button/link element. */
+	class?: string;
+	/** Inline CSS style on the outer button/link element. */
+	style?: string;
+	/** Button label / icon content. */
+	children?: Snippet;
 }
 

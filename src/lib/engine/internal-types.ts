@@ -4,7 +4,7 @@
  * `src/lib/index.ts` or any root-exported declaration.
  */
 
-import type { ContainerShape, FlowConfig, Obstruction, RGB, StickyMask, ToneMapping } from './engine-types.js';
+import type { ContainerShape, FlowConfig, Obstruction, RevealCoverFit, RGB, StickyMask, ToneMapping } from './engine-types.js';
 
 /**
  * Internal, fully resolved configuration. Uses the original SCREAMING_CASE
@@ -84,8 +84,13 @@ export interface ResolvedConfig {
 	REVEAL_SENSITIVITY: number;
 	REVEAL_CURVE: number;
 	REVEAL_COVER_COLOR: RGB;
+	REVEAL_COVER_IMAGE_URL: string | null;
+	REVEAL_COVER_FIT: RevealCoverFit;
+	REVEAL_COVER_SCALE: number;
 	REVEAL_ACCENT_COLOR: RGB;
 	REVEAL_FRINGE_COLOR: RGB;
+	REVEAL_HAS_ACCENT_COLOR: boolean;
+	REVEAL_HAS_FRINGE_COLOR: boolean;
 	DISTORTION: boolean;
 	DISTORTION_POWER: number;
 	DISTORTION_FIELD: 'pressure' | 'acceleration' | 'velocity';

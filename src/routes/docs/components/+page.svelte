@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
-	import { FluidButton, LiquidToggle, LiquidButton, LiquidCaustics, LiquidDropZone, LiquidSegmented, InkPaper, EnamelText } from '$lib/index.js';
+	import { FluidButton, MetaballButton, LiquidToggle, LiquidButton, LiquidCaustics, LiquidDropZone, LiquidSegmented, InkPaper, EnamelText } from '$lib/index.js';
 
 	let segmented = $state('week');
 	let toggleOn = $state(false);
@@ -23,6 +23,14 @@ ${SCRIPT_CLOSE}
 
 <!-- Text on glass: raise glassAlpha for legibility, frostiness for a softer backdrop -->
 <FluidButton glassAlpha={0.4} frostiness={4}>Continue</FluidButton>`;
+	const METABALL_BTN_EXAMPLE = `${SCRIPT_OPEN}
+  import { MetaballButton } from 'svelte-fluid';
+${SCRIPT_CLOSE}
+
+<MetaballButton look="glass" material="water">Liquid Glass</MetaballButton>
+<MetaballButton look="mercury" material="mercury">Chrome</MetaballButton>
+<MetaballButton look="gel" material="jelly" accent="#2484f5">Tinted Gel</MetaballButton>
+<MetaballButton look="fluid" material="water" cursorMode="attract" pinchOff>Fluid Core</MetaballButton>`;
 	const INK_EXAMPLE = `${SCRIPT_OPEN}
   import { InkPaper } from 'svelte-fluid';
 ${SCRIPT_CLOSE}
@@ -230,10 +238,10 @@ ${SCRIPT_CLOSE}
 {SCRIPT_CLOSE}
 
 &lt;FluidReveal
+  revealCoverImageUrl="/reveal-damask.svg"
+  revealCoverFit="tile"
+  revealCoverScale={'{'}0.65{'}'}
   revealSensitivity={'{'}0.24{'}'}
-  revealCoverColor={'{'}{'{'} r: 0.15, g: 0.15, b: 0.18 {'}'}{'}'}
-  revealFringeColor={'{'}{'{'} r: 0.6, g: 0.7, b: 0.85 {'}'}{'}'}
-  revealAccentColor={'{'}{'{'} r: 0.2, g: 0.35, b: 0.7 {'}'}{'}'}
 &gt;
   &lt;div&gt;Your hidden content here&lt;/div&gt;
 &lt;/FluidReveal&gt;</code></pre>
@@ -243,9 +251,12 @@ ${SCRIPT_CLOSE}
 	<tbody>
 		<tr><td><code>revealSensitivity</code></td><td><code>number</code></td><td><code>0.1</code></td><td>Higher = less dye needed to reveal.</td></tr>
 		<tr><td><code>revealCurve</code></td><td><code>number</code></td><td><code>0.5</code></td><td>Power exponent for reveal alpha. Higher = crisper edge.</td></tr>
-		<tr><td><code>revealCoverColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 1, g: 1, b: 1 {'}'}</code></td><td>0–1 linear.</td></tr>
-		<tr><td><code>revealAccentColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 0.05, g: 0.16, b: 0.32 {'}'}</code></td><td>Inner fringe at reveal edges, 0–1 linear.</td></tr>
-		<tr><td><code>revealFringeColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 0.6, g: 0.7, b: 0.85 {'}'}</code></td><td>Outer fringe between cover and accent, 0–1 linear.</td></tr>
+		<tr><td><code>revealCoverImageUrl</code></td><td><code>string | null</code></td><td><code>null</code></td><td>URL of an image or texture for the top cover layer. Scratching fades cleanly to transparent unless a fringe/accent colour is explicitly set. Also used as default WebGL-unavailable poster.</td></tr>
+		<tr><td><code>revealCoverFit</code></td><td><code>'cover' | 'contain' | 'tile'</code></td><td><code>'cover'</code></td><td>How the cover texture fits the canvas (<code>'tile'</code> repeats seamlessly at its natural aspect ratio).</td></tr>
+		<tr><td><code>revealCoverScale</code></td><td><code>number</code></td><td><code>1.0</code></td><td>Texture size multiplier (<code>&gt; 1</code> zooms in / larger tiles, <code>&lt; 1</code> shrinks / denser tiles).</td></tr>
+		<tr><td><code>revealCoverColor</code></td><td><code>RGB</code></td><td><code>{'{'} r: 1, g: 1, b: 1 {'}'}</code></td><td>Solid cover colour (0–1 linear). Also fills while <code>revealCoverImageUrl</code> loads, on error, and in <code>'contain'</code> margins.</td></tr>
+		<tr><td><code>revealAccentColor</code></td><td><code>RGB | null</code></td><td><code>{'{'} r: 0.05, g: 0.16, b: 0.32 {'}'}</code></td><td>Inner fringe at reveal edges, 0–1 linear. Off by default with a cover texture; pass an RGB to opt in or <code>null</code> to clear.</td></tr>
+		<tr><td><code>revealFringeColor</code></td><td><code>RGB | null</code></td><td><code>{'{'} r: 0.6, g: 0.7, b: 0.85 {'}'}</code></td><td>Outer fringe between cover and accent, 0–1 linear. Off by default with a cover texture; pass an RGB to opt in or <code>null</code> to clear.</td></tr>
 		<tr><td><code>fadeBack</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Revealed areas fade back to covered.</td></tr>
 		<tr><td><code>densityDissipation</code></td><td><code>number</code></td><td>—</td><td>Per-frame multiplier here: 1.0 = permanent, 0.99 = slow fade. Overrides <code>fadeBack</code>.</td></tr>
 		<tr><td><code>autoAnimate</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Reveal along a looping path until the first interaction.</td></tr>
@@ -454,6 +465,48 @@ ${SCRIPT_CLOSE}
 	<li><strong>Text needs alpha.</strong> Raise <code>glassAlpha</code> (or use <code>subtle</code>/<code>paper</code>/<code>frosted</code>) under a text label; <code>frostiness</code> softens a busy backdrop.</li>
 	<li><strong>Limit live fluid.</strong> Keep it for a few main actions; pass <code>fluid={'{false}'}</code> to repeated ones.</li>
 </ul>
+
+<!-- ============================================================ -->
+<h2 id="metaballbutton">&lt;MetaballButton&gt;</h2>
+
+<p>A native <code>&lt;button&gt;</code> (or <code>&lt;a href&gt;</code>) shaped by a Rayleigh–Lamb capillary droplet on the shared WebGL2 context. Clicking an edge launches directional travelling waves across modes <em>m</em> = 2–5; dragging away stretches a smooth-min liquid tether that snaps via Plateau–Rayleigh pinch-off and recoils back into the droplet. Zero FBOs and 0% idle GPU for <code>glass</code>, <code>mercury</code>, and <code>gel</code>; <code>fluid</code> masks a live Navier–Stokes core cleanly inside the deforming silhouette.</p>
+
+<div class="example example-row" style="padding: 2.2rem 1.5rem; gap: 1.5rem; flex-wrap: wrap;">
+	<MetaballButton look="glass" material="water">Liquid Glass</MetaballButton>
+	<MetaballButton look="mercury" material="mercury">Chrome</MetaballButton>
+	<MetaballButton look="gel" material="jelly" accent="#2484f5">Tinted Gel</MetaballButton>
+	<MetaballButton look="fluid" material="water">Fluid Core</MetaballButton>
+</div>
+
+<pre><code>{METABALL_BTN_EXAMPLE}</code></pre>
+
+<table>
+	<thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+	<tbody>
+		<tr><td><code>look</code></td><td><code>MetaballLook</code></td><td><code>'glass'</code></td><td><code>'glass' | 'mercury' | 'gel' | 'fluid'</code> optical surface shader.</td></tr>
+		<tr><td><code>material</code></td><td><code>MetaballMaterial</code></td><td><code>'water'</code></td><td><code>'mercury' | 'water' | 'jelly' | 'honey'</code> physical capillary stiffness, viscous decay, and snap recoil preset.</td></tr>
+		<tr><td><code>cursorMode</code></td><td><code>MetaballCursorMode</code></td><td><code>'attract'</code></td><td><code>'attract'</code> pulls a smooth-min liquid tether toward the pointer; <code>'repel'</code> indents the boundary away from it.</td></tr>
+		<tr><td><code>pinchOff</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Enables Plateau–Rayleigh neck pinch-off and capillary recoil when pulling past the breakup distance.</td></tr>
+		<tr><td><code>gravity</code></td><td><code>boolean | number | Vec2</code></td><td><code>false</code></td><td>Gravitational acceleration on pinched-off droplets competing with magnetic cursor attraction (<code>true</code> = downward default, number scales downward, or <code>&#123; x, y &#125;</code> in CSS px/s²).</td></tr>
+		<tr><td><code>escapeBounds</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Renders pinched-off aerodynamic teardrops in a lightweight floating viewport canvas so they stay visible across component boundaries and <code>overflow: hidden</code> containers.</td></tr>
+		<tr><td><code>shape</code></td><td><code>MetaballShape</code></td><td><code>'pill'</code></td><td><code>'pill' | 'circle' | 'squircle' | 'rounded'</code> rest contour.</td></tr>
+		<tr><td><code>size</code></td><td><code>MetaballButtonSize</code></td><td><code>'md'</code></td><td><code>'sm' | 'md' | 'lg'</code>.</td></tr>
+		<tr><td><code>tone</code></td><td><code>LiquidTone</code></td><td><code>'auto'</code></td><td><code>'auto' | 'light' | 'dark'</code>; <code>'auto'</code> measures the page colour behind the button.</td></tr>
+		<tr><td><code>accent</code></td><td><code>RGB | string</code></td><td>look default</td><td>Optional linear RGB (0–1) or <code>#rrggbb</code> hex tint for <code>gel</code> absorption and <code>glass</code>/<code>fluid</code> sheen.</td></tr>
+		<tr><td><code>stiffness</code></td><td><code>number</code></td><td><code>1</code></td><td>Multiplier on the material's Rayleigh–Lamb natural frequency (0.3–2.5).</td></tr>
+		<tr><td><code>damping</code></td><td><code>number</code></td><td><code>1</code></td><td>Multiplier on viscous mode damping (0.25–3.0).</td></tr>
+		<tr><td><code>pull</code></td><td><code>number</code></td><td><code>1</code></td><td>Multiplier on pointer attraction/repulsion strength (0–2.0).</td></tr>
+		<tr><td><code>bleed</code></td><td><code>number</code></td><td><code>56</code></td><td>Overflow canvas margin in CSS px around the button for tethers and ripples.</td></tr>
+		<tr><td><code>href</code></td><td><code>string</code></td><td>—</td><td>Renders an <code>&lt;a&gt;</code> instead of a <code>&lt;button&gt;</code> (<code>target</code> and <code>rel</code> supported).</td></tr>
+		<tr><td><code>onpinchoff</code></td><td><code>(info) =&gt; void</code></td><td>—</td><td>Fires with <code>&#123; angle, count &#125;</code> whenever a Plateau–Rayleigh neck pinch-off snaps.</td></tr>
+	</tbody>
+</table>
+
+<div class="callout">
+	<strong>Input &amp; keyboard:</strong> native <code>&lt;button&gt;</code> / <code>&lt;a&gt;</code> with a stable layout box; Enter/Space sends a center capillary pulse and the focus ring follows the deforming SDF contour.<br>
+	<strong>Reduced motion:</strong> disables capillary waves, tether stretching, and label inertia; draws a settled still droplet.<br>
+	<strong>No WebGL2:</strong> renders a clean, styled native button with identical semantics.
+</div>
 
 <!-- ============================================================ -->
 <h2 id="liquidbutton">&lt;LiquidButton&gt;</h2>

@@ -5,6 +5,7 @@
  */
 
 export { FluidEngine, type FluidEngineOptions } from './engine/FluidEngine.js';
+export { MetaballEngine } from './engine/metaball/MetaballEngine.js';
 export {
 	isWebGLAvailable,
 	WebGLUnavailableError,
@@ -20,6 +21,7 @@ export type {
 	PresetSplat,
 	RGB,
 	ToneMapping,
+	RevealCoverFit,
 	ContainerShape,
 	Obstruction,
 	StickyMask,
@@ -42,5 +44,14 @@ export type {
 	FlowGridField,
 	PrescribedFlowField,
 	FlowVisualization,
-	FlowConfig
+	FlowConfig,
+	MetaballMaterial,
+	MetaballLook,
+	MetaballCursorMode,
+	MetaballShape,
+	MetaballTone,
+	MetaballRect,
+	MetaballLabelTransform,
+	MetaballConfig,
+	MetaballEngineOptions
 } from './engine/engine-types.js';

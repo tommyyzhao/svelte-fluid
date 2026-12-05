@@ -25,7 +25,7 @@ WebGL fluid simulation for Svelte 5: backgrounds, splash cursors, text and shape
 - **5 container shapes** — circle, frame, roundedRect, annulus, and arbitrary SVG paths / text via mask texture
 - **Liquid Glass optics** — Snell's-law bezel refraction, chromatic dispersion, and specular highlights on any container shape and in `<FluidButton />`
 - **Lazy loading + auto-pause** — defer engine creation until viewport entry (`lazy={true}` or `lazy="once"`)
-- **Interface primitives** — `FluidButton` plus `InkPaper`, `LiquidButton`, `LiquidSegmented`, `LiquidDropZone`, `LiquidCaustics`, `LiquidToggle` and `EnamelText`: native controls with a shared-WebGL2 surface and plain-control fallback
+- **Interface primitives** — `FluidButton` and `MetaballButton` (Rayleigh–Lamb capillary droplet with glass, mercury, gel, and live-fluid looks + Plateau–Rayleigh neck pinch-off) plus `InkPaper`, `LiquidButton`, `LiquidSegmented`, `LiquidDropZone`, `LiquidCaustics`, `LiquidToggle` and `EnamelText`: native controls with a shared-WebGL2 surface and plain-control fallback
 - **Imperative API** — `splat()` and `randomSplats()` via `bind:this`
 - **Flow scenes** — inflows, outlets, thermal scalars and obstructions; see [configuration](https://svelte-fluid.dev/docs/configuration)
 
@@ -182,9 +182,10 @@ Full props, live examples and contrast notes: [docs/components](https://svelte-f
 
 All props are optional. CamelCase wraps the original SCREAMING_CASE
 config from the upstream project. This table is a curated subset of the
-94 config fields; see [`/docs/configuration`](https://svelte-fluid.dev/docs/configuration)
-for the full reference. Wrapper props such as `distortionPower`, `distortionField`, `revealSensitivity`
-and `stickyStrength` are documented on [`/docs/components`](https://svelte-fluid.dev/docs/components).
+97 config fields; see [`/docs/configuration`](https://svelte-fluid.dev/docs/configuration)
+for the full reference. Wrapper props such as `distortionPower`, `distortionField`,
+`revealSensitivity`, `revealCoverImageUrl` and `stickyStrength` are documented on
+[`/docs/components`](https://svelte-fluid.dev/docs/components).
 Older wrapper prop names still work as `@deprecated` aliases and are removed in 2.0.
 
 | Prop | Type | Default | Notes |

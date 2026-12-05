@@ -13,11 +13,24 @@
 		FluidStick,
 		GasFlare,
 		Karman,
+		MetaballButton,
 		TeslaValve,
 		Venturi,
 		type FlowConfig,
+		type MetaballButtonSize,
+		type MetaballCursorMode,
+		type MetaballLook,
+		type MetaballMaterial,
+		type MetaballShape,
+		type MetaballTone,
+		type RevealCoverFit,
 		type RGB
 	} from '$lib/index.js';
+	import {
+		METABALL_MATERIALS,
+		METABALL_MATERIAL_LIST,
+		METABALL_SHAPE_LIST
+	} from '$lib/engine/metaball/physics.js';
 	import { PRESETS as REGISTRY_PRESETS, PRESET_BY_ID } from '$lib/presets/registry.js';
 	import { presetUsageSnippet, presetScaffoldSnippet, configValueLiteral } from './presetSnippet.js';
 	import {
@@ -38,7 +51,8 @@
 		revealCoverColor,
 		revealFringeColor,
 		revealAccentColor,
-		stickyAutoAnimate
+		stickyAutoAnimate,
+		themeTone = 'light'
 	}: {
 		paperColor: RGB;
 		cardColor: RGB;
@@ -46,9 +60,10 @@
 		revealFringeColor: RGB;
 		revealAccentColor: RGB;
 		stickyAutoAnimate: boolean;
+		themeTone?: MetaballTone;
 	} = $props();
 
-	export type PlaygroundMode = 'fluid' | 'flow' | 'reveal' | 'sticky' | 'distortion';
+	export type PlaygroundMode = 'fluid' | 'flow' | 'reveal' | 'sticky' | 'distortion' | 'buttons';
 	type ContainerChoice = 'none' | 'circle' | 'roundedRect' | 'frame' | 'annulus';
 
 	let mode = $state<PlaygroundMode>('fluid');
@@ -93,11 +108,33 @@
 	let revealSensitivity = $state(0.1);
 	let revealAutoReveal = $state(false);
 	let revealFadeBack = $state(true);
+	let revealCoverMode = $state<'texture' | 'solid'>('texture');
+	let revealCoverFit = $state<RevealCoverFit>('tile');
+	let revealCoverScale = $state(0.65);
 	let stickyText = $state('FLUID');
 	let stickyAutoAnimateOn = $state(true);
 	let distortionStrength = $state(0.35);
 	let distortionIntensity = $state(24);
 	let distortionField = $state<'pressure' | 'acceleration' | 'velocity'>('pressure');
+
+	// Metaball Button Lab controls (full physics & tuning inside Playground 'buttons' tab)
+	const BUTTON_LAB_LOOKS: Array<{ id: MetaballLook; label: string; buttonText: string; caption: string }> = [
+		{ id: 'glass', label: 'Glass', buttonText: 'Liquid Glass', caption: 'Snell bezel & dispersion' },
+		{ id: 'mercury', label: 'Mercury', buttonText: 'Chrome', caption: 'Imprinted liquid mirror' },
+		{ id: 'gel', label: 'Gel', buttonText: 'Tinted Gel', caption: 'Beer–Lambert caustic' },
+		{ id: 'fluid', label: 'Fluid', buttonText: 'Fluid Core', caption: 'Live Navier–Stokes core' }
+	];
+	let mbMaterial = $state<MetaballMaterial>('water');
+	let mbCursorMode = $state<MetaballCursorMode>('attract');
+	let mbShape = $state<MetaballShape>('circle');
+	let mbSize = $state<MetaballButtonSize>('md');
+	let mbPinchOff = $state(true);
+	let mbGravity = $state(true);
+	let mbEscapeBounds = $state(true);
+	let mbStiffness = $state(1.0);
+	let mbDamping = $state(1.0);
+	let mbPull = $state(1.0);
+	let mbAccent = $state('#2484f5');
 
 	// Custom Flow controls
 	const FLOW_OUTLET_WIDTH = 0.04;
@@ -117,9 +154,11 @@
 	let distortKey = $state(0);
 	let revealKey = $state(0);
 
-	// Reveal uncovers a picture; distortion warps a 0.5 KB grid, which shows
-	// the displacement field more plainly than a painting and loads at once.
+	// Reveal uncovers a picture through a tileable damask texture; distortion warps
+	// a 0.5 KB grid, which shows the displacement field more plainly and loads at once.
 	const stageImage = `${base}/bosch-garden.jpg`;
+	const revealCoverImage = `${base}/reveal-damask.svg`;
+	const revealTextureFallbackColor: RGB = { r: 0.075, g: 0.16, b: 0.155 };
 	const distortionImage = `${base}/distortion-grid.svg`;
 
 	// Props each stage passes, with the defaults of the component it renders
@@ -200,7 +239,8 @@
 			pressure: 0,
 			distortionPower: 0.4,
 			intensity: 24
-		}
+		},
+		buttons: {}
 	};
 
 	// Keep background anchored to theme unless the user explicitly customized it.
@@ -425,6 +465,9 @@
 		revealSensitivity = 0.1;
 		revealAutoReveal = false;
 		revealFadeBack = true;
+		revealCoverMode = 'texture';
+		revealCoverFit = 'tile';
+		revealCoverScale = 0.65;
 		stickyText = 'FLUID';
 		stickyAutoAnimateOn = true;
 		distortionStrength = 0.35;
@@ -555,6 +598,40 @@
 		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
 	}
 
+	export function openButtons(
+		opts?: {
+			material?: MetaballMaterial;
+			cursorMode?: MetaballCursorMode;
+			shape?: MetaballShape;
+			accent?: string;
+		},
+		scroll = true
+	) {
+		presetView = null;
+		showFullRecipe = false;
+		activeQuick = null;
+		mode = 'buttons';
+		if (opts?.material) mbMaterial = opts.material;
+		if (opts?.cursorMode) mbCursorMode = opts.cursorMode;
+		if (opts?.shape) mbShape = opts.shape;
+		if (opts?.accent) mbAccent = opts.accent;
+		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
+	}
+
+	function resetButtonLab() {
+		mbMaterial = 'water';
+		mbCursorMode = 'attract';
+		mbShape = 'circle';
+		mbSize = 'md';
+		mbPinchOff = true;
+		mbGravity = true;
+		mbEscapeBounds = true;
+		mbStiffness = 1.0;
+		mbDamping = 1.0;
+		mbPull = 1.0;
+		mbAccent = '#2484f5';
+	}
+
 	// Deep link: `/?preset=<id>#playground`
 	let deepLinkHandled = false;
 	$effect(() => {
@@ -573,7 +650,8 @@
 		flow: 'TeslaValve',
 		reveal: 'Reveal',
 		sticky: 'Sticky',
-		distortion: 'Distortion'
+		distortion: 'Distortion',
+		buttons: 'Default'
 	};
 
 	// A tab starts from that component's tuned settings: sliders left at another
@@ -582,6 +660,11 @@
 		presetView = null;
 		showFullRecipe = false;
 		if (m === mode) return;
+		if (m === 'buttons') {
+			mode = 'buttons';
+			activeQuick = null;
+			return;
+		}
 		applyQuickPreset(MODE_PRESET[m]);
 	}
 
@@ -706,6 +789,24 @@
 	);
 
 	const playgroundSnippet = $derived.by(() => {
+		if (mode === 'buttons' && !presetView) {
+			const extra: string[] = [];
+			if (mbMaterial !== 'water') extra.push(`material="${mbMaterial}"`);
+			if (mbCursorMode !== 'attract') extra.push(`cursorMode="${mbCursorMode}"`);
+			if (mbShape !== 'pill') extra.push(`shape="${mbShape}"`);
+			if (mbSize !== 'md') extra.push(`size="${mbSize}"`);
+			if (!mbPinchOff) extra.push('pinchOff={false}');
+			if (mbGravity && mbPinchOff) extra.push('gravity');
+			if (!mbEscapeBounds) extra.push('escapeBounds={false}');
+			if (Math.abs(mbStiffness - 1) > 0.01) extra.push(`stiffness={${mbStiffness.toFixed(2)}}`);
+			if (Math.abs(mbDamping - 1) > 0.01) extra.push(`damping={${mbDamping.toFixed(2)}}`);
+			if (Math.abs(mbPull - 1) > 0.01) extra.push(`pull={${mbPull.toFixed(2)}}`);
+			const attrs = extra.length ? ' ' + extra.join(' ') : '';
+			const label = mbShape === 'circle' ? '+' : null;
+			const open = '<' + 'script>';
+			const close = '</' + 'script>';
+			return `${open}\n\timport { MetaballButton } from 'svelte-fluid';\n${close}\n\n<MetaballButton look="glass"${attrs}>${label ?? 'Liquid Glass'}</MetaballButton>\n<MetaballButton look="mercury"${attrs}>${label ?? 'Chrome'}</MetaballButton>\n<MetaballButton look="gel" accent="${mbAccent}"${attrs}>${label ?? 'Tinted Gel'}</MetaballButton>\n<MetaballButton look="fluid"${attrs}>${label ?? 'Fluid Core'}</MetaballButton>`;
+		}
 		if (activeRegistryId) {
 			return showFullRecipe
 				? presetScaffoldSnippet(activeRegistryId)
@@ -751,6 +852,11 @@
 			if (distortionField !== 'pressure') lines.push(`\tdistortionField="${distortionField}"`);
 		}
 		if (mode === 'reveal') {
+			if (revealCoverMode === 'texture') {
+				lines.push(`\trevealCoverImageUrl="${revealCoverImage}"`);
+				if (revealCoverFit !== 'cover') lines.push(`\trevealCoverFit="${revealCoverFit}"`);
+				if (revealCoverScale !== 1) lines.push(`\trevealCoverScale={${fmt(revealCoverScale)}}`);
+			}
 			bool('autoAnimate', revealAutoReveal);
 			num('revealSensitivity', revealSensitivity);
 			bool('fadeBack', revealFadeBack);
@@ -781,7 +887,7 @@
 		bool('splatOnHover', splatOnHover);
 		bool('transparent', transparent);
 		if (mode === 'fluid' || mode === 'sticky') lines.push(`\tbackColor=${rgb(backColor)}`);
-		if (mode === 'reveal') {
+		if (mode === 'reveal' && revealCoverMode === 'solid') {
 			lines.push(`\trevealCoverColor=${rgb(revealCoverColor)}`);
 			lines.push(`\trevealFringeColor=${rgb(revealFringeColor)}`);
 			lines.push(`\trevealAccentColor=${rgb(revealAccentColor)}`);
@@ -812,7 +918,7 @@
 
 	<div class="toolbar">
 		<div class="mode-tabs" role="group" aria-label="Playground mode">
-			{#each (['fluid', 'flow', 'reveal', 'sticky', 'distortion'] as PlaygroundMode[]) as m (m)}
+			{#each (['fluid', 'flow', 'reveal', 'sticky', 'distortion', 'buttons'] as PlaygroundMode[]) as m (m)}
 				<button
 					type="button"
 					class="pill-btn pill-tab"
@@ -828,11 +934,18 @@
 								? 'Reveal'
 								: m === 'sticky'
 									? 'Sticky'
-									: 'Distortion'}
+									: m === 'distortion'
+										? 'Distortion'
+										: 'Buttons'}
 				</button>
 			{/each}
 		</div>
 
+		{#if mode === 'buttons' && !presetView}
+			<div class="preset-bar">
+				<IconAction icon="reset" label="Reset Button Lab defaults" onclick={resetButtonLab} />
+			</div>
+		{:else}
 		<div class="preset-bar">
 			<label class="library-select">
 				<span>Preset</span>
@@ -869,6 +982,7 @@
 				<IconAction icon="reset" label="Reset to defaults" onclick={() => applyQuickPreset('Default', undefined, false)} />
 			</div>
 		</div>
+		{/if}
 	</div>
 
 	{#if presetView}
@@ -881,8 +995,8 @@
 	{/if}
 
 	<div class="playground-grid">
-		<div class="stage-card" aria-label="Interactive playground stage">
-			<div class="stage-canvas">
+		<div class="stage-card" class:stage-buttons={mode === 'buttons' && !presetView} aria-label="Interactive playground stage">
+			<div class="stage-canvas" class:stage-canvas-buttons={mode === 'buttons' && !presetView}>
 				{#if presetView}
 					{#key presetView}
 						{#if presetView === 'TeslaValve'}
@@ -897,6 +1011,52 @@
 							/>
 						{/if}
 					{/key}
+				{:else if mode === 'buttons'}
+					<div class="pg-btn-stage">
+						{#each BUTTON_LAB_LOOKS as item (item.id)}
+							<div class="pg-btn-cell">
+								<div class="pg-btn-cell-head">
+									<span class="pg-btn-cell-name">{item.label}</span>
+									<span class="pg-btn-cell-cap">{item.caption}</span>
+								</div>
+								<div class="pg-btn-cell-pad">
+									<MetaballButton
+										look={item.id}
+										material={mbMaterial}
+										cursorMode={mbCursorMode}
+										shape={mbShape}
+										size={mbSize}
+										tone={themeTone}
+										pinchOff={mbPinchOff}
+										gravity={mbGravity}
+										escapeBounds={mbEscapeBounds}
+										accent={item.id === 'gel' || item.id === 'glass' ? mbAccent : undefined}
+										stiffness={mbStiffness}
+										damping={mbDamping}
+										pull={mbPull}
+										aria-label={mbShape === 'circle' ? item.buttonText : undefined}
+									>
+										{#if mbShape === 'circle'}
+											{#if item.id === 'mercury'}
+												<span style="font-size: 1.55rem; font-weight: 500; line-height: 1">+</span>
+											{:else}
+												<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+													<path
+														d="M8 2.8v10.4M2.8 8h10.4"
+														stroke="currentColor"
+														stroke-width="1.8"
+														stroke-linecap="round"
+													/>
+												</svg>
+											{/if}
+										{:else}
+											{item.buttonText}
+										{/if}
+									</MetaballButton>
+								</div>
+							</div>
+						{/each}
+					</div>
 				{:else if mode === 'reveal'}
 					{#key revealKey}
 						<FluidReveal
@@ -917,9 +1077,12 @@
 							{colorful}
 							{splatOnHover}
 							{transparent}
-							{revealCoverColor}
-							{revealFringeColor}
-							{revealAccentColor}
+							revealCoverImageUrl={revealCoverMode === 'texture' ? revealCoverImage : null}
+							{revealCoverFit}
+							{revealCoverScale}
+							revealCoverColor={revealCoverMode === 'texture' ? revealTextureFallbackColor : revealCoverColor}
+							revealFringeColor={revealCoverMode === 'solid' ? revealFringeColor : null}
+							revealAccentColor={revealCoverMode === 'solid' ? revealAccentColor : null}
 							containerShape={containerType !== 'none' ? containerShape : undefined}
 							{glass}
 						>
@@ -1058,7 +1221,95 @@
 		</div>
 
 		<aside class="panel" aria-label="Playground controls">
-			{#if mode === 'flow'}
+			{#if mode === 'buttons' && !presetView}
+				<div class="knob-group">
+					<div class="knob-group-title">Metaball Button</div>
+					<label class="knob-row">
+						<span class="knob-label">material</span>
+						<select bind:value={mbMaterial} class="select">
+							{#each METABALL_MATERIAL_LIST as m (m)}
+								<option value={m}>{METABALL_MATERIALS[m].label}</option>
+							{/each}
+						</select>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">cursorMode</span>
+						<select bind:value={mbCursorMode} class="select">
+							<option value="attract">attract</option>
+							<option value="repel">repel</option>
+						</select>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">shape</span>
+						<select bind:value={mbShape} class="select">
+							{#each METABALL_SHAPE_LIST as s (s)}
+								<option value={s}>{s}</option>
+							{/each}
+						</select>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">size</span>
+						<select bind:value={mbSize} class="select">
+							<option value="sm">sm</option>
+							<option value="md">md</option>
+							<option value="lg">lg</option>
+						</select>
+					</label>
+					<label class="color-row">
+						<span class="knob-label">accent</span>
+						<input
+							type="color"
+							class="color-picker"
+							bind:value={mbAccent}
+							aria-label="Pick button accent tint"
+						/>
+						<input
+							type="text"
+							class="text-input color-text"
+							bind:value={mbAccent}
+							maxlength="7"
+							spellcheck="false"
+							aria-label="Button accent hex"
+						/>
+					</label>
+				</div>
+
+				<div class="knob-group">
+					<div class="knob-group-title">Capillary &amp; Pinch-Off Physics</div>
+					<label class="knob-row">
+						<span class="knob-label">stiffness</span>
+						<input type="range" min="0.4" max="2.0" step="0.05" bind:value={mbStiffness} />
+						<span class="knob-value">{mbStiffness.toFixed(2)}×</span>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">damping</span>
+						<input type="range" min="0.35" max="2.4" step="0.05" bind:value={mbDamping} />
+						<span class="knob-value">{mbDamping.toFixed(2)}×</span>
+					</label>
+					<label class="knob-row">
+						<span class="knob-label">pull</span>
+						<input type="range" min="0" max="1.6" step="0.05" bind:value={mbPull} />
+						<span class="knob-value">{mbPull.toFixed(2)}×</span>
+					</label>
+					<div class="toggle-grid">
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={mbPinchOff} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>pinchOff</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={mbGravity} disabled={!mbPinchOff} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>gravity</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={mbEscapeBounds} disabled={!mbPinchOff} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>escapeBounds</span>
+						</label>
+					</div>
+				</div>
+			{:else if mode === 'flow'}
 				<div class="knob-group">
 					<div class="knob-group-title">Flow Scene</div>
 					<label class="knob-row">
@@ -1228,6 +1479,28 @@
 				{#if mode === 'reveal'}
 					<div class="knob-group">
 						<div class="knob-group-title">Reveal</div>
+						<label class="knob-row">
+							<span class="knob-label">cover</span>
+							<select bind:value={revealCoverMode} onchange={markCustom} class="select">
+								<option value="texture">damask texture</option>
+								<option value="solid">solid color</option>
+							</select>
+						</label>
+						{#if revealCoverMode === 'texture'}
+							<label class="knob-row">
+								<span class="knob-label">fit</span>
+								<select bind:value={revealCoverFit} onchange={markCustom} class="select">
+									<option value="tile">tile</option>
+									<option value="cover">cover</option>
+									<option value="contain">contain</option>
+								</select>
+							</label>
+							<label class="knob-row">
+								<span class="knob-label">scale</span>
+								<input type="range" min="0.25" max="2" step="0.05" bind:value={revealCoverScale} oninput={markCustom} />
+								<span class="knob-value">{revealCoverScale.toFixed(2)}</span>
+							</label>
+						{/if}
 						<label class="knob-row">
 							<span class="knob-label">sensitivity</span>
 							<input type="range" min="0" max="1" step="0.01" bind:value={revealSensitivity} oninput={markCustom} />
@@ -1519,11 +1792,83 @@
 		overflow: hidden;
 		min-width: 0;
 	}
+	.stage-card.stage-buttons {
+		overflow: visible;
+	}
 	.stage-canvas {
 		position: relative;
 		width: 100%;
 		height: 520px;
 		min-width: 0;
+	}
+	.stage-canvas.stage-canvas-buttons {
+		height: auto;
+		min-height: 520px;
+		display: flex;
+	}
+	.pg-btn-stage {
+		flex: 1;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1px;
+		background: var(--hairline);
+		border-radius: 13px;
+	}
+	.pg-btn-cell {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		background-color: var(--card);
+		background-image:
+			linear-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px),
+			linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
+		background-size: 24px 24px;
+	}
+	.pg-btn-cell:nth-child(1) {
+		border-top-left-radius: 13px;
+	}
+	.pg-btn-cell:nth-child(2) {
+		border-top-right-radius: 13px;
+	}
+	.pg-btn-cell:nth-child(3) {
+		border-bottom-left-radius: 13px;
+	}
+	.pg-btn-cell:nth-child(4) {
+		border-bottom-right-radius: 13px;
+	}
+	.pg-btn-cell:hover,
+	.pg-btn-cell:focus-within {
+		z-index: 4;
+	}
+	.pg-btn-cell-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 12px 14px 0;
+	}
+	.pg-btn-cell-name {
+		font-size: 12.5px;
+		font-weight: 650;
+		color: var(--ink);
+	}
+	.pg-btn-cell-cap {
+		font-size: 11.5px;
+		color: var(--ink-soft);
+	}
+	.pg-btn-cell-pad {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 210px;
+		padding: 36px 24px;
+		overflow: visible;
+	}
+	@media (max-width: 640px) {
+		.pg-btn-stage {
+			grid-template-columns: 1fr;
+		}
 	}
 	.reveal-content {
 		display: block;

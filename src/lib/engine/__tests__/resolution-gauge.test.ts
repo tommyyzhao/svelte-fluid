@@ -29,5 +29,8 @@ describe('resolution gauge helpers', () => {
 		expect(curlScale(curl, nRef, nRef, nRef)).toBe(curl);
 		expect(curlScale(curl, 192, 192, nRef)).toBeCloseTo(curl * (nRef / 192), 6);
 		expect(curlScale(curl, 512, 384, nRef)).toBeCloseTo(curl * (nRef / 384), 12);
+		// Coarse grids must never amplify curl above reference gain (prevents explicit blow-up).
+		expect(curlScale(30, 68, 24, nRef)).toBe(30);
+		expect(curlScale(30, 144, 48, nRef)).toBe(30);
 	});
 });

@@ -12,7 +12,7 @@ const pages = import.meta.glob<{ default: Component }>(['./docs/**/+page.svelte'
 const EXPECTED: Record<string, number> = {
 	'./docs/+page.svelte': 5,
 	'./docs/api/+page.svelte': 18,
-	'./docs/components/+page.svelte': 15,
+	'./docs/components/+page.svelte': 16,
 	'./docs/configuration/+page.svelte': 0,
 	'./docs/presets/+page.svelte': 1,
 	'./docs/recipes/splash-cursor/+page.svelte': 2,

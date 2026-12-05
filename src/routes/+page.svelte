@@ -26,6 +26,7 @@
 	import Card from './components/Card.svelte';
 	import CopyButton from './components/CopyButton.svelte';
 	import IconAction from './components/IconAction.svelte';
+	import MetaballButtonLab from './components/MetaballButtonLab.svelte';
 	import Playground from './components/Playground.svelte';
 	import SiteNav from './components/SiteNav.svelte';
 	import {
@@ -42,6 +43,7 @@
 	// ---- Theme (Paper Glass warm palette default) ----
 	let themeId = $state(DEFAULT_THEME_ID);
 	const theme = $derived(themeById(themeId));
+	const themeTone = $derived<'light' | 'dark'>(theme.group === 'Light' ? 'light' : 'dark');
 	const paperColor = $derived(hexToRgb255(theme.paper));
 	const cardColor = $derived(hexToRgb255(theme.card));
 	const revealCoverColor = $derived(hexToRgb01(theme.card));
@@ -96,6 +98,15 @@
 				openRegistryPreset: (id: string, scroll?: boolean) => void;
 				openFlowScene: (scene: 'TeslaValve' | 'GasFlare' | 'Venturi' | 'Karman' | 'CustomFlow', scroll?: boolean) => void;
 				openDistortion: (field: 'pressure' | 'acceleration' | 'velocity', scroll?: boolean) => void;
+				openButtons: (
+					opts?: {
+						material?: 'mercury' | 'water' | 'jelly' | 'honey';
+						cursorMode?: 'attract' | 'repel';
+						shape?: 'pill' | 'circle' | 'squircle' | 'rounded';
+						accent?: string;
+					},
+					scroll?: boolean
+				) => void;
 		  }
 		| undefined
 	>(undefined);
@@ -105,7 +116,8 @@
 	const SNIPPETS = {
 		fluidButtons: `${S_OPEN}\n\timport { FluidButton } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidButton variant="primary" motion="ambient">Get started</FluidButton>\n<FluidButton variant="frosted" shape="squircle">Frosted glass</FluidButton>\n<FluidButton variant="obsidian" palette="copper">Obsidian</FluidButton>\n<FluidButton variant="prismatic" shape="squircle">Prismatic</FluidButton>`,
 		stickyFluid: `${S_OPEN}\n\timport { FluidStick } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidStick\n\ttext="FLUID"\n\tfont="900 110px Geist, Inter, sans-serif"\n\tautoAnimateDuration={4}\n\tdensityDissipation={0.96}\n\tsplatRadius={0.18}\n\tbloom={false}\n/>`,
-		revealAuto: `${S_OPEN}\n\timport { FluidReveal } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidReveal autoAnimate autoAnimateSpeed={0.8} fadeBack={false} revealSensitivity={0.15}>\n\t<img src="/bosch-garden.jpg" alt="" />\n</FluidReveal>`,
+		revealCrisp: `${S_OPEN}\n\timport { FluidReveal } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidReveal revealCurve={0.9} velocityDissipation={0.95} pressureIterations={10} fadeBack>\n\t<img src="/bosch-garden.jpg" alt="" />\n</FluidReveal>`,
+		revealTexture: `${S_OPEN}\n\timport { FluidReveal } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidReveal\n\trevealCoverImageUrl="/reveal-damask.svg"\n\trevealCoverFit="tile"\n\trevealCoverScale={0.65}\n\trevealCurve={1.1}\n\tfadeBack\n\trevealSensitivity={0.15}\n>\n\t<img src="/bosch-garden.jpg" alt="" />\n</FluidReveal>`,
 		distortPressure: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="pressure" distortionPower={0.3} intensity={20} />`,
 		distortAcceleration: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="acceleration" distortionPower={0.3} intensity={20} />`,
 		distortVelocity: `${S_OPEN}\n\timport { FluidDistortion } from 'svelte-fluid';\n${S_CLOSE}\n\n<FluidDistortion src="/bosch-garden.jpg" distortionField="velocity" distortionPower={0.3} intensity={20} />`
@@ -124,7 +136,7 @@
 </svelte:head>
 
 <FluidBackground
-	exclude=".nav, .card, .button-showcase, .stage-card, .panel, .footer"
+	exclude=".nav, .card, .button-showcase, .mb-lab, .stage-card, .panel, .footer"
 	excludeRadius={20}
 	excludePad={6}
 	maxPixelRatio={1}
@@ -355,8 +367,8 @@
 		<!-- LIQUID GLASS BUTTONS -->
 		<section class="section">
 			<header class="section-head">
-				<h2>Liquid glass buttons</h2>
-				<p><code>&lt;FluidButton&gt;</code></p>
+				<h2>Liquid Glass buttons that actually have Liquid</h2>
+				<p><code>&lt;FluidButton&gt;</code> &amp; <code>&lt;MetaballButton&gt;</code></p>
 			</header>
 			<div class="button-showcase">
 				<div class="button-showcase-stage">
@@ -400,6 +412,8 @@
 					</div>
 				{/if}
 			</div>
+
+			<MetaballButtonLab {themeTone} onCustomize={(opts) => playground?.openButtons(opts, true)} />
 		</section>
 
 		<!-- STICKY & REVEAL -->
@@ -407,7 +421,7 @@
 			<header class="section-head">
 				<h2>Sticky &amp; reveal</h2>
 			</header>
-			<div class="grid grid-2">
+			<div class="grid grid-3">
 				<Card
 					title="FluidStick"
 					snippet={SNIPPETS.stickyFluid}
@@ -431,20 +445,41 @@
 				</Card>
 				<Card
 					title="FluidReveal"
-					snippet={SNIPPETS.revealAuto}
+					blurb="Crisp interactive cover that slowly regenerates."
+					snippet={SNIPPETS.revealCrisp}
 					height={250}
 					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
 				>
 					<FluidReveal
 						maxPixelRatio={1.5}
-						autoAnimate={stickyAutoAnimate}
-						autoAnimateSpeed={0.8}
-						fadeBack={false}
+						fadeBack={true}
+						revealCurve={0.9}
 						velocityDissipation={0.95}
-						revealSensitivity={0.15}
+						pressureIterations={10}
 						{revealCoverColor}
 						{revealFringeColor}
 						{revealAccentColor}
+					>
+						<img class="reveal-content" src="{base}/bosch-garden.jpg" alt="The Garden of Earthly Delights, Hieronymus Bosch" />
+					</FluidReveal>
+				</Card>
+				<Card
+					title="FluidReveal · cover texture"
+					blurb="Custom cover image scratched open cleanly."
+					snippet={SNIPPETS.revealTexture}
+					height={250}
+					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
+				>
+					<FluidReveal
+						maxPixelRatio={1.5}
+						revealCoverImageUrl="{base}/reveal-damask.svg"
+						revealCoverFit="tile"
+						revealCoverScale={0.65}
+						revealCoverColor={{ r: 0.075, g: 0.16, b: 0.155 }}
+						revealCurve={1.1}
+						fadeBack={true}
+						velocityDissipation={0.95}
+						revealSensitivity={0.15}
 					>
 						<img class="reveal-content" src="{base}/bosch-garden.jpg" alt="The Garden of Earthly Delights, Hieronymus Bosch" />
 					</FluidReveal>
@@ -527,6 +562,7 @@
 			{revealFringeColor}
 			{revealAccentColor}
 			{stickyAutoAnimate}
+			{themeTone}
 		/>
 
 		<footer class="footer">
