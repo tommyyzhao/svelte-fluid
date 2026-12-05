@@ -158,7 +158,7 @@ export interface FluidBackgroundProps
 	exclude?: string;
 	/** Border radius of exclusion zones in CSS px. Default 16. */
 	excludeRadius?: number;
-	/** Padding around exclusion zones in CSS px. Default 4. */
+	/** Padding around exclusion zones in CSS px. Default 0. */
 	excludePad?: number;
 	/** Class applied to the outer wrapper div. */
 	class?: string;
@@ -898,10 +898,24 @@ export interface MetaballButtonProps extends Omit<HTMLButtonAttributes, 'childre
 	/** Enable Plateau-Rayleigh neck pinch-off and capillary recoil when pulling past breakup. Default `true`. */
 	pinchOff?: boolean;
 	/**
+	 * Enable material-aware rim splatter when the cursor slashes across the button
+	 * faster than `pinchSpeedThreshold` (requires `pinchOff: true`). Water and
+	 * mercury shed fine micro-droplets; jelly wobbles elastically; honey resists
+	 * atomization. Default `true`.
+	 */
+	splatter?: boolean;
+	/**
+	 * Pointer speed boundary (CSS px/s) separating slow, deliberate meniscus draws
+	 * (which grow a full pinched bead + neck satellites) from high-speed slashes
+	 * (which skip big-bead pinch-off and shed rim splatter instead). Default `520`.
+	 */
+	pinchSpeedThreshold?: number;
+	/**
 	 * Gravitational acceleration on pinched-off droplets competing with cursor
 	 * magnetic attraction. `false` / `0` disables gravity (default); `true` applies
-	 * realistic downward gravity; a finite number scales downward gravity; `{ x, y }`
-	 * supplies a custom DOM acceleration vector in CSS px/s² (`y > 0` is down).
+	 * smooth downward gravity (~0.19g at 96 CSS PPI for legible arcing falls);
+	 * a finite number scales downward gravity; `{ x, y }` supplies a custom
+	 * DOM acceleration vector in CSS px/s² (`y > 0` is down).
 	 */
 	gravity?: boolean | number | Vec2;
 	/**

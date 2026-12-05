@@ -52,7 +52,8 @@
 		revealFringeColor,
 		revealAccentColor,
 		stickyAutoAnimate,
-		themeTone = 'light'
+		themeTone = 'light',
+		standalone = false
 	}: {
 		paperColor: RGB;
 		cardColor: RGB;
@@ -61,6 +62,7 @@
 		revealAccentColor: RGB;
 		stickyAutoAnimate: boolean;
 		themeTone?: MetaballTone;
+		standalone?: boolean;
 	} = $props();
 
 	export type PlaygroundMode = 'fluid' | 'flow' | 'reveal' | 'sticky' | 'distortion' | 'buttons';
@@ -118,17 +120,19 @@
 	let distortionField = $state<'pressure' | 'acceleration' | 'velocity'>('pressure');
 
 	// Metaball Button Lab controls (full physics & tuning inside Playground 'buttons' tab)
-	const BUTTON_LAB_LOOKS: Array<{ id: MetaballLook; label: string; buttonText: string; caption: string }> = [
-		{ id: 'glass', label: 'Glass', buttonText: 'Liquid Glass', caption: 'Snell bezel & dispersion' },
-		{ id: 'mercury', label: 'Mercury', buttonText: 'Chrome', caption: 'Imprinted liquid mirror' },
-		{ id: 'gel', label: 'Gel', buttonText: 'Tinted Gel', caption: 'Beer–Lambert caustic' },
-		{ id: 'fluid', label: 'Fluid', buttonText: 'Fluid Core', caption: 'Live Navier–Stokes core' }
+	const BUTTON_LAB_LOOKS: Array<{ id: MetaballLook; label: string; buttonText: string }> = [
+		{ id: 'glass', label: 'Glass', buttonText: 'Liquid Glass' },
+		{ id: 'mercury', label: 'Mercury', buttonText: 'Chrome' },
+		{ id: 'gel', label: 'Gel', buttonText: 'Tinted Gel' },
+		{ id: 'fluid', label: 'Fluid', buttonText: 'Fluid Core' }
 	];
 	let mbMaterial = $state<MetaballMaterial>('water');
 	let mbCursorMode = $state<MetaballCursorMode>('attract');
 	let mbShape = $state<MetaballShape>('circle');
 	let mbSize = $state<MetaballButtonSize>('md');
 	let mbPinchOff = $state(true);
+	let mbSplatter = $state(true);
+	let mbPinchSpeed = $state(520);
 	let mbGravity = $state(true);
 	let mbEscapeBounds = $state(true);
 	let mbStiffness = $state(1.0);
@@ -604,6 +608,8 @@
 			cursorMode?: MetaballCursorMode;
 			shape?: MetaballShape;
 			accent?: string;
+			pinchOff?: boolean;
+			gravity?: boolean;
 		},
 		scroll = true
 	) {
@@ -615,6 +621,8 @@
 		if (opts?.cursorMode) mbCursorMode = opts.cursorMode;
 		if (opts?.shape) mbShape = opts.shape;
 		if (opts?.accent) mbAccent = opts.accent;
+		if (opts?.pinchOff !== undefined) mbPinchOff = opts.pinchOff;
+		if (opts?.gravity !== undefined) mbGravity = opts.gravity;
 		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
 	}
 
@@ -624,6 +632,8 @@
 		mbShape = 'circle';
 		mbSize = 'md';
 		mbPinchOff = true;
+		mbSplatter = true;
+		mbPinchSpeed = 520;
 		mbGravity = true;
 		mbEscapeBounds = true;
 		mbStiffness = 1.0;
@@ -632,17 +642,63 @@
 		mbAccent = '#2484f5';
 	}
 
-	// Deep link: `/?preset=<id>#playground`
+	// Deep links: `/playground?preset=<id>`, `/playground?mode=buttons`, `/playground?mode=flow&scene=TeslaValve`,
+	// `/playground?mode=distortion&field=pressure`, `/playground?mode=reveal|sticky`, `/playground?quick=Glass&container=circle`
 	let deepLinkHandled = false;
 	$effect(() => {
 		if (deepLinkHandled || typeof window === 'undefined') return;
 		deepLinkHandled = true;
-		const param = new URLSearchParams(window.location.search).get('preset');
+		const params = new URLSearchParams(window.location.search);
+
+		const presetParam = params.get('preset');
 		const id = parsePresetParam(
-			param,
+			presetParam,
 			REGISTRY_PRESETS.map((p) => p.id)
 		);
-		if (id) openRegistryPreset(id, true);
+		if (id) {
+			openRegistryPreset(id, !standalone);
+			return;
+		}
+
+		const quickParam = params.get('quick');
+		if (quickParam && quickParam in QUICK_PRESETS) {
+			const containerParam = params.get('container');
+			const container: ContainerChoice | undefined =
+				containerParam === 'none' ||
+				containerParam === 'circle' ||
+				containerParam === 'roundedRect' ||
+				containerParam === 'frame' ||
+				containerParam === 'annulus'
+					? containerParam
+					: undefined;
+			applyQuickPreset(quickParam, container, !standalone);
+			return;
+		}
+
+		const modeParam = params.get('mode');
+		if (modeParam === 'buttons') {
+			openButtons(undefined, !standalone);
+		} else if (modeParam === 'flow') {
+			const sceneParam = params.get('scene');
+			const scene: FlowScene =
+				sceneParam === 'TeslaValve' ||
+				sceneParam === 'GasFlare' ||
+				sceneParam === 'Venturi' ||
+				sceneParam === 'Karman' ||
+				sceneParam === 'CustomFlow'
+					? sceneParam
+					: 'TeslaValve';
+			openFlowScene(scene, !standalone);
+		} else if (modeParam === 'distortion') {
+			const fieldParam = params.get('field');
+			const field: 'pressure' | 'acceleration' | 'velocity' =
+				fieldParam === 'acceleration' || fieldParam === 'velocity' ? fieldParam : 'pressure';
+			openDistortion(field, !standalone);
+		} else if (modeParam === 'reveal') {
+			applyQuickPreset('Reveal', undefined, !standalone);
+		} else if (modeParam === 'sticky') {
+			applyQuickPreset('Sticky', undefined, !standalone);
+		}
 	});
 
 	const MODE_PRESET: Record<PlaygroundMode, string> = {
@@ -796,6 +852,8 @@
 			if (mbShape !== 'pill') extra.push(`shape="${mbShape}"`);
 			if (mbSize !== 'md') extra.push(`size="${mbSize}"`);
 			if (!mbPinchOff) extra.push('pinchOff={false}');
+			if (!mbSplatter && mbPinchOff) extra.push('splatter={false}');
+			if (mbPinchOff && Math.abs(mbPinchSpeed - 520) > 1) extra.push(`pinchSpeedThreshold={${mbPinchSpeed}}`);
 			if (mbGravity && mbPinchOff) extra.push('gravity');
 			if (!mbEscapeBounds) extra.push('escapeBounds={false}');
 			if (Math.abs(mbStiffness - 1) > 0.01) extra.push(`stiffness={${mbStiffness.toFixed(2)}}`);
@@ -913,7 +971,11 @@
 
 <section class="section playground-section" id="playground">
 	<header class="section-head">
-		<h2>Playground</h2>
+		{#if standalone}
+			<h1>Playground</h1>
+		{:else}
+			<h2>Playground</h2>
+		{/if}
 	</header>
 
 	<div class="toolbar">
@@ -1017,7 +1079,6 @@
 							<div class="pg-btn-cell">
 								<div class="pg-btn-cell-head">
 									<span class="pg-btn-cell-name">{item.label}</span>
-									<span class="pg-btn-cell-cap">{item.caption}</span>
 								</div>
 								<div class="pg-btn-cell-pad">
 									<MetaballButton
@@ -1028,6 +1089,8 @@
 										size={mbSize}
 										tone={themeTone}
 										pinchOff={mbPinchOff}
+										splatter={mbSplatter}
+										pinchSpeedThreshold={mbPinchSpeed}
 										gravity={mbGravity}
 										escapeBounds={mbEscapeBounds}
 										accent={item.id === 'gel' || item.id === 'glass' ? mbAccent : undefined}
@@ -1291,11 +1354,21 @@
 						<input type="range" min="0" max="1.6" step="0.05" bind:value={mbPull} />
 						<span class="knob-value">{mbPull.toFixed(2)}×</span>
 					</label>
+					<label class="knob-row">
+						<span class="knob-label">pinchSpeed</span>
+						<input type="range" min="200" max="1200" step="20" bind:value={mbPinchSpeed} disabled={!mbPinchOff} />
+						<span class="knob-value">{mbPinchSpeed}</span>
+					</label>
 					<div class="toggle-grid">
 						<label class="toggle-row">
 							<input type="checkbox" bind:checked={mbPinchOff} />
 							<span class="toggle-pill" aria-hidden="true"></span>
 							<span>pinchOff</span>
+						</label>
+						<label class="toggle-row">
+							<input type="checkbox" bind:checked={mbSplatter} disabled={!mbPinchOff} />
+							<span class="toggle-pill" aria-hidden="true"></span>
+							<span>splatter</span>
 						</label>
 						<label class="toggle-row">
 							<input type="checkbox" bind:checked={mbGravity} disabled={!mbPinchOff} />
@@ -1664,6 +1737,7 @@
 		flex-direction: column;
 		gap: 4px;
 	}
+	.section-head h1,
 	.section-head h2 {
 		margin: 0;
 		font-size: clamp(22px, 2.4vw, 28px);
@@ -1851,10 +1925,6 @@
 		font-size: 12.5px;
 		font-weight: 650;
 		color: var(--ink);
-	}
-	.pg-btn-cell-cap {
-		font-size: 11.5px;
-		color: var(--ink-soft);
 	}
 	.pg-btn-cell-pad {
 		flex: 1;

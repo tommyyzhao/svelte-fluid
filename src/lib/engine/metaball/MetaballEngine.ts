@@ -18,15 +18,21 @@ import type {
 	RGB,
 	Vec2
 } from '../engine-types.js';
-import { subscribeFrame } from '../frame-scheduler.js';
+import { createFrameGate, subscribeFrame } from '../frame-scheduler.js';
 import { trackFps, untrackFps } from '../fps-debug.js';
 import { acquireGlHost, releaseGlHost } from '../gl-host.js';
 import type { GlHost, GlHostInstance } from '../gl-host.js';
+import { createLinearClampTexture, type ProgramWrap } from '../gl-utils.js';
 import { notifyHost } from '../notify-host.js';
 import { canvasPixelSize } from '../resolution.js';
-import { MetaballPhysics } from './physics.js';
+import {
+	DEFAULT_PINCH_SPEED_THRESHOLD,
+	METABALL_LOOK_ID,
+	MetaballPhysics,
+	type MetaballPhysicsSnapshot
+} from './physics.js';
 import { MetaballDropletPortal } from './portal.js';
-import { METABALL_FS, METABALL_VS } from './shaders.js';
+import { DROPLET_INSTANCED_FS, DROPLET_INSTANCED_VS, METABALL_FS, METABALL_VS } from './shaders.js';
 
 interface ResolvedConfig {
 	material: MetaballMaterial;
@@ -35,6 +41,8 @@ interface ResolvedConfig {
 	shape: MetaballShape;
 	tone: MetaballTone;
 	pinchOff: boolean;
+	splatter: boolean;
+	pinchSpeedThreshold: number;
 	gravity: boolean | number | Vec2;
 	escapeBounds: boolean;
 	accent: RGB;
@@ -60,13 +68,6 @@ const SHAPE_ID: Record<MetaballShape, number> = {
 	circle: 1,
 	squircle: 2,
 	rounded: 3
-};
-
-const LOOK_ID: Record<MetaballLook, number> = {
-	glass: 0,
-	mercury: 1,
-	gel: 2,
-	fluid: 3
 };
 
 function rectEqual(a: MetaballRect, b: MetaballRect): boolean {
@@ -121,9 +122,14 @@ export class MetaballEngine {
 	private fluidSource: HTMLCanvasElement | null = null;
 	private fluidTexture: WebGLTexture | null = null;
 	private fluidLive = false;
+	private readonly fluidIdleGate = createFrameGate(30);
 	private textReliefSource: HTMLCanvasElement | null = null;
 	private textReliefTexture: WebGLTexture | null = null;
 	private textReliefDirty = false;
+	private programWrap: ProgramWrap | null = null;
+	private hasCanvasOrigin = false;
+	private canvasOriginX = 0;
+	private canvasOriginY = 0;
 	private fps = null as ReturnType<typeof trackFps>;
 
 	// Reusable uniform buffers (zero per-frame heap churn).
@@ -143,6 +149,8 @@ export class MetaballEngine {
 			shape: cfg.shape ?? 'pill',
 			tone: cfg.tone ?? 'light',
 			pinchOff: cfg.pinchOff ?? true,
+			splatter: cfg.splatter ?? true,
+			pinchSpeedThreshold: cfg.pinchSpeedThreshold ?? DEFAULT_PINCH_SPEED_THRESHOLD,
 			gravity: cfg.gravity ?? false,
 			escapeBounds: cfg.escapeBounds ?? true,
 			accent: cfg.accent ? { ...cfg.accent } : { ...DEFAULT_ACCENT[look] },
@@ -165,6 +173,14 @@ export class MetaballEngine {
 			onContextRestored: () => this.handleContextRestored()
 		};
 		this.host = acquireGlHost(this.hostAdapter);
+		// Pre-warm the instanced droplet portal shader on the shared host cache so the first slash never hitches.
+		if (this.config.escapeBounds && this.config.pinchOff) {
+			try {
+				this.host.program('metaball-droplet-instanced', DROPLET_INSTANCED_VS, DROPLET_INSTANCED_FS);
+			} catch {
+				// Non-fatal: portal compiles lazily if needed.
+			}
+		}
 		this.fps = trackFps(this.canvas);
 		this.invalidate();
 	}
@@ -186,7 +202,7 @@ export class MetaballEngine {
 
 	/** Number of Plateau-Rayleigh pinch-offs triggered since construction. */
 	get pinchCount(): number {
-		return this.physics.snapshot().pinchCount;
+		return this.physics.getPinchCount();
 	}
 
 	/** True while a pinched-off satellite droplet still has remaining mass in flight. */
@@ -225,6 +241,14 @@ export class MetaballEngine {
 		}
 		if (patch.pinchOff !== undefined && patch.pinchOff !== prev.pinchOff) {
 			prev.pinchOff = patch.pinchOff;
+			changed = true;
+		}
+		if (patch.splatter !== undefined && patch.splatter !== prev.splatter) {
+			prev.splatter = patch.splatter;
+			changed = true;
+		}
+		if (patch.pinchSpeedThreshold !== undefined && patch.pinchSpeedThreshold !== prev.pinchSpeedThreshold) {
+			prev.pinchSpeedThreshold = patch.pinchSpeedThreshold;
 			changed = true;
 		}
 		if (patch.gravity !== undefined && !gravityEqual(patch.gravity, prev.gravity)) {
@@ -306,11 +330,38 @@ export class MetaballEngine {
 	}
 
 	/** Update pointer coordinates in DOM CSS px relative to the canvas's top-left corner. */
-	setPointer(domX: number, domY: number): void {
+	setPointer(domX: number, domY: number, timestampMs?: number): void {
 		if (this.disposed || this.failed) return;
 		const { cx, cy } = this.domToBody(domX, domY);
-		this.physics.setPointer(cx, cy);
-		this.invalidate();
+		const wasSettled = this.physics.isSettled;
+		this.physics.setPointer(cx, cy, timestampMs);
+		if (!wasSettled || !this.physics.isSettled) {
+			this.invalidate();
+		}
+	}
+
+	/**
+	 * Update both canvas-relative and viewport pointer coordinates in one call,
+	 * caching the canvas viewport origin (`clientX - domX`) so droplet spawns inside
+	 * rAF never force synchronous layout via `getBoundingClientRect()`.
+	 */
+	setPointerWithViewport(
+		domX: number,
+		domY: number,
+		clientX: number,
+		clientY: number,
+		timestampMs?: number
+	): void {
+		if (this.disposed || this.failed) return;
+		if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+			this.portal.setPointer(clientX, clientY);
+			if (Number.isFinite(domX) && Number.isFinite(domY)) {
+				this.canvasOriginX = clientX - domX;
+				this.canvasOriginY = clientY - domY;
+				this.hasCanvasOrigin = true;
+			}
+		}
+		this.setPointer(domX, domY, timestampMs);
 	}
 
 	/** Update live viewport pointer coordinates (DOM CSS px) for floating escaped droplets. */
@@ -368,7 +419,7 @@ export class MetaballEngine {
 
 	/** Current clamped DOM label transform (x right, y down). */
 	getLabelTransform(): MetaballLabelTransform {
-		return this.physics.snapshot().label;
+		return { ...this.physics.readRenderState().label };
 	}
 
 	/**
@@ -393,7 +444,7 @@ export class MetaballEngine {
 		const h = Math.max(1, this.canvas.height);
 		const data = new Uint8Array(w * h * 4);
 		this.host?.run(this.hostAdapter, (gl) => {
-			this.draw(gl);
+			this.draw(gl, this.physics.readRenderState());
 			gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
 		});
 		return { width: w, height: h, data };
@@ -433,6 +484,8 @@ export class MetaballEngine {
 				cursorMode: this.config.cursorMode,
 				shape: this.config.shape,
 				pinchOff: this.config.pinchOff,
+				splatter: this.config.splatter,
+				pinchSpeedThreshold: this.config.pinchSpeedThreshold,
 				gravity: this.config.gravity,
 				radius: this.config.radius,
 				stiffness: this.config.stiffness,
@@ -480,9 +533,26 @@ export class MetaballEngine {
 	private stop(): void {
 		this.unsubscribe?.();
 		this.unsubscribe = null;
+		this.fluidIdleGate.reset();
 	}
 
 	private onFrame = (now: number): void => {
+		// When the droplet body is completely settled and only mirroring an idle fluid
+		// core texture, pace texImage2D + present to 30 Hz so resting buttons stay cheap.
+		const idleFluidOnly =
+			this.physics.isSettled &&
+			!this.dirty &&
+			this.config.look === 'fluid' &&
+			this.fluidLive &&
+			!this.config.reducedMotion;
+		if (idleFluidOnly) {
+			if (!this.fluidIdleGate.shouldSubmit(now, 30)) {
+				this.schedule();
+				return;
+			}
+		} else {
+			this.fluidIdleGate.reset();
+		}
 		const dt = this.lastNow ? Math.min((now - this.lastNow) / 1000, 1 / 20) : 1 / 60;
 		this.lastNow = now;
 		if (this.tick(dt, true) && this.host && !this.lost) {
@@ -502,19 +572,28 @@ export class MetaballEngine {
 		this.physics.setExternalBeadPortal(usePortal);
 		this.physics.step(dt);
 
-		const pinch = this.physics.consumePinchOff();
-		if (pinch) {
-			if (usePortal) {
+		const spawns = this.physics.consumeDropletSpawns();
+		if (usePortal && spawns.length > 0) {
+			let cLeft = this.canvasOriginX;
+			let cTop = this.canvasOriginY;
+			if (!this.hasCanvasOrigin) {
 				const cRect = this.canvas.getBoundingClientRect();
-				const { rect } = this.config;
-				const vx = cRect.left + rect.x + rect.width * 0.5 + pinch.x;
-				const vy = cRect.top + rect.y + rect.height * 0.5 - pinch.y;
+				cLeft = cRect.left;
+				cTop = cRect.top;
+			}
+			const { rect } = this.config;
+			const originX = cLeft + rect.x + rect.width * 0.5;
+			const originY = cTop + rect.y + rect.height * 0.5;
+			for (const drop of spawns) {
 				this.portal.spawn({
-					x: vx,
-					y: vy,
-					vx: pinch.vx,
-					vy: -pinch.vy, // flip GL y-up velocity to DOM y-down
-					radius: pinch.radius,
+					x: originX + drop.x,
+					y: originY - drop.y,
+					vx: drop.vx,
+					vy: -drop.vy, // flip GL y-up velocity to DOM y-down
+					radius: drop.radius,
+					lifetime: drop.lifetime,
+					magneticScale: drop.magneticScale,
+					dragScale: drop.dragScale,
 					look: this.config.look,
 					material: this.config.material,
 					tone: this.config.tone,
@@ -524,10 +603,14 @@ export class MetaballEngine {
 					fluidSource: this.fluidSource
 				});
 			}
+		}
+
+		const pinch = this.physics.consumePinchOff();
+		if (pinch) {
 			notifyHost(this.options.onPinchOff, 'onPinchOff', { angle: pinch.angle, count: pinch.count });
 		}
 
-		const snap = this.physics.snapshot();
+		const snap = this.physics.readRenderState();
 		if (!labelEqual(snap.label, this.lastLabel)) {
 			this.lastLabel = { ...snap.label };
 			notifyHost(this.options.onLabelTransform, 'onLabelTransform', this.lastLabel);
@@ -535,7 +618,7 @@ export class MetaballEngine {
 
 		if (render) {
 			const ran = host.run(this.hostAdapter, (gl) => {
-				this.draw(gl);
+				this.draw(gl, snap);
 				if (this.fps) this.fps.s++;
 			});
 			if (!ran) return false;
@@ -545,12 +628,14 @@ export class MetaballEngine {
 		return render;
 	}
 
-	private draw(gl: WebGL2RenderingContext): void {
+	private draw(gl: WebGL2RenderingContext, snap: MetaballPhysicsSnapshot): void {
 		const host = this.host;
 		if (!host) return;
 
-		const prog = host.program('metaball', METABALL_VS, METABALL_FS);
-		const snap = this.physics.snapshot();
+		if (!this.programWrap) {
+			this.programWrap = host.program('metaball', METABALL_VS, METABALL_FS);
+		}
+		const prog = this.programWrap;
 		const geom = this.physics.getGeometry();
 		const { rect, shape, look, tone, accent, focus } = this.config;
 
@@ -567,10 +652,9 @@ export class MetaballEngine {
 		if (u.uBodyHalf) gl.uniform2f(u.uBodyHalf, geom.halfW, geom.halfH);
 		if (u.uBodyRadius) gl.uniform1f(u.uBodyRadius, geom.radius);
 		if (u.uMinorR) gl.uniform1f(u.uMinorR, Math.max(4, Math.min(geom.halfW, geom.halfH)));
-		if (u.uBodyEnabled) gl.uniform1f(u.uBodyEnabled, 1);
 		if (u.uDpr) gl.uniform1f(u.uDpr, this.dpr);
 		if (u.uShape) gl.uniform1i(u.uShape, SHAPE_ID[shape]);
-		if (u.uLook) gl.uniform1i(u.uLook, LOOK_ID[look]);
+		if (u.uLook) gl.uniform1i(u.uLook, METABALL_LOOK_ID[look]);
 		if (u.uTone) gl.uniform1f(u.uTone, tone === 'dark' ? 1 : 0);
 		if (u.uFocus) gl.uniform1f(u.uFocus, focus ? 1 : 0);
 
@@ -590,9 +674,12 @@ export class MetaballEngine {
 		if (u['uSatellites[0]']) gl.uniform4fv(u['uSatellites[0]'], this.satUniform);
 		else if (u.uSatellites) gl.uniform4fv(u.uSatellites, this.satUniform);
 
-		this.satVelUniform.fill(0);
-		this.satVelUniform[2] = snap.beadVelX;
-		this.satVelUniform[3] = snap.beadVelY;
+		for (let i = 0; i < 4; i++) {
+			const v = snap.satelliteVelocities[i];
+			const o = i * 2;
+			this.satVelUniform[o] = v.x;
+			this.satVelUniform[o + 1] = v.y;
+		}
 		if (u['uSatVel[0]']) gl.uniform2fv(u['uSatVel[0]'], this.satVelUniform);
 		else if (u.uSatVel) gl.uniform2fv(u.uSatVel, this.satVelUniform);
 
@@ -603,10 +690,10 @@ export class MetaballEngine {
 
 		let hasFluid = 0;
 		if (look === 'fluid' && this.fluidSource && this.fluidSource.width > 0 && this.fluidSource.height > 0) {
-			const tex = this.ensureFluidTexture(gl);
-			if (tex) {
+			if (!this.fluidTexture) this.fluidTexture = createLinearClampTexture(gl, 0);
+			if (this.fluidTexture) {
 				gl.activeTexture(gl.TEXTURE0);
-				gl.bindTexture(gl.TEXTURE_2D, tex);
+				gl.bindTexture(gl.TEXTURE_2D, this.fluidTexture);
 				try {
 					gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.fluidSource);
 					hasFluid = 1;
@@ -614,7 +701,6 @@ export class MetaballEngine {
 					// Source canvas may be transitioning; keep procedural fallback cleanly.
 					hasFluid = 0;
 				}
-				if (u.uFluidTex) gl.uniform1i(u.uFluidTex, 0);
 			}
 		}
 		if (u.uFluidTex) gl.uniform1i(u.uFluidTex, 0);
@@ -626,10 +712,10 @@ export class MetaballEngine {
 
 		let hasText = 0;
 		if (look === 'mercury' && this.textReliefSource && this.textReliefSource.width > 0 && this.textReliefSource.height > 0) {
-			const tex = this.ensureTextReliefTexture(gl);
-			if (tex) {
+			if (!this.textReliefTexture) this.textReliefTexture = createLinearClampTexture(gl, 1);
+			if (this.textReliefTexture) {
 				gl.activeTexture(gl.TEXTURE1);
-				gl.bindTexture(gl.TEXTURE_2D, tex);
+				gl.bindTexture(gl.TEXTURE_2D, this.textReliefTexture);
 				if (this.textReliefDirty) {
 					try {
 						gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.textReliefSource);
@@ -655,40 +741,12 @@ export class MetaballEngine {
 		host.blit(null, true);
 	}
 
-	private ensureTextReliefTexture(gl: WebGL2RenderingContext): WebGLTexture | null {
-		if (this.textReliefTexture) return this.textReliefTexture;
-		const tex = gl.createTexture();
-		if (!tex) return null;
-		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		this.textReliefTexture = tex;
-		return tex;
-	}
-
 	private freeTextReliefTexture(): void {
 		const gl = this.host?.gl;
 		if (this.textReliefTexture && gl && !this.lost && !gl.isContextLost()) {
 			gl.deleteTexture(this.textReliefTexture);
 		}
 		this.textReliefTexture = null;
-	}
-
-	private ensureFluidTexture(gl: WebGL2RenderingContext): WebGLTexture | null {
-		if (this.fluidTexture) return this.fluidTexture;
-		const tex = gl.createTexture();
-		if (!tex) return null;
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		this.fluidTexture = tex;
-		return tex;
 	}
 
 	private freeFluidTexture(): void {
@@ -702,6 +760,7 @@ export class MetaballEngine {
 	private handleContextLost(): void {
 		this.lost = true;
 		this.stop();
+		this.programWrap = null;
 		this.fluidTexture = null;
 		this.textReliefTexture = null;
 		this.textReliefDirty = Boolean(this.textReliefSource);

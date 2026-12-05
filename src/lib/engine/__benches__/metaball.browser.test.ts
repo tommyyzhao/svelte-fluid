@@ -168,6 +168,15 @@ describe('MetaballEngine (WebGL2)', () => {
 		const repelled = engine.readPixels();
 		expect(pixelAt(repelled.data, repelled.width, repelled.height, rimX, rimY)[3]).toBeLessThan(120);
 
+		// Hovering across the outer repelReach boundary must NEVER render a stray exterior blob at the cursor.
+		for (const dx of [24, 26, 27, 29, 32]) {
+			const px = RECT.x + RECT.width + dx;
+			engine.setPointer(px, rimY);
+			await engine.advance(2);
+			const frame = engine.readPixels();
+			expect(pixelAt(frame.data, frame.width, frame.height, px, rimY)[3], `stray blob at dx=${dx}`).toBeLessThan(20);
+		}
+
 		// Leave pointer, fire a click impulse, and verify settling returns to idle.
 		engine.leavePointer();
 		engine.impulse(RECT.x + 12, rimY, 1.0);
@@ -222,5 +231,50 @@ describe('MetaballEngine (WebGL2)', () => {
 		const afterPull = engine.readPixels();
 		const farProbe = pixelAt(afterPull.data, afterPull.width, afterPull.height, RECT.x + RECT.width + 38, midY);
 		expect(farProbe[3]).toBeLessThan(30);
+	});
+
+	it('renders instanced floating splatter and pinch-off satellites via MetaballDropletPortal without WebGL errors', async () => {
+		const errors: unknown[] = [];
+		const canvas = document.createElement('canvas');
+		canvas.width = CANVAS_W;
+		canvas.height = CANVAS_H;
+		canvas.style.cssText = 'position:fixed;top:80px;left:80px;width:240px;height:140px;';
+		document.body.appendChild(canvas);
+
+		const engine = new MetaballEngine({
+			canvas,
+			config: {
+				look: 'gel',
+				material: 'water',
+				cursorMode: 'attract',
+				pinchOff: true,
+				splatter: true,
+				gravity: true,
+				escapeBounds: true,
+				rect: RECT,
+				bleed: 44
+			},
+			onFrameError: (err) => errors.push(err)
+		});
+		engine.resize(CANVAS_W, CANVAS_H, 1);
+		engines.push(engine);
+
+		try {
+			const midY = RECT.y + RECT.height / 2;
+			// High-speed rim slash spawns instanced splatter droplets in the floating portal.
+			engine.setPointer(RECT.x + RECT.width - 10, midY, 0);
+			await engine.advance(1);
+			engine.setPointer(RECT.x + RECT.width + 26, midY - 6, 8.33);
+			await engine.advance(1);
+
+			expect(engine.pinchCount).toBe(0);
+			expect(engine.hasActiveBead).toBe(true);
+			// Let the instanced portal compile DROPLET_INSTANCED_VS/FS and render on real GPU.
+			await new Promise((r) => setTimeout(r, 60));
+			expect(errors).toEqual([]);
+		} finally {
+			engine.dispose();
+			canvas.remove();
+		}
 	});
 });

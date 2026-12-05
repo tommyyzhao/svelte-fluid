@@ -14,11 +14,12 @@
 
   The pinned configuration lives in `registry.ts` (TESLA_VALVE_CONFIG).
 
-  Transparent outer walls around a black channel need markup: the canvas is
-  transparent and an SVG of the channel sits under it. The nozzle matches the
-  pipe mouth only at 3:1, so the stage letterboxes inside the frame. `class`,
-  `style`, `width` and `height` apply to the frame, which fills its parent by
-  default.
+  Transparent outer walls around the glass channel need markup: the canvas is
+  transparent with borderless WebGL glass edges, backed by a static blurred
+  shadow SVG so the valve floats cleanly above the surface at zero per-frame
+  compositor cost. The nozzle matches the pipe mouth only at 3:1, so the stage
+  letterboxes inside the frame. `class`, `style`, `width` and `height` apply to
+  the frame, which fills its parent by default.
 -->
 
 <script lang="ts" module>
@@ -50,7 +51,6 @@
 	}: TeslaValveProps = $props();
 
 	const valve = TESLA_VALVE_CONFIG.containerShape as { d: string; viewBox: [number, number, number, number] };
-	const channel = $derived(backColor ?? TESLA_VALVE_CONFIG.backColor!);
 	const resolvedWall = $derived(wallColor ?? TESLA_VALVE_FRAME.wallColor);
 	// Outer channel silhouette only (up to the first Z): the six wall islands stay
 	// solid for an enclosing FluidBackground. ponytail: only the exact string
@@ -76,8 +76,10 @@
 		data-fluid-exclude-path={outline}
 		data-fluid-exclude-viewbox={outline ? valve.viewBox.join(' ') : undefined}
 	>
-		<svg viewBox={valve.viewBox.join(' ')} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-			<path d={valve.d} fill="rgb({channel.r} {channel.g} {channel.b})" fill-rule="evenodd" />
+		<!-- Static offset-blurred shadow cached once by the compositor (0 ms/frame at 120 Hz)
+		     so the borderless glass valve floats cleanly above light and dark surfaces. -->
+		<svg class="tv-shadow" viewBox={valve.viewBox.join(' ')} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+			<path d={valve.d} fill-rule="evenodd" />
 		</svg>
 		<Fluid
 			bind:this={inner}
@@ -108,10 +110,14 @@
 		width: min(100cqw, calc(100cqh * var(--tv-aspect)));
 		aspect-ratio: var(--tv-aspect);
 	}
-	svg {
+	.tv-shadow {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
+		pointer-events: none;
+		fill: rgb(0 0 0 / 0.24);
+		filter: blur(clamp(3px, 1.8cqh, 10px));
+		transform: translateY(clamp(2px, 1.4cqh, 7px));
 	}
 </style>

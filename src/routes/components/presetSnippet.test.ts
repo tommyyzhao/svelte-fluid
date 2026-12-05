@@ -141,7 +141,7 @@ describe('presetScaffoldSnippet', () => {
 			expect(s).toContain(part);
 		expect(s).not.toContain('TeslaFlame');
 		expect(s).not.toContain("d: '\\n");
-		expect(s.split('M 0 93.5').length - 1).toBe(1);
+		expect(s.split('M 0 92.2').length - 1).toBe(1);
 	});
 
 	it('honors a custom height', () => {

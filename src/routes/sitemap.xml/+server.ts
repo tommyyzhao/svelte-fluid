@@ -6,6 +6,7 @@ export const prerender = true;
 // intentionally excluded (see robots.txt).
 const ROUTES = [
 	'/',
+	'/playground',
 	'/for-agents',
 	'/docs',
 	'/docs/components',

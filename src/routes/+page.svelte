@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { slide } from 'svelte/transition';
+	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import {
 		AnnularFluid,
@@ -16,6 +17,7 @@
 		InkInWater,
 		Karman,
 		LavaLamp,
+		MetaballButton,
 		Plasma,
 		SvgPathFluid,
 		TeslaValve,
@@ -27,21 +29,21 @@
 	import CopyButton from './components/CopyButton.svelte';
 	import IconAction from './components/IconAction.svelte';
 	import MetaballButtonLab from './components/MetaballButtonLab.svelte';
-	import Playground from './components/Playground.svelte';
 	import SiteNav from './components/SiteNav.svelte';
 	import {
 		DEFAULT_THEME_ID,
 		THEME_STORAGE_KEY,
-		THEMES,
 		hexToRgb01,
 		hexToRgb255,
 		mix01,
+		resolveStoredThemeId,
 		themeById,
-		themeStyle
+		themeStyle,
+		type DemoThemeId
 	} from './components/themes.js';
 
-	// ---- Theme (Paper Glass warm palette default) ----
-	let themeId = $state(DEFAULT_THEME_ID);
+	// ---- Theme (canonical Paper Glass light / Velvet dark toggle, light default) ----
+	let themeId = $state<DemoThemeId>(DEFAULT_THEME_ID);
 	const theme = $derived(themeById(themeId));
 	const themeTone = $derived<'light' | 'dark'>(theme.group === 'Light' ? 'light' : 'dark');
 	const paperColor = $derived(hexToRgb255(theme.paper));
@@ -52,13 +54,13 @@
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
-		const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-		if (saved && THEMES.some((t) => t.id === saved) && saved !== themeId) {
+		const saved = resolveStoredThemeId(window.localStorage.getItem(THEME_STORAGE_KEY));
+		if (saved !== themeId) {
 			themeId = saved;
 		}
 	});
 
-	function handleSelectTheme(next: string) {
+	function handleSelectTheme(next: DemoThemeId) {
 		themeId = next;
 		try {
 			window.localStorage.setItem(THEME_STORAGE_KEY, next);
@@ -91,25 +93,26 @@
 	const installCmd = 'npm install svelte-fluid';
 
 	let heroShowCode = $state(false);
+	let heroValveHover = $state(false);
 	let buttonShowCode = $state(false);
-	let playground = $state<
-		| {
-				applyQuickPreset: (name: string, container?: 'none' | 'circle' | 'roundedRect' | 'frame' | 'annulus', scroll?: boolean) => void;
-				openRegistryPreset: (id: string, scroll?: boolean) => void;
-				openFlowScene: (scene: 'TeslaValve' | 'GasFlare' | 'Venturi' | 'Karman' | 'CustomFlow', scroll?: boolean) => void;
-				openDistortion: (field: 'pressure' | 'acceleration' | 'velocity', scroll?: boolean) => void;
-				openButtons: (
-					opts?: {
-						material?: 'mercury' | 'water' | 'jelly' | 'honey';
-						cursorMode?: 'attract' | 'repel';
-						shape?: 'pill' | 'circle' | 'squircle' | 'rounded';
-						accent?: string;
-					},
-					scroll?: boolean
-				) => void;
-		  }
-		| undefined
-	>(undefined);
+
+	// Preserve legacy deep links (`/?preset=<id>#playground` or `/#playground`).
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const params = new URLSearchParams(window.location.search);
+		if (params.has('preset') || window.location.hash === '#playground') {
+			void goto(`${base}/playground${window.location.search}`, { replaceState: true });
+		}
+	});
+
+	function onHeroValveMove(e: PointerEvent) {
+		const el = e.currentTarget as HTMLElement;
+		const r = el.getBoundingClientRect();
+		if (r.height <= 0) return;
+		// TeslaValve viewBox (1220x257) letterboxes to 18.4%..81.6% vertically inside the 3:1 stage.
+		const yFrac = (e.clientY - r.top) / r.height;
+		heroValveHover = yFrac >= 0.18 && yFrac <= 0.82;
+	}
 
 	const S_OPEN = '<' + 'script>';
 	const S_CLOSE = '</' + 'script>';
@@ -136,9 +139,9 @@
 </svelte:head>
 
 <FluidBackground
-	exclude=".nav, .card, .button-showcase, .mb-lab, .stage-card, .panel, .footer"
-	excludeRadius={20}
-	excludePad={6}
+	exclude=".nav, .card, .button-showcase, .mb-lab, .footer"
+	excludeRadius={14}
+	excludePad={-1}
 	maxPixelRatio={1}
 	colorful={false}
 	shading
@@ -161,32 +164,34 @@
 
 		<!-- HERO: Edge-to-edge transparent-wall TeslaValve front and center -->
 		<section class="hero" aria-label="Featured fluid simulation">
-			<div class="hero-valve">
+			<div
+				class="hero-valve"
+				onpointermove={onHeroValveMove}
+				onpointerleave={() => (heroValveHover = false)}
+			>
 				<TeslaValve seed={704} maxPixelRatio={1.5} aria-label="Interactive TeslaValve fluid simulation" />
+				<div
+					class="hero-valve-actions"
+					class:visible={heroValveHover || heroShowCode}
+					onpointerenter={() => (heroValveHover = true)}
+				>
+					<IconAction
+						icon="playground"
+						label="Open TeslaValve in playground"
+						href="{base}/playground?mode=flow&scene=TeslaValve"
+					/>
+					<IconAction
+						icon="code"
+						label={heroShowCode ? 'Hide TeslaValve code' : 'View TeslaValve code'}
+						active={heroShowCode}
+						expanded={heroShowCode}
+						onclick={() => (heroShowCode = !heroShowCode)}
+					/>
+				</div>
 			</div>
 
-			<div class="hero-stage">
-				<div class="hero-meta">
-					<span class="hero-caption">
-						<strong>TeslaValve</strong>
-					</span>
-					<div class="hero-meta-actions">
-						<IconAction
-							icon="playground"
-							label="Open TeslaValve in playground"
-							onclick={() => playground?.openFlowScene('TeslaValve', true)}
-						/>
-						<IconAction
-							icon="code"
-							label={heroShowCode ? 'Hide TeslaValve code' : 'View TeslaValve code'}
-							active={heroShowCode}
-							expanded={heroShowCode}
-							onclick={() => (heroShowCode = !heroShowCode)}
-						/>
-					</div>
-				</div>
-
-				{#if heroShowCode}
+			{#if heroShowCode}
+				<div class="hero-stage">
 					<div class="hero-code-drawer" transition:slide={{ duration: 180 }}>
 						<div class="drawer-block">
 							<div class="drawer-bar">
@@ -203,8 +208,8 @@
 							<pre><code>{heroScaffoldCode}</code></pre>
 						</div>
 					</div>
-				{/if}
-			</div>
+				</div>
+			{/if}
 
 			<div class="hero-copy">
 				<h1 class="hero-title">Fluid physics for Svelte 5.</h1>
@@ -212,10 +217,26 @@
 			</div>
 
 			<div class="hero-actions">
-				<FluidButton variant="primary" motion="ambient" size="md" href="{base}/docs" seed={101}>
+				<MetaballButton
+					look="glass"
+					material="jelly"
+					pinchOff={false}
+					tone={themeTone}
+					href="{base}/docs"
+					class="hero-metaball-btn"
+				>
 					Get started
-				</FluidButton>
-				<a class="hero-secondary" href="#playground">Playground</a>
+				</MetaballButton>
+				<MetaballButton
+					look="fluid"
+					material="jelly"
+					gravity
+					tone={themeTone}
+					href="{base}/playground"
+					class="hero-metaball-btn"
+				>
+					Playground
+				</MetaballButton>
 				<div class="install-pill" aria-label="Install command">
 					<code><span class="prompt">$</span>{installCmd}</code>
 					<CopyButton text={installCmd} label="Copy install command" />
@@ -234,7 +255,7 @@
 					height={295}
 					snippet={presetUsageSnippet('LavaLamp')}
 					fullSnippet={presetScaffoldSnippet('LavaLamp')}
-					onCustomize={() => playground?.openRegistryPreset('LavaLamp')}
+					playgroundHref="{base}/playground?preset=LavaLamp"
 				>
 					<LavaLamp seed={11} maxPixelRatio={1.5} backColor={cardColor} aria-label="LavaLamp preset" />
 				</Card>
@@ -243,7 +264,7 @@
 					height={295}
 					snippet={presetUsageSnippet('Plasma')}
 					fullSnippet={presetScaffoldSnippet('Plasma')}
-					onCustomize={() => playground?.openRegistryPreset('Plasma')}
+					playgroundHref="{base}/playground?preset=Plasma"
 				>
 					<Plasma seed={22} maxPixelRatio={1.5} backColor={cardColor} aria-label="Plasma preset" />
 				</Card>
@@ -252,7 +273,7 @@
 					height={295}
 					snippet={presetUsageSnippet('InkInWater')}
 					fullSnippet={presetScaffoldSnippet('InkInWater')}
-					onCustomize={() => playground?.openRegistryPreset('InkInWater')}
+					playgroundHref="{base}/playground?preset=InkInWater"
 				>
 					<InkInWater seed={33} maxPixelRatio={1.5} backColor={cardColor} aria-label="InkInWater preset" />
 				</Card>
@@ -261,7 +282,7 @@
 					height={295}
 					snippet={presetUsageSnippet('FrozenSwirl')}
 					fullSnippet={presetScaffoldSnippet('FrozenSwirl')}
-					onCustomize={() => playground?.openRegistryPreset('FrozenSwirl')}
+					playgroundHref="{base}/playground?preset=FrozenSwirl"
 				>
 					<FrozenSwirl seed={44} maxPixelRatio={1.5} backColor={cardColor} aria-label="FrozenSwirl preset" />
 				</Card>
@@ -270,7 +291,7 @@
 					height={295}
 					snippet={presetUsageSnippet('Aurora')}
 					fullSnippet={presetScaffoldSnippet('Aurora')}
-					onCustomize={() => playground?.openRegistryPreset('Aurora')}
+					playgroundHref="{base}/playground?preset=Aurora"
 				>
 					<Aurora seed={55} maxPixelRatio={1.5} backColor={cardColor} aria-label="Aurora preset" />
 				</Card>
@@ -279,7 +300,7 @@
 					height={295}
 					snippet={presetUsageSnippet('Toroidal')}
 					fullSnippet={presetScaffoldSnippet('Toroidal')}
-					onCustomize={() => playground?.openRegistryPreset('Toroidal')}
+					playgroundHref="{base}/playground?preset=Toroidal"
 				>
 					<Toroidal seed={66} maxPixelRatio={1.5} backColor={cardColor} aria-label="Toroidal preset" />
 				</Card>
@@ -290,14 +311,13 @@
 		<section class="section" id="flow-scenes">
 			<header class="section-head">
 				<h2>Flow scenes</h2>
-				<p>Sources, scalar fields, outlets, and physical obstruction masks.</p>
 			</header>
 			<div class="grid grid-3 grid-fill">
 				<Card
 					title="GasFlare"
 					snippet={presetUsageSnippet('GasFlare')}
 					fullSnippet={presetScaffoldSnippet('GasFlare')}
-					onCustomize={() => playground?.openFlowScene('GasFlare')}
+					playgroundHref="{base}/playground?mode=flow&scene=GasFlare"
 				>
 					<GasFlare seed={701} maxPixelRatio={1.5} aria-label="GasFlare flow scene" />
 				</Card>
@@ -305,7 +325,7 @@
 					title="Venturi"
 					snippet={presetUsageSnippet('Venturi')}
 					fullSnippet={presetScaffoldSnippet('Venturi')}
-					onCustomize={() => playground?.openFlowScene('Venturi')}
+					playgroundHref="{base}/playground?mode=flow&scene=Venturi"
 				>
 					<Venturi seed={702} maxPixelRatio={1.5} backColor={cardColor} aria-label="Venturi flow scene" />
 				</Card>
@@ -313,7 +333,7 @@
 					title="Karman"
 					snippet={presetUsageSnippet('Karman')}
 					fullSnippet={presetScaffoldSnippet('Karman')}
-					onCustomize={() => playground?.openFlowScene('Karman')}
+					playgroundHref="{base}/playground?mode=flow&scene=Karman"
 				>
 					<Karman seed={703} maxPixelRatio={1.5} aria-label="Karman flow scene" />
 				</Card>
@@ -331,7 +351,7 @@
 					snippet={presetUsageSnippet('CircularFluid')}
 					fullSnippet={presetScaffoldSnippet('CircularFluid')}
 					height={240}
-					onCustomize={() => playground?.applyQuickPreset('Glass', 'circle', true)}
+					playgroundHref="{base}/playground?quick=Glass&container=circle"
 				>
 					<CircularFluid seed={81} maxPixelRatio={1.5} backColor={cardColor} aria-label="CircularFluid preset" />
 				</Card>
@@ -340,7 +360,7 @@
 					snippet={presetUsageSnippet('FrameFluid')}
 					fullSnippet={presetScaffoldSnippet('FrameFluid')}
 					height={240}
-					onCustomize={() => playground?.applyQuickPreset('Glass', 'frame', true)}
+					playgroundHref="{base}/playground?quick=Glass&container=frame"
 				>
 					<FrameFluid seed={82} maxPixelRatio={1.5} backColor={cardColor} aria-label="FrameFluid preset" />
 				</Card>
@@ -349,7 +369,7 @@
 					snippet={presetUsageSnippet('AnnularFluid')}
 					fullSnippet={presetScaffoldSnippet('AnnularFluid')}
 					height={240}
-					onCustomize={() => playground?.applyQuickPreset('Glass', 'annulus', true)}
+					playgroundHref="{base}/playground?quick=Glass&container=annulus"
 				>
 					<AnnularFluid seed={83} maxPixelRatio={1.5} backColor={cardColor} aria-label="AnnularFluid preset" />
 				</Card>
@@ -358,6 +378,7 @@
 					snippet={presetUsageSnippet('SvgPathFluid')}
 					fullSnippet={presetScaffoldSnippet('SvgPathFluid')}
 					height={240}
+					playgroundHref="{base}/playground?preset=SvgPathFluid"
 				>
 					<SvgPathFluid seed={84} maxPixelRatio={1.5} backColor={cardColor} aria-label="SvgPathFluid preset" />
 				</Card>
@@ -373,7 +394,7 @@
 			<div class="button-showcase">
 				<div class="button-showcase-stage">
 					<FluidButton variant="glass" motion="ambient" size="md" seed={400}>Liquid glass</FluidButton>
-					<FluidButton variant="primary" motion="ambient" size="md" seed={401}>Primary</FluidButton>
+					<FluidButton variant="primary" motion="ambient" size="md" seed={401}>Flamey</FluidButton>
 					<FluidButton variant="frosted" shape="squircle" motion="hover" size="md" seed={403}>
 						Frosted glass
 					</FluidButton>
@@ -390,7 +411,7 @@
 					</FluidButton>
 				</div>
 				<div class="button-showcase-foot">
-					<span>Ten material &amp; filter variants, five shapes, native button &amp; link semantics.</span>
+					<code class="showcase-tag">&lt;FluidButton&gt;</code>
 					<div class="card-actions">
 						<IconAction icon="docs" label="FluidButton docs" href="{base}/docs/components#fluidbutton" />
 						<IconAction
@@ -413,7 +434,7 @@
 				{/if}
 			</div>
 
-			<MetaballButtonLab {themeTone} onCustomize={(opts) => playground?.openButtons(opts, true)} />
+			<MetaballButtonLab {themeTone} />
 		</section>
 
 		<!-- STICKY & REVEAL -->
@@ -426,7 +447,7 @@
 					title="FluidStick"
 					snippet={SNIPPETS.stickyFluid}
 					height={250}
-					onCustomize={() => playground?.applyQuickPreset('Sticky', undefined, true)}
+					playgroundHref="{base}/playground?mode=sticky"
 				>
 					<FluidStick
 						text="FLUID"
@@ -445,10 +466,9 @@
 				</Card>
 				<Card
 					title="FluidReveal"
-					blurb="Crisp interactive cover that slowly regenerates."
 					snippet={SNIPPETS.revealCrisp}
 					height={250}
-					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
+					playgroundHref="{base}/playground?mode=reveal"
 				>
 					<FluidReveal
 						maxPixelRatio={1.5}
@@ -465,10 +485,9 @@
 				</Card>
 				<Card
 					title="FluidReveal · cover texture"
-					blurb="Custom cover image scratched open cleanly."
 					snippet={SNIPPETS.revealTexture}
 					height={250}
-					onCustomize={() => playground?.applyQuickPreset('Reveal', undefined, true)}
+					playgroundHref="{base}/playground?mode=reveal"
 				>
 					<FluidReveal
 						maxPixelRatio={1.5}
@@ -495,10 +514,9 @@
 			<div class="grid grid-3 grid-fill">
 				<Card
 					title="Pressure"
-					blurb="Bulges at convergence, sinks into vortices."
 					snippet={SNIPPETS.distortPressure}
 					height={260}
-					onCustomize={() => playground?.openDistortion('pressure')}
+					playgroundHref="{base}/playground?mode=distortion&field=pressure"
 				>
 					<FluidDistortion
 						src="{base}/bosch-garden.jpg"
@@ -514,10 +532,9 @@
 				</Card>
 				<Card
 					title="Acceleration"
-					blurb="Displaces only where flow speeds up or turns."
 					snippet={SNIPPETS.distortAcceleration}
 					height={260}
-					onCustomize={() => playground?.openDistortion('acceleration')}
+					playgroundHref="{base}/playground?mode=distortion&field=acceleration"
 				>
 					<FluidDistortion
 						src="{base}/bosch-garden.jpg"
@@ -533,10 +550,9 @@
 				</Card>
 				<Card
 					title="Velocity"
-					blurb="Advects pixels directly along the flow."
 					snippet={SNIPPETS.distortVelocity}
 					height={260}
-					onCustomize={() => playground?.openDistortion('velocity')}
+					playgroundHref="{base}/playground?mode=distortion&field=velocity"
 				>
 					<FluidDistortion
 						src="{base}/bosch-garden.jpg"
@@ -552,18 +568,6 @@
 				</Card>
 			</div>
 		</section>
-
-		<!-- PLAYGROUND -->
-		<Playground
-			bind:this={playground}
-			{paperColor}
-			{cardColor}
-			{revealCoverColor}
-			{revealFringeColor}
-			{revealAccentColor}
-			{stickyAutoAnimate}
-			{themeTone}
-		/>
 
 		<footer class="footer">
 			<div class="footer-row">
@@ -633,45 +637,55 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 24px;
-		padding: 8px 0 48px;
+		padding: 16px 0 112px;
 	}
 	/* True edge-to-edge full bleed: SVG inlet/outlet align with literal viewport edges. */
 	.hero-valve {
 		width: 100vw;
 		margin-inline: calc(50% - 50vw);
 		margin-top: -20px;
-		margin-bottom: -18px;
+		margin-bottom: clamp(-44px, -3vw, -12px);
 		aspect-ratio: 3 / 1;
 		min-height: 160px;
 		position: relative;
+	}
+	.hero-valve-actions {
+		--paper: rgba(18, 18, 22, 0.72);
+		--hover: rgba(36, 36, 44, 0.92);
+		--ink: #f5f2eb;
+		--ink-soft: rgba(245, 242, 235, 0.86);
+		--hairline: rgba(255, 255, 255, 0.22);
+		--rule: rgba(255, 255, 255, 0.42);
+		position: absolute;
+		top: 50%;
+		right: max(18px, calc(50vw - 560px));
+		transform: translateY(-50%) scale(0.96);
+		z-index: 4;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px;
+		border-radius: 999px;
+		background: rgba(12, 12, 16, 0.46);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
+		opacity: 0;
+		pointer-events: none;
+		transition:
+			opacity 0.18s ease,
+			transform 0.18s ease;
+	}
+	.hero-valve-actions.visible,
+	.hero-valve-actions:focus-within {
+		opacity: 1;
+		transform: translateY(-50%) scale(1);
+		pointer-events: auto;
 	}
 	.hero-stage {
 		width: 100%;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-	}
-	.hero-meta {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		flex-wrap: wrap;
-		padding: 0 4px;
-	}
-	.hero-caption {
-		font-size: 12.5px;
-		color: var(--ink-soft);
-		letter-spacing: -0.005em;
-	}
-	.hero-caption strong {
-		color: var(--ink);
-		font-weight: 600;
-	}
-	.hero-meta-actions {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
 	}
 	.hero-code-drawer {
 		border-radius: 14px;
@@ -705,41 +719,22 @@
 	}
 
 	.hero-actions {
+		position: relative;
+		z-index: 2;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
-		gap: 10px;
+		gap: 12px;
+		overflow: visible;
 	}
-	.hero-secondary {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
+	:global(.hero-metaball-btn) {
 		height: 40px;
+		min-height: 40px;
 		padding: 0 18px;
-		border-radius: 999px;
-		background: var(--card);
-		border: 1px solid var(--hairline);
-		color: var(--ink);
 		font-size: 13.5px;
 		font-weight: 500;
 		letter-spacing: -0.01em;
-		text-decoration: none;
-		transition:
-			background-color 0.15s ease,
-			border-color 0.15s ease,
-			transform 0.15s ease;
-	}
-	.hero-secondary:hover {
-		background: var(--hover);
-		border-color: var(--rule);
-	}
-	.hero-secondary:active {
-		transform: scale(0.97);
-	}
-	.hero-secondary:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
 	}
 	.install-pill {
 		display: inline-flex;
@@ -875,6 +870,11 @@
 		font-size: 12.5px;
 		color: var(--ink-soft);
 	}
+	.showcase-tag {
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--ink-soft);
+	}
 	.card-actions {
 		display: inline-flex;
 		align-items: center;
@@ -927,6 +927,9 @@
 		.page {
 			padding: 16px 14px 48px;
 			gap: 48px;
+		}
+		.hero {
+			padding: 8px 0 48px;
 		}
 		.grid-3,
 		.grid-2 {

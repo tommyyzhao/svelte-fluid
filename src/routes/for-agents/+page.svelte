@@ -10,23 +10,24 @@
 	import {
 		DEFAULT_THEME_ID,
 		THEME_STORAGE_KEY,
-		THEMES,
+		resolveStoredThemeId,
 		themeById,
-		themeStyle
+		themeStyle,
+		type DemoThemeId
 	} from '../components/themes.js';
 
-	let themeId = $state(DEFAULT_THEME_ID);
+	let themeId = $state<DemoThemeId>(DEFAULT_THEME_ID);
 	const theme = $derived(themeById(themeId));
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
-		const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-		if (saved && THEMES.some((t) => t.id === saved) && saved !== themeId) {
+		const saved = resolveStoredThemeId(window.localStorage.getItem(THEME_STORAGE_KEY));
+		if (saved !== themeId) {
 			themeId = saved;
 		}
 	});
 
-	function selectTheme(next: string) {
+	function selectTheme(next: DemoThemeId) {
 		themeId = next;
 		try {
 			window.localStorage.setItem(THEME_STORAGE_KEY, next);

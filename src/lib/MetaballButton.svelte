@@ -28,6 +28,8 @@
 		size = 'md',
 		tone = 'auto',
 		pinchOff = true,
+		splatter = true,
+		pinchSpeedThreshold = 520,
 		gravity = false,
 		escapeBounds = true,
 		accent = undefined,
@@ -70,6 +72,10 @@
 	let lastFluidX = 0.5;
 	let lastFluidY = 0.5;
 	let fluidColorIndex = 0;
+	// Cached button viewport rect (invalidated passively on scroll/resize/ResizeObserver) so
+	// rapid pointer slashes never force synchronous layout via getBoundingClientRect().
+	let cachedRect: DOMRect | null = null;
+	let rectDirty = true;
 
 	const FLUID_PALETTE: readonly RGB[] = [
 		{ r: 0.14, g: 0.54, b: 0.96 },
@@ -152,6 +158,8 @@
 			shape,
 			tone: resolvedTone,
 			pinchOff,
+			splatter,
+			pinchSpeedThreshold,
 			gravity,
 			escapeBounds,
 			accent: resolvedAccent,
@@ -198,9 +206,8 @@
 					simResolution: 48,
 					dyeResolution: 96,
 					curl: 14,
-					viscosity: 0.022,
-					viscosityIterations: 4,
-					pressureIterations: 12,
+					viscosity: 0,
+					pressureIterations: 8,
 					vorticityAdaptive: 0.5,
 					densityDissipation: 0.42,
 					velocityDissipation: 0.28,
@@ -219,6 +226,8 @@
 					autoSplatBandWidth: 0.78,
 					autoSplatBandHeight: 0.62,
 					initialSplatCount: 4,
+					maxFps: pointerNear ? null : 30,
+					paused: !visible,
 					pointerInput: false
 				}
 			});
@@ -284,11 +293,21 @@
 		hasImprintedText = Boolean(relief);
 	}
 
+	function getButtonRect(): DOMRect | null {
+		if (!rootEl) return null;
+		if (rectDirty || !cachedRect) {
+			cachedRect = rootEl.getBoundingClientRect();
+			rectDirty = false;
+		}
+		return cachedRect;
+	}
+
 	function syncSize(): void {
+		rectDirty = true;
 		if (!engine || !canvasEl) return;
 		const r = canvasEl.getBoundingClientRect();
 		if (r.width > 0 && r.height > 0) {
-			engine.resize(r.width, r.height, window.devicePixelRatio || 1);
+			engine.resize(r.width, r.height, Math.min(window.devicePixelRatio || 1, 2));
 			engine.setConfig(measureConfig());
 			syncTextRelief();
 		}
@@ -332,15 +351,22 @@
 		ro.observe(rootEl);
 		ro.observe(canvasEl);
 
+		const setPointerNear = (next: boolean) => {
+			if (pointerNear === next) return;
+			pointerNear = next;
+			fluidEngine?.setConfig({ maxFps: next ? null : 30 });
+		};
+
 		const io = new IntersectionObserver(([entry]) => {
 			visible = entry.isIntersecting;
+			if (visible) rectDirty = true;
 			engine?.setVisible(visible);
 			if (fluidEngine) {
 				if (visible) fluidEngine.resume();
 				else fluidEngine.pause();
 			}
 			if (!visible && pointerNear) {
-				pointerNear = false;
+				setPointerNear(false);
 				engine?.leavePointer();
 			}
 		});
@@ -357,22 +383,34 @@
 			}
 		});
 
+		const onScroll = () => {
+			rectDirty = true;
+		};
+
 		const onWindowPointerMove = (e: PointerEvent) => {
 			if (!engine || !rootEl || !canvasEl || !visible || disabled || reducedMotion) return;
-			const bRect = rootEl.getBoundingClientRect();
-			const zone = Math.max(resolvedBleed, 72) + 28;
+			const bRect = getButtonRect();
+			if (!bRect) return;
+			const zone = resolvedBleed + 8;
 			const inZone =
 				e.clientX >= bRect.left - zone &&
 				e.clientX <= bRect.right + zone &&
 				e.clientY >= bRect.top - zone &&
 				e.clientY <= bRect.bottom + zone;
 
-			// While a pinched-off droplet is in flight, track the cursor continuously with no hard cutoff boundary.
+			// While a detached droplet is in flight, track the cursor continuously with no hard cutoff boundary.
 			if (inZone || engine.hasActiveBead) {
-				const cRect = canvasEl.getBoundingClientRect();
-				engine.setViewportPointer(e.clientX, e.clientY);
-				engine.setPointer(e.clientX - cRect.left, e.clientY - cRect.top);
-				pointerNear = true;
+				// Canvas is inset by -resolvedBleed around rootEl; derive origin without a second layout read.
+				const canvasLeft = bRect.left - resolvedBleed;
+				const canvasTop = bRect.top - resolvedBleed;
+				engine.setPointerWithViewport(
+					e.clientX - canvasLeft,
+					e.clientY - canvasTop,
+					e.clientX,
+					e.clientY,
+					e.timeStamp
+				);
+				setPointerNear(true);
 
 				// Feed live Navier-Stokes swirl while moving across the button face.
 				if (fluidEngine && bRect.width > 0 && bRect.height > 0) {
@@ -389,19 +427,20 @@
 					}
 				}
 			} else if (pointerNear) {
-				pointerNear = false;
+				setPointerNear(false);
 				engine.leavePointer();
 			}
 		};
 
 		const onWindowBlur = () => {
 			if (pointerNear || engine?.hasActiveBead) {
-				pointerNear = false;
+				setPointerNear(false);
 				engine?.leavePointer(true);
 			}
 		};
 
 		window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
+		window.addEventListener('scroll', onScroll, { passive: true, capture: true });
 		window.addEventListener('resize', syncSize, { passive: true });
 		window.addEventListener('blur', onWindowBlur);
 		document.addEventListener('pointerleave', onWindowBlur);
@@ -418,6 +457,7 @@
 			io.disconnect();
 			unwatchMotion();
 			window.removeEventListener('pointermove', onWindowPointerMove);
+			window.removeEventListener('scroll', onScroll, true);
 			window.removeEventListener('resize', syncSize);
 			window.removeEventListener('blur', onWindowBlur);
 			document.removeEventListener('pointerleave', onWindowBlur);
@@ -440,6 +480,8 @@
 		void shape;
 		void resolvedTone;
 		void pinchOff;
+		void splatter;
+		void pinchSpeedThreshold;
 		void gravity;
 		void escapeBounds;
 		void resolvedAccent;

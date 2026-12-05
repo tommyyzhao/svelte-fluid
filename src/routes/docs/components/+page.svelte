@@ -214,7 +214,7 @@ ${SCRIPT_CLOSE}
 	<tbody>
 		<tr><td><code>exclude</code></td><td><code>string</code></td><td>—</td><td>CSS selector, matched inside the slot only.</td></tr>
 		<tr><td><code>excludeRadius</code></td><td><code>number</code></td><td><code>16</code></td><td>Border radius of exclusion zones in CSS px.</td></tr>
-		<tr><td><code>excludePad</code></td><td><code>number</code></td><td><code>4</code></td><td>Padding around exclusion zones in CSS px.</td></tr>
+		<tr><td><code>excludePad</code></td><td><code>number</code></td><td><code>0</code></td><td>Padding around exclusion zones in CSS px.</td></tr>
 		<tr><td><code>class</code></td><td><code>string</code></td><td>—</td><td>Class on wrapper div.</td></tr>
 		<tr><td><code>style</code></td><td><code>string</code></td><td>—</td><td>Inline style on wrapper div.</td></tr>
 		<tr><td><code>minContrast</code></td><td><code>number</code></td><td><code>0</code> (off)</td><td>WCAG ratio the fluid must keep against <code>contrastColor</code>. Use <code>4.5</code> for body text.</td></tr>
@@ -486,8 +486,10 @@ ${SCRIPT_CLOSE}
 		<tr><td><code>look</code></td><td><code>MetaballLook</code></td><td><code>'glass'</code></td><td><code>'glass' | 'mercury' | 'gel' | 'fluid'</code> optical surface shader.</td></tr>
 		<tr><td><code>material</code></td><td><code>MetaballMaterial</code></td><td><code>'water'</code></td><td><code>'mercury' | 'water' | 'jelly' | 'honey'</code> physical capillary stiffness, viscous decay, and snap recoil preset.</td></tr>
 		<tr><td><code>cursorMode</code></td><td><code>MetaballCursorMode</code></td><td><code>'attract'</code></td><td><code>'attract'</code> pulls a smooth-min liquid tether toward the pointer; <code>'repel'</code> indents the boundary away from it.</td></tr>
-		<tr><td><code>pinchOff</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Enables Plateau–Rayleigh neck pinch-off and capillary recoil when pulling past the breakup distance.</td></tr>
-		<tr><td><code>gravity</code></td><td><code>boolean | number | Vec2</code></td><td><code>false</code></td><td>Gravitational acceleration on pinched-off droplets competing with magnetic cursor attraction (<code>true</code> = downward default, number scales downward, or <code>&#123; x, y &#125;</code> in CSS px/s²).</td></tr>
+		<tr><td><code>pinchOff</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Enables deliberate Plateau–Rayleigh neck pinch-off (with neck satellites and temporary mass-loss recoil) when pulling past breakup.</td></tr>
+		<tr><td><code>splatter</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Enables material-aware rim splatter on high-speed cursor slashes above <code>pinchSpeedThreshold</code> (water &amp; mercury shed fine spray; jelly wobbles; honey resists atomizing).</td></tr>
+		<tr><td><code>pinchSpeedThreshold</code></td><td><code>number</code></td><td><code>520</code></td><td>Speed boundary (CSS px/s) separating slow, deliberate meniscus draws from fast rim-splatter slashes.</td></tr>
+		<tr><td><code>gravity</code></td><td><code>boolean | number | Vec2</code></td><td><code>false</code></td><td>Gravitational acceleration on pinched-off droplets competing with magnetic cursor attraction (<code>true</code> = smooth ~0.19g downward default, number scales downward, or <code>&#123; x, y &#125;</code> in CSS px/s²).</td></tr>
 		<tr><td><code>escapeBounds</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Renders pinched-off aerodynamic teardrops in a lightweight floating viewport canvas so they stay visible across component boundaries and <code>overflow: hidden</code> containers.</td></tr>
 		<tr><td><code>shape</code></td><td><code>MetaballShape</code></td><td><code>'pill'</code></td><td><code>'pill' | 'circle' | 'squircle' | 'rounded'</code> rest contour.</td></tr>
 		<tr><td><code>size</code></td><td><code>MetaballButtonSize</code></td><td><code>'md'</code></td><td><code>'sm' | 'md' | 'lg'</code>.</td></tr>

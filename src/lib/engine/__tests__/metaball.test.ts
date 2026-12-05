@@ -106,8 +106,15 @@ describe('MetaballPhysics — Rayleigh-Lamb capillary modes & Plateau-Rayleigh p
 		expect(ev).not.toBeNull();
 		expect(ev?.count).toBe(1);
 
+		const spawns = p.consumeDropletSpawns();
+		// Deliberate pinch-off spawns the primary bead plus 1-2 Plateau-Rayleigh neck satellites.
+		expect(spawns.some((d) => d.kind === 'bead')).toBe(true);
+		expect(spawns.some((d) => d.kind === 'satellite')).toBe(true);
+
 		const snapped = p.snapshot();
 		expect(snapped.pinchCount).toBe(1);
+		// Temporary button mass-loss shrinks areaOffset right after pinch-off, then re-inflates smoothly.
+		expect(snapped.massDeficit).toBeGreaterThan(0.01);
 		// Tether bridge snapped immediately to zero.
 		expect(snapped.satellites[0].blendK).toBe(0);
 		// Detached satellite droplet bead spawned cleanly with blendK = 0 (no re-bridge).
@@ -124,10 +131,68 @@ describe('MetaballPhysics — Rayleigh-Lamb capillary modes & Plateau-Rayleigh p
 		p.step(1 / 60);
 		expect(p.snapshot().beadMass).toBeLessThan(massAtSnap);
 
-		// Stepping through the full lifetime dissolves the pinched bead cleanly to zero.
+		// Stepping through the full lifetime dissolves pinched beads & re-inflates massDeficit to zero.
 		for (let i = 0; i < 140; i++) p.step(1 / 60);
 		expect(p.snapshot().satellites[1].radius).toBe(0);
+		expect(p.snapshot().massDeficit).toBe(0);
 		expect(p.hasActiveBead).toBe(false);
+	});
+
+	it('skips big pinch-off on high-speed slashes and sheds material-aware rim splatter instead', () => {
+		// 1. Water: fast rim slash (> 1200 px/s) sheds fine micro-splatter droplets without triggering big bead pinch-off.
+		const water = new MetaballPhysics();
+		water.configure({ material: 'water', cursorMode: 'attract', pinchOff: true, splatter: true, bleed: 56 }, 28, 28);
+		water.setPointer(-18, 0, 0);
+		water.step(1 / 120);
+		water.setPointer(12, 4, 8.33);
+		water.step(1 / 120);
+		water.setPointer(46, 10, 16.66); // ~4080 px/s slash exiting the rim
+		water.step(1 / 120);
+
+		expect(water.consumePinchOff()).toBeNull();
+		const waterSpawns = water.consumeDropletSpawns();
+		expect(waterSpawns.length).toBeGreaterThanOrEqual(2);
+		expect(waterSpawns.every((d) => d.kind === 'splatter')).toBe(true);
+		expect(waterSpawns.every((d) => d.radius < 5)).toBe(true);
+		expect(water.snapshot().pinchCount).toBe(0);
+		expect(water.snapshot().splatterCount).toBe(waterSpawns.length);
+
+		// 2. Jelly: elastic cohesive gel refuses to atomize into splatter and wobbles instead.
+		const jelly = new MetaballPhysics();
+		jelly.configure({ material: 'jelly', cursorMode: 'attract', pinchOff: true, splatter: true, bleed: 56 }, 28, 28);
+		jelly.setPointer(-18, 0, 0);
+		jelly.step(1 / 120);
+		jelly.setPointer(12, 4, 8.33);
+		jelly.step(1 / 120);
+		jelly.setPointer(46, 10, 16.66);
+		jelly.step(1 / 120);
+
+		expect(jelly.consumePinchOff()).toBeNull();
+		expect(jelly.consumeDropletSpawns()).toHaveLength(0);
+		const jellySnap = jelly.snapshot();
+		expect(jellySnap.splatterCount).toBe(0);
+		expect(Math.hypot(jellySnap.modesA[0], jellySnap.modesB[0], jellySnap.modesA[1], jellySnap.modesB[1])).toBeGreaterThan(
+			0.01
+		);
+
+		// 3. splatter: false suppresses splatter on fast swipes while still blocking accidental big pinch-off.
+		const noSplatter = new MetaballPhysics();
+		noSplatter.configure(
+			{ material: 'water', cursorMode: 'attract', pinchOff: true, splatter: false, bleed: 56 },
+			28,
+			28
+		);
+		noSplatter.setPointer(-18, 0, 0);
+		noSplatter.step(1 / 120);
+		noSplatter.setPointer(12, 4, 8.33);
+		noSplatter.step(1 / 120);
+		noSplatter.setPointer(46, 10, 16.66);
+		noSplatter.step(1 / 120);
+
+		expect(noSplatter.consumePinchOff()).toBeNull();
+		expect(noSplatter.consumeDropletSpawns()).toHaveLength(0);
+		expect(noSplatter.snapshot().pinchCount).toBe(0);
+		expect(noSplatter.snapshot().splatterCount).toBe(0);
 	});
 
 	it('attracts the pinched droplet strongly only at close range and yields rapidly to gravity', () => {
@@ -136,14 +201,14 @@ describe('MetaballPhysics — Rayleigh-Lamb capillary modes & Plateau-Rayleigh p
 		expect(resolvePinchGravity(1.5)).toEqual({ gx: 0, gy: -DEFAULT_PINCH_GRAVITY * 1.5 });
 		expect(resolvePinchGravity({ x: 100, y: 300 })).toEqual({ gx: 100, gy: -300 });
 
-		// Close range (20px): magnetic pull can overcome gravity; mid/far range drops off sharply (>10x weaker at 100px).
-		const closeMag = computeDropletMagneticAccel(0, 20, 1).ay;
-		const midMag = computeDropletMagneticAccel(0, 70, 1).ay;
-		const farMag = computeDropletMagneticAccel(0, 140, 1).ay;
+		// Close range (35px): magnetic pull overcomes gravity; mid/far range drops off smoothly so gravity dominates.
+		const closeMag = computeDropletMagneticAccel(0, 35, 1).ay;
+		const midMag = computeDropletMagneticAccel(0, 90, 1).ay;
+		const farMag = computeDropletMagneticAccel(0, 160, 1).ay;
 		expect(closeMag).toBeGreaterThan(DEFAULT_PINCH_GRAVITY);
-		expect(midMag).toBeLessThan(DEFAULT_PINCH_GRAVITY * 0.2);
+		expect(midMag).toBeLessThan(DEFAULT_PINCH_GRAVITY * 0.25);
 		expect(farMag).toBeGreaterThan(0); // smooth non-zero tail, never a hard cutoff
-		expect(farMag).toBeLessThan(DEFAULT_PINCH_GRAVITY * 0.03);
+		expect(farMag).toBeLessThan(DEFAULT_PINCH_GRAVITY * 0.05);
 
 		// 1. Close-range magnetic attraction with momentum (zero gravity).
 		const zeroG = new MetaballPhysics();
@@ -178,9 +243,9 @@ describe('MetaballPhysics — Rayleigh-Lamb capillary modes & Plateau-Rayleigh p
 		for (let i = 0; i < 30; i++) withG.step(1 / 60);
 		const withGPos = withG.snapshot().satellites[1];
 		// Falls rapidly downward (negative GL y) despite cursor sitting 90px above.
-		expect(withGPos.y).toBeLessThan(gStart.y - 60);
+		expect(withGPos.y).toBeLessThan(gStart.y - 300);
 		// Smoothed aerodynamic velocity is populated for teardrop orientation.
-		expect(Math.hypot(withG.snapshot().beadVelX, withG.snapshot().beadVelY)).toBeGreaterThan(150);
+		expect(Math.hypot(withG.snapshot().beadVelX, withG.snapshot().beadVelY)).toBeGreaterThan(800);
 	});
 
 	it('never creates an extraneous detached ball when pinchOff is disabled', () => {
