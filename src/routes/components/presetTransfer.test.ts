@@ -74,8 +74,8 @@ describe('flowPresetToCustomControls', () => {
 		expect(c.boundary).toBe('open');
 		expect(c.visualization).toBe('temperature');
 		expect(c.transfer).toBe('fire');
-		expect(c.buoyancy).toBe(160);
-		expect(c.scalarHeat).toBe(2.4);
+		expect(c.buoyancy).toBe(280);
+		expect(c.scalarHeat).toBe(2.2);
 		expect(c.sourceRate).toBe(60);
 	});
 
@@ -92,9 +92,9 @@ describe('flowPresetToCustomControls', () => {
 		const c = flowPresetToCustomControls(PRESET_BY_ID.Karman);
 		expect(c.boundary).toBe('open');
 		expect(c.visualization).toBe('dye');
-		expect(c.sourceWidth).toBe(0.6);
-		expect(c.pressureForce).toBe(40);
-		expect(c.sourceRate).toBe(26);
+		expect(c.sourceWidth).toBe(0.22);
+		expect(c.pressureForce).toBe(46);
+		expect(c.sourceRate).toBe(32);
 	});
 
 	it('forks TeslaValve into channel thermal flow', () => {

@@ -1398,7 +1398,7 @@
 						>
 							<option value="TeslaValve">TeslaValve</option>
 							<option value="GasFlare">GasFlare</option>
-							<option value="Venturi">Venturi</option>
+							<option value="Venturi">Venturi (velocity view)</option>
 							<option value="Karman">Karman</option>
 							<option value="CustomFlow">Custom FlowConfig</option>
 						</select>
@@ -1463,7 +1463,7 @@
 						</label>
 						<label class="knob-row">
 							<span class="knob-label">buoyancy</span>
-							<input type="range" min="0" max="180" step="5" bind:value={flowBuoyancy} oninput={markCustom} />
+							<input type="range" min="0" max="320" step="5" bind:value={flowBuoyancy} oninput={markCustom} />
 							<span class="knob-value">{flowBuoyancy}</span>
 						</label>
 					</div>

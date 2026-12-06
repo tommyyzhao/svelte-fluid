@@ -92,31 +92,30 @@ describe('flow-sensitive obstruction demos', () => {
 		expect(INK_IN_WATER_CONFIG.bloomIntensity).toBe(0.6);
 	});
 
-	it('Karman uses pressure-driven throughflow with a passive streakline rake', () => {
+	it('Karman uses no-slip circular cylinder throughflow with a 4-line shear-layer smoke rake', () => {
 		const flow = KARMAN_CONFIG.flow!;
-		expect(flow.forces).toEqual([{ kind: 'pressureGradient', vector: { x: 40, y: 0 } }]);
+		expect(flow.walls).toBe('no-slip');
+		expect(flow.forces).toEqual([{ kind: 'pressureGradient', vector: { x: 46, y: 0 } }]);
 		expect(flow.visualization).toEqual({ colorBy: 'dye' });
 		expect(flow.boundary).toEqual({ left: 'open', right: 'open', top: 'open', bottom: 'open' });
+		// True circular cylinder via uniform contain fit (~11% blockage).
+		expect(KARMAN_CONFIG.obstructions?.[0]).toMatchObject({ fit: 'contain', offset: { x: -0.26, y: -0.015 } });
 		// Startup freestream curtain — without it the first tracer packets
 		// mushroom into still fluid while the body force spins up.
 		expect(KARMAN_CONFIG.presetSplats?.length).toBe(5);
-		// Drains on all four edges so the wake can exit rather than saturate.
-		expect(flow.outlets).toEqual([
-			{ edge: 'right', from: 0, to: 1, width: 0.075, clearDye: 0.0064, clearScalars: true, clearVelocity: true },
-			{ edge: 'top', from: 0, to: 1, width: 0.045, clearDye: 0.0144, clearScalars: true, clearVelocity: false },
-			{ edge: 'bottom', from: 0, to: 1, width: 0.045, clearDye: 0.0144, clearScalars: true, clearVelocity: false },
-			{ edge: 'left', from: 0, to: 1, width: 0.02, clearDye: 0.2025, clearScalars: true, clearVelocity: false }
-		]);
-		// Genuine flow tracers: a six-line streakline rake of persistent
-		// dye-only point sources, not autosplat packets. The rake is passive
-		// (no velocity injection) — point-footprint velocity accumulation
-		// would curl the inlet into a recirculation cell.
+		// Flux-preserving relaxing right outlet plus drains on all four edges.
+		expect(flow.outlets?.[0]).toMatchObject({
+			edge: 'right',
+			clearVelocity: true,
+			velocity: 'relax'
+		});
+		expect(flow.outlets?.length).toBe(4);
+		// Genuine flow tracers: a four-line streakline rake (single GPU batch) of
+		// passive dye-only inflow point sources clustered around the shear layers.
 		expect(KARMAN_CONFIG.autoSplatRate).toBeUndefined();
-		expect(flow.sources?.length).toBe(6);
-		expect(flow.sources?.every((s) => s.kind === 'point')).toBe(true);
+		expect(flow.sources?.length).toBe(4);
+		expect(flow.sources?.every((s) => s.kind === 'point' && s.inflow === true)).toBe(true);
 		expect(flow.sources?.every((s) => !('velocity' in s))).toBe(true);
-		expect(flow.sources?.[0]).toMatchObject({ kind: 'point', x: 0.03, y: 0.2, rate: 26, radius: 0.028 });
-		expect(flow.sources?.[5]).toMatchObject({ kind: 'point', y: 0.8 });
 		// The cylinder is painted so the bluff body is visible (ADR-0039).
 		expect(KARMAN_CONFIG.obstructionColor).toEqual({ r: 86, g: 98, b: 122 });
 		// Library preset conventions: pointer interactivity is exposed.
@@ -172,17 +171,24 @@ describe('flow-sensitive obstruction demos', () => {
 		expect(TESLA_VALVE_CONFIG.obstructions).toBeUndefined();
 	});
 
-	it('GasFlare uses an upward hot jet with scalar buoyancy from a physical nozzle slot', () => {
+	it('GasFlare uses a bounded buoyant jet from an open isothermal nozzle slot', () => {
 		const flow = GAS_FLARE_CONFIG.flow!;
 		// Two physical stack-wall obstructions form the nozzle slot.
 		expect(GAS_FLARE_CONFIG.obstructions?.length).toBe(2);
-		// Hot line jet injects velocity + temperature scalar.
+		expect(flow.walls).toBe('no-slip');
+		expect(flow.boundary?.bottom).toBe('open');
+		// Bounded inflow line jet prevents runaway temperature/dye accumulation.
 		expect(flow.sources?.[0]).toMatchObject({
 			kind: 'line',
-			velocity: { x: 25, y: 760 },
-			scalars: { temperature: 2.4 }
+			inflow: true,
+			profile: 'parabolic',
+			scalars: { temperature: 2.2 }
 		});
 		expect(flow.forces?.[0]).toMatchObject({ kind: 'buoyancy', scalar: 'temperature' });
+		expect(flow.scalarFields?.[0]).toMatchObject({
+			name: 'temperature',
+			wall: 'isothermal'
+		});
 		expect(flow.visualization?.colorBy).toBe('temperature');
 		// Honest framing: not a compressible rocket-throat model.
 		expect(gasFlare).not.toContain('de Laval');

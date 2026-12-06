@@ -97,7 +97,7 @@ describe('disturbance force', () => {
 		expect([...selected([{ kind: 'gravity', vector: { x: 1, y: 0 } }])]).toEqual(['flowForce']);
 		expect([...selected([force])]).toEqual(['flowDisturbance']);
 		const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(flowForceShader));
-		expect([...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe('ad4d5cd5b4ca9463a9926396030191e25b227710266be1676adc23e5ffbb1b3c');
+		expect([...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe('da254c557ced441c358ea11a08c36b20834bfbe31380adaa0dab1322e6eedea3');
 		expect(flowDisturbanceShader).toContain('b + uSeed + 1.0');
 		expect(flowDisturbanceShader).toContain('t + 193.0');
 	});

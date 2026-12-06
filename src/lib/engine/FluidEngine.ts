@@ -1433,6 +1433,10 @@ export class FluidEngine implements FluidHandle {
 	/* ---------------------------------------------------------------------- */
 
 	splat(x: number, y: number, dx: number, dy: number, color: RGB): void {
+		this.splatWithDose(x, y, dx, dy, color, S.DYE_SPLAT_DOSE);
+	}
+
+	private splatWithDose(x: number, y: number, dx: number, dy: number, color: RGB, dyeDose: number): void {
 		if (this.disposed || this.contextLost || this.failed || !isFiniteSplat(x, y, dx, dy, color)) return;
 		// Conservatively activate even for a numerically zero splat. Proving a
 		// caller's future values are zero is not worth a false-idle solver.
@@ -1444,7 +1448,7 @@ export class FluidEngine implements FluidHandle {
 		this.withGl(() => {
 			this.splatTo(this.velocity, x, y, { r: dx, g: dy, b: 0 }, radius, 0);
 			this.dyeMayContainContent = true;
-			this.splatTo(this.dye, x, y, color, radius, this.config.STICKY ? this.config.STICKY_AMPLIFY : 0, S.DYE_SPLAT_DOSE);
+			this.splatTo(this.dye, x, y, color, radius, this.config.STICKY ? this.config.STICKY_AMPLIFY : 0, dyeDose);
 		});
 		this.invalidateRender();
 	}
@@ -5199,6 +5203,8 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			this.bindStickyMask();
 			gl.uniform1i(this.flowForceProgram.uniforms.uScalar, 7);
 		}
+		this.bindSolidMaskUniforms(this.flowForceProgram.uniforms, 2, 3);
+		gl.uniform2f(this.flowForceProgram.uniforms.uSimTexelSize, this.velocity.texelSizeX, this.velocity.texelSizeY);
 		gl.uniform1f(this.flowForceProgram.uniforms.dt, dt);
 		if (force.kind === 'gravity' || force.kind === 'pressureGradient') {
 			gl.uniform2f(this.flowForceProgram.uniforms.uGravity, force.vector.x, force.vector.y);
@@ -6702,10 +6708,19 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	}
 
 	private splatPointer(pointer: Pointer): void {
+		const n = pointer.sampleCount;
+		if (n <= 0) return;
 		const force = this.config.SPLAT_FORCE * pointer.pressureScale;
+		// Normalize per-sample dye and thickness dose by coalesced event count so high-polling-rate
+		// mice/trackpads don't over-deposit 2x-16x dye brightness and inflate visible splat width.
+		const color =
+			n > 1
+				? { r: pointer.color.r / n, g: pointer.color.g / n, b: pointer.color.b / n }
+				: pointer.color;
+		const dose = S.DYE_SPLAT_DOSE / n;
 		const s = pointer.samples;
-		for (let i = 0; i < pointer.sampleCount; i++) {
-			this.splat(s[4 * i], s[4 * i + 1], s[4 * i + 2] * force, s[4 * i + 3] * force, pointer.color);
+		for (let i = 0; i < n; i++) {
+			this.splatWithDose(s[4 * i], s[4 * i + 1], s[4 * i + 2] * force, s[4 * i + 3] * force, color, dose);
 		}
 		pointer.sampleCount = 0;
 	}

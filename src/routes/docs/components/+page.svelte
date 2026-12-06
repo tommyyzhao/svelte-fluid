@@ -226,7 +226,7 @@ ${SCRIPT_CLOSE}
 	<strong>Contrast:</strong> with <code>minContrast={'{'}4.5{'}'}</code> every fluid pixel is lightened or darkened (hue kept) until it meets AA against the text colour; pixels that already pass are untouched. Glass presets are excluded because reflections composite after this pass. The text colour is read once on mount; pass <code>contrastColor</code> for theme switches or per-section colours.
 </div>
 
-<p>Defaults to <code>pointerTarget='window'</code> and <code>splatOnHover=true</code>. Also accepts <code>maxPixelRatio</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
+<p>Defaults to <code>pointerTarget='window'</code>, <code>splatOnHover=true</code>, <code>splatRadius=0.06</code>, <code>splatForce=1800</code>, <code>velocityDissipation=0.45</code>, and <code>pressureIterations=10</code> (calibrated for a 64-grid full-viewport canvas). Also accepts <code>maxPixelRatio</code>, <code>fallback</code>, <code>poster</code>, <code>posterAlt</code>, <code>fallbackText</code>, <code>onReady</code>, <code>onError</code>, and all <a href="{base}/docs/configuration">FluidConfig</a> props.</p>
 
 <!-- ============================================================ -->
 <h2 id="fluidreveal">&lt;FluidReveal&gt;</h2>

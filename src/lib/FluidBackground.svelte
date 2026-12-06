@@ -45,11 +45,17 @@
 		class: className,
 		style,
 		children,
-		// Background-optimized defaults (consumer can override)
+		// Background-optimized defaults (consumer can override).
+		// Splat force and radius are calibrated for the 64-grid full-viewport canvas so
+		// cursor wakes stay crisp (~55 px visible plume) and track actual cursor speed
+		// (~1x after multi-frame Gaussian overlap) instead of overshooting at 5-7x.
 		simResolution = 64,
 		dyeResolution = 512,
-		pressureIterations = 6,
+		pressureIterations = 10,
 		bloomIterations = 4,
+		splatRadius = 0.06,
+		splatForce = 1800,
+		velocityDissipation = 0.45,
 		autoSplatRate = 0,
 		initialSplatCount = 0,
 		backColor = { r: 8, g: 8, b: 16 },
@@ -219,6 +225,9 @@
 			{dyeResolution}
 			{pressureIterations}
 			{bloomIterations}
+			{splatRadius}
+			{splatForce}
+			{velocityDissipation}
 			{autoSplatRate}
 			{initialSplatCount}
 			{backColor}

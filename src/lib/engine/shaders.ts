@@ -476,7 +476,9 @@ ${DYE_GEOMETRY_GLSL}
             vec3 c = mix(b, c3, smoothstep(0.48, 0.78, t));
             return mix(c, c4, smoothstep(0.72, 1.00, t));
         }
-        return mix(mix(vec3(0.10, 0.025, 0.005), vec3(1.0, 0.34, 0.04), smoothstep(0.0, 0.55, t)), vec3(1.5, 1.1, 0.45), smoothstep(0.45, 1.0, t));
+        vec3 ember = mix(vec3(0.0), vec3(0.45, 0.045, 0.004), smoothstep(0.0, 0.24, t));
+        vec3 flame = mix(ember, vec3(1.15, 0.36, 0.03), smoothstep(0.18, 0.62, t));
+        return mix(flame, vec3(2.8, 1.85, 0.72), smoothstep(0.54, 1.0, t));
     }
 
     float mapFlowValue(float rawValue) {
@@ -857,6 +859,10 @@ ${DYE_GEOMETRY_GLSL}
         }
         outAlpha = min(outAlpha, 1.0);
     #endif
+    #ifdef OBSTRUCTION_FILL
+        display = mix(display, uObstructionFillColor, obCoverage);
+        outAlpha = max(outAlpha, obCoverage);
+    #endif
     #ifdef CONTRAST_FLOOR
         {
             // Pixels whose composite over the reference misses minContrast become
@@ -868,7 +874,11 @@ ${DYE_GEOMETRY_GLSL}
             // Transparent canvas: undyed pixels are the page itself (nothing to correct),
             // and the fix covers only where the dye is shown. Opaque canvas: the
             // composite already includes the back colour.
+        #ifdef OBSTRUCTION_FILL
+            float cover = uCompositeBackground > 0.5 ? 1.0 : max(cmask, obCoverage);
+        #else
             float cover = uCompositeBackground > 0.5 ? 1.0 : cmask;
+        #endif
             if (uCompositeBackground < 0.5) need *= smoothstep(0.0, 0.02, outAlpha);
             display = mix(display, fixedComp * cover, need);
             outAlpha = mix(outAlpha, cover, need);
@@ -909,10 +919,6 @@ ${DYE_GEOMETRY_GLSL}
                 outAlpha = min(outAlpha + halo, 1.0);
             }
         }
-    #endif
-    #ifdef OBSTRUCTION_FILL
-        display = mix(display, uObstructionFillColor, obCoverage);
-        outAlpha = max(outAlpha, obCoverage);
     #endif
         display = clamp(display + ditherNoise() * outAlpha, 0.0, outAlpha);
         gl_FragColor = vec4(display, outAlpha);
@@ -1641,6 +1647,9 @@ export const flowForceShader: string = `
     varying vec2 vUv;
     uniform sampler2D uVelocity;
     uniform sampler2D uScalar;
+    uniform sampler2D uSolidMask;
+    uniform float uHasSolidMask;
+    uniform vec2 uSimTexelSize;
     uniform float dt;
     uniform vec2 uGravity;
     uniform vec2 uBuoyancyDirection;
@@ -1658,8 +1667,18 @@ export const flowForceShader: string = `
         vec2 velocity = texture2D(uVelocity, vUv).xy;
         velocity += uGravity * dt;
         if (uBuoyancyStrength != 0.0) {
-            float scalar = channel(texture2D(uScalar, vUv), uScalarChannel);
-            velocity += normalize(uBuoyancyDirection + vec2(0.00001)) * (scalar - uBuoyancyAmbient) * uBuoyancyStrength * dt;
+            float solid = uHasSolidMask > 0.5 ? texture2D(uSolidMask, vec2(vUv.x, 1.0 - vUv.y)).r : 0.0;
+            if (solid <= 0.5) {
+                // 4-tap box filter over the sim cell avoids aliasing when scalar lives at dyeResolution.
+                vec2 q = uSimTexelSize * 0.25;
+                float scalar = 0.25 * (
+                    channel(texture2D(uScalar, vUv + vec2(-q.x, -q.y)), uScalarChannel) +
+                    channel(texture2D(uScalar, vUv + vec2( q.x, -q.y)), uScalarChannel) +
+                    channel(texture2D(uScalar, vUv + vec2(-q.x,  q.y)), uScalarChannel) +
+                    channel(texture2D(uScalar, vUv + vec2( q.x,  q.y)), uScalarChannel)
+                );
+                velocity += normalize(uBuoyancyDirection + vec2(0.00001)) * (scalar - uBuoyancyAmbient) * uBuoyancyStrength * dt;
+            }
         }
         gl_FragColor = vec4(clamp(velocity, -1000.0, 1000.0), 0.0, 1.0);
     }

@@ -153,9 +153,7 @@
 	autoSplatRate={stickyAutoAnimate ? 0.12 : 0}
 	autoSplatCount={1}
 	autoSplatSwirl={0.4}
-	velocityDissipation={0.22}
 	densityDissipation={0.84}
-	splatRadius={0.14}
 	backColor={paperColor}
 	seed={777}
 >
@@ -322,7 +320,7 @@
 					<GasFlare seed={701} maxPixelRatio={1.5} aria-label="GasFlare flow scene" />
 				</Card>
 				<Card
-					title="Venturi"
+					title="Venturi (velocity view)"
 					snippet={presetUsageSnippet('Venturi')}
 					fullSnippet={presetScaffoldSnippet('Venturi')}
 					playgroundHref="{base}/playground?mode=flow&scene=Venturi"
