@@ -129,11 +129,9 @@
 
 <h2 id="gasflare">GasFlare</h2>
 
-<p>A hot jet enters through a physical slot and rises under temperature-scalar buoyancy, coloured by a fire transfer ramp.</p>
+<p>A free-standing hot buoyant plume rises under temperature-scalar buoyancy, coloured by an AgX fire transfer ramp. Moving the cursor smoothly repositions the flame origin across the canvas (with hover splats off by default) and glides back to centre on pointer leave.</p>
 
-<p><strong>Obstructions:</strong> two lower slabs form the stack walls around a center slot. The top and side edges drain the plume so it does not saturate the canvas.</p>
-
-<p><strong>Physics limits:</strong> this is a low-speed jet/plume simulation with carried heat and buoyancy. It does not model combustion chemistry, gas compression, soot, radiation, or heat release.</p>
+<p><strong>Physics limits:</strong> this is a low-speed buoyant plume simulation with carried heat, thermal diffusion, radiative cooling, and buoyancy. It does not model combustion chemistry, gas compression, soot, or heat release.</p>
 
 <PresetReference id="GasFlare" />
 

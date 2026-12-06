@@ -197,10 +197,10 @@ describe('source pulse clock', () => {
 describe('solver pass order', () => {
 	it('advects velocity before the projection so the displayed velocity is divergence-clean', () => {
 		expect(engineSrc).toMatch(
-			/this\.advectVelocity\(dt\);[\s\S]*this\.applyViscosity\(dt\);[\s\S]*this\.applyWallFriction\(\);[\s\S]*this\.projectVelocity\(\);/
+			/this\.advectVelocity\(dt\);[\s\S]*this\.applyViscosity\(dt\);[\s\S]*this\.applyWallFriction\(dt\);[\s\S]*this\.projectVelocity\(dt\);/
 		);
 		expect(engineSrc).toMatch(
-			/private projectVelocity\(\): void \{[\s\S]*this\.divergenceProgram\.bind\(\);[\s\S]*this\.pressureProgram\.bind\(\);[\s\S]*this\.gradientSubtractProgram\.bind\(\);/
+			/private projectVelocity\(dt = 1 \/ 60\): void \{[\s\S]*this\.divergenceProgram\.bind\(\);[\s\S]*this\.pressureProgram\.bind\(\);[\s\S]*this\.gradientSubtractProgram\.bind\(\);/
 		);
 	});
 
@@ -208,7 +208,7 @@ describe('solver pass order', () => {
 		expect(engineSrc).toContain("if (!prescribedOnly) this.applyFlowOutlets(['velocity'], dt);");
 		expect(engineSrc).not.toContain("this.applyFlowOutlets(prescribedOnly ? ['dye', 'scalar'] : ['velocity', 'dye', 'scalar']);");
 		expect(engineSrc).toMatch(
-			/this\.projectVelocity\(\);[\s\S]*const simulateDye = this\.shouldSimulateDye\(\);[\s\S]*this\.advectScalar\(dt\);[\s\S]*this\.applyFlowOutlets\(simulateDye \? \['dye', 'scalar'\] : \['scalar'\]\);/
+			/this\.projectVelocity\(dt\);[\s\S]*const simulateDye = this\.shouldSimulateDye\(\);[\s\S]*this\.advectScalar\(dt\);[\s\S]*this\.applyFlowOutlets\(simulateDye \? \['dye', 'scalar'\] : \['scalar'\], dt\);/
 		);
 	});
 
@@ -222,7 +222,7 @@ describe('solver pass order', () => {
 	});
 
 	it('substeps the solver from maxTimeStep instead of injecting one large frame step', () => {
-		expect(engineSrc).toContain('clampSimulationDeltaSeconds(dt, this.config.MAX_TIME_STEP, this.config.SUBSTEPS)');
+		expect(engineSrc).toContain('clampSimulationDeltaSeconds(dt, this.config.MAX_TIME_STEP, effectiveSubsteps)');
 		expect(engineSrc).toContain('const stepCount = this.simulationSubsteps(dt);');
 		expect(engineSrc).toContain('const stepDt = dt / stepCount;');
 		expect(engineSrc).toContain('this.step(stepDt);');
@@ -232,7 +232,8 @@ describe('solver pass order', () => {
 		expect(shadersSrc).toContain('export const viscosityShader');
 		expect(shadersSrc).toContain('vec2 velocity = (source + uAlpha * (L + R + T + B)) / (1.0 + 4.0 * uAlpha);');
 		expect(shadersSrc).toContain('export const wallFrictionShader');
-		expect(shadersSrc).toContain('float damping = clamp(1.0 - uWallFriction * edge, 0.0, 1.0);');
+		expect(shadersSrc).toContain('float baseDamping = clamp(1.0 - uWallFriction * edge, 0.0, 1.0);');
+		expect(shadersSrc).toContain('min(max(rd.x, rd.y), 0.0)');
 		expect(engineSrc).toContain("'viscosity',");
 		expect(engineSrc).toContain("case 'viscosity': this.viscosityProgram = program;");
 		expect(engineSrc).toContain("case 'wallFriction': this.wallFrictionProgram = program;");

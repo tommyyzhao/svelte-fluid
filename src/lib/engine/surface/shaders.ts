@@ -119,32 +119,57 @@ void main () {
 `;
 
 /**
- * Hessian (xx, xy, yy; CSS px⁻¹) of the displayed height smoothed by a Gaussian
- * of σ = 2 cells, at cell resolution. Caustics read this, not the B-spline's
- * own second derivative: focusing then follows the wave scale, and 2–4-cell
- * residue (which the caustic depth amplifies ~9×) cannot mottle the floor.
+ * Exact rank-1 separable Hessian (xx, xy, yy; CSS px⁻¹) of the displayed height
+ * smoothed by a Gaussian of σ = 2 cells, at cell resolution. Two 13-tap 1D passes
+ * (H then V) reproduce the 169-tap 2D kernel to FP32 epsilon (6.5× fewer taps),
+ * including the exact constant-field zero-curvature identity via subtracting
+ * `h0 * sum(W0) * sum(W2)` from the diagonal terms.
  */
-export const SURFACE_CURVATURE_FS: string = /* glsl */ `#version 300 es
+export const SURFACE_CURVATURE_H_FS: string = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uState;
-uniform float uCell;
 out vec4 outCurv;
 const float S2 = 4.0; // σ², cells²
 void main () {
 	ivec2 c = ivec2(gl_FragCoord.xy);
 	ivec2 n = textureSize(uState, 0);
 	float h0 = texelFetch(uState, c, 0).b;
-	vec3 hess = vec3(0.0);
-	for (int j = -6; j <= 6; j++) {
-		for (int i = -6; i <= 6; i++) {
-			float x = float(i);
-			float y = float(j);
-			// Relative to the centre: a constant field has exactly zero curvature
-			// even though the truncated kernel does not sum to zero.
-			float v = texelFetch(uState, clamp(c + ivec2(i, j), ivec2(0), n - 1), 0).b - h0;
-			hess += v * exp(-(x * x + y * y) / (2.0 * S2)) * vec3(x * x - S2, x * y, y * y - S2);
-		}
+	vec3 acc = vec3(0.0);
+	for (int i = -6; i <= 6; i++) {
+		float x = float(i);
+		float g = exp(-(x * x) / (2.0 * S2));
+		float h = texelFetch(uState, clamp(c + ivec2(i, 0), ivec2(0), n - 1), 0).b;
+		acc += h * g * vec3(1.0, x, x * x - S2);
 	}
+	outCurv = vec4(acc, h0);
+}
+`;
+
+export const SURFACE_CURVATURE_V_FS: string = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D uCurvH;
+uniform float uCell;
+out vec4 outCurv;
+const float S2 = 4.0; // σ², cells²
+void main () {
+	ivec2 c = ivec2(gl_FragCoord.xy);
+	ivec2 n = textureSize(uCurvH, 0);
+	float h0 = texelFetch(uCurvH, c, 0).a;
+	vec3 hess = vec3(0.0);
+	float sumW0 = 0.0;
+	float sumW2 = 0.0;
+	for (int j = -6; j <= 6; j++) {
+		float y = float(j);
+		float g = exp(-(y * y) / (2.0 * S2));
+		float w2 = (y * y - S2) * g;
+		sumW0 += g;
+		sumW2 += w2;
+		vec3 r = texelFetch(uCurvH, clamp(c + ivec2(0, j), ivec2(0), n - 1), 0).rgb;
+		hess += vec3(g * r.z, y * g * r.y, w2 * r.x);
+	}
+	// Relative to the centre: a constant field has exactly zero curvature
+	// even though the truncated 1D kernel does not sum to zero.
+	hess.xz -= h0 * sumW0 * sumW2;
 	// ∂²G = G·(x² − σ²)/σ⁴ and G·xy/σ⁴ with G = exp(−r²/2σ²)/(2πσ²).
 	outCurv = vec4(hess / (6.2831853 * S2 * S2 * S2 * uCell * uCell), 0.0);
 }
@@ -263,6 +288,50 @@ void main () {
 	vec2 px = gl_FragCoord.xy;
 	vec2 uv = px / uRes;
 	vec2 p = px / uDpr;
+	float dither = (texture(uDither, px / 64.0).r * 2.0 - 1.0) / 255.0;
+#ifdef OVERLAY
+	// Caustics overlay (ADR-0094): light terms only, so the content beneath is never
+	// resampled. No walls, no SDF, no 16-tap B-spline: only the smoothed Hessian.
+	// Intensity is the area ratio of the refracted grid, I = 1/|J|, J = det(I + s·H)
+	// (flux is conserved, so its area mean is 1). The singular folds are regularized by
+	// the sun's angular size: a fold is blurred over uOverlay.z CSS px, i.e. by
+	// |∇J|·blur in J, never less than one pixel's change of J. So lines taper and dim
+	// where J crosses zero fast, and widen and brighten where it crosses slowly and at
+	// the cusps where folds meet. No contour threshold, no fixed-width stroke.
+	ivec2 nO = textureSize(uCurv, 0);
+	vec3 hcO = texture(uCurv, p / (vec2(nO) * uCell)).rgb;
+	float sO = uOverlay.x * uRefractGain;
+	float J = (1.0 + sO * hcO.x) * (1.0 + sO * hcO.z) - sO * sO * hcO.y * hcO.y;
+	float eps = max(fwidth(J) * uDpr * uOverlay.z, 1e-3);
+	float I = min(inversesqrt(J * J + eps * eps), 12.0);
+	float v;
+	if (uCaustic.y > 0.5) {
+		// Light tone: light cannot be added to near-white paper, so only the broad
+		// defocused regions (I < 1) shade, softly. Foci stay page-bright.
+		// Shading only follows a ripple and fades with it; the clamp bounds the peak.
+		v = 0.7 * smoothstep(0.0, 0.8, 1.0 - I);
+	} else {
+		// Dark tone: the excess over the mean, tone-mapped; dim regions add nothing.
+		// x²/(x + 0.25) eases in with zero slope at I = 1, so the boundary of the lit
+		// region is C¹: a plain max(I − 1, 0) hinge drew any straight iso-line of I
+		// (a plane wave's crest) as a visible straight edge.
+		float x = max(I - 1.0, 0.0);
+		x = x * x / (x + 0.25);
+		v = x / (x + 2.5);
+	}
+	// Edge fade from the analytic rect, a smooth product over its four sides. Not
+	// the SDF: the overlay's rect is the whole canvas, so its coverage mask has no
+	// edge along the straight sides and the JFA SDF only measures distance to the
+	// corner arcs. Light then ran full strength into the canvas edge: a hard cut.
+	vec4 side = vec4(p.x - uFillRect.z, uFillRect.w - p.x, p.y - uFillRect.x, uFillRect.y - p.y);
+	vec4 ramp = smoothstep(vec4(0.0), vec4(uOverlay.w), side);
+	float fade = ramp.x * ramp.y * ramp.z * ramp.w;
+	// Never above the contrast-clamped peak (look.ts overlayCap), dither included.
+	float kO = clamp(uOverlay.y * clamp(v, 0.0, 1.0) * fade + dither * step(0.001, v * fade), 0.0, uOverlay.y);
+	outColor = vec4(uOverlayTint * kO, kO);
+	return;
+#endif
+
 	float dPx = sdfPx(uv);
 	float coverage = clamp(0.5 - dPx, 0.0, 1.0);
 
@@ -316,48 +385,6 @@ void main () {
 #ifdef SLOPE_PROBE
 	// Test probe: the reconstructed field itself, before optics (float target).
 	outColor = vec4(h, grad, hess.x + hess.z);
-	return;
-#endif
-	float dither = (texture(uDither, px / 64.0).r * 2.0 - 1.0) / 255.0;
-#ifdef OVERLAY
-	// Caustics overlay (ADR-0094): light terms only, so the content beneath is never
-	// resampled. No walls: the edge fades instead of climbing a meniscus.
-	// Intensity is the area ratio of the refracted grid, I = 1/|J|, J = det(I + s·H)
-	// (flux is conserved, so its area mean is 1). The singular folds are regularized by
-	// the sun's angular size: a fold is blurred over uOverlay.z CSS px, i.e. by
-	// |∇J|·blur in J, never less than one pixel's change of J. So lines taper and dim
-	// where J crosses zero fast, and widen and brighten where it crosses slowly and at
-	// the cusps where folds meet. No contour threshold, no fixed-width stroke.
-	vec3 hcO = texture(uCurv, p / (vec2(n) * uCell)).rgb;
-	float sO = uOverlay.x * uRefractGain;
-	float J = (1.0 + sO * hcO.x) * (1.0 + sO * hcO.z) - sO * sO * hcO.y * hcO.y;
-	float eps = max(fwidth(J) * uDpr * uOverlay.z, 1e-3);
-	float I = min(inversesqrt(J * J + eps * eps), 12.0);
-	float v;
-	if (uCaustic.y > 0.5) {
-		// Light tone: light cannot be added to near-white paper, so only the broad
-		// defocused regions (I < 1) shade, softly. Foci stay page-bright.
-		// Shading only follows a ripple and fades with it; the clamp bounds the peak.
-		v = 0.7 * smoothstep(0.0, 0.8, 1.0 - I);
-	} else {
-		// Dark tone: the excess over the mean, tone-mapped; dim regions add nothing.
-		// x²/(x + 0.25) eases in with zero slope at I = 1, so the boundary of the lit
-		// region is C¹: a plain max(I − 1, 0) hinge drew any straight iso-line of I
-		// (a plane wave's crest) as a visible straight edge.
-		float x = max(I - 1.0, 0.0);
-		x = x * x / (x + 0.25);
-		v = x / (x + 2.5);
-	}
-	// Edge fade from the analytic rect, a smooth product over its four sides. Not
-	// the SDF: the overlay's rect is the whole canvas, so its coverage mask has no
-	// edge along the straight sides and the JFA SDF only measures distance to the
-	// corner arcs. Light then ran full strength into the canvas edge: a hard cut.
-	vec4 side = vec4(p.x - uFillRect.z, uFillRect.w - p.x, p.y - uFillRect.x, uFillRect.y - p.y);
-	vec4 ramp = smoothstep(vec4(0.0), vec4(uOverlay.w), side);
-	float fade = ramp.x * ramp.y * ramp.z * ramp.w;
-	// Never above the contrast-clamped peak (look.ts overlayCap), dither included.
-	float kO = clamp(uOverlay.y * clamp(v, 0.0, 1.0) * fade + dither * step(0.001, v * fade), 0.0, uOverlay.y);
-	outColor = vec4(uOverlayTint * kO, kO);
 	return;
 #endif
 

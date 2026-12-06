@@ -52,14 +52,18 @@
 		resolved = resolveTone(tone, root);
 		binding = attachSurface(canvas, root, measure, (v) => (live = v));
 		let pending = 0;
-		invalidate = () => {
-			canvas.style.visibility = 'hidden';
+		const scheduleRemeasure = () => {
 			if (pending) return;
 			pending = requestAnimationFrame(() => {
 				pending = 0;
 				resolved = resolveTone(tone, root);
 				binding?.update();
 			});
+		};
+		invalidate = () => {
+			// Fail closed across DOM/style mutations until the next frame re-verifies contrast.
+			canvas.style.visibility = 'hidden';
+			scheduleRemeasure();
 		};
 		const observer = new MutationObserver((records) => {
 			if (records.some((record) => {
@@ -69,13 +73,15 @@
 		});
 		observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'], attributeOldValue: true });
 		for (let el = root.parentElement; el; el = el.parentElement) observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'], attributeOldValue: true });
+		// Pseudo-class transitions (:hover/:active/:focus) remeasure on the next frame
+		// without blinking the overlay hidden on every child boundary crossing.
 		const events = ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'focusin', 'focusout'] as const;
-		for (const event of events) root.addEventListener(event, invalidate, true);
+		for (const event of events) root.addEventListener(event, scheduleRemeasure, true);
 		document.fonts?.addEventListener('loadingdone', invalidate);
 		return () => {
 			observer.disconnect();
 			cancelAnimationFrame(pending);
-			for (const event of events) root.removeEventListener(event, invalidate, true);
+			for (const event of events) root.removeEventListener(event, scheduleRemeasure, true);
 			document.fonts?.removeEventListener('loadingdone', invalidate);
 			invalidate = () => {};
 			binding?.destroy();

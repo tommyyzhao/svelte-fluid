@@ -143,17 +143,26 @@
 				autoRevealRaf = requestAnimationFrame(tick);
 				return;
 			}
+			const firstFrame = previousReadyFrame === undefined;
+			const dtMs =
+				previousReadyFrame === undefined ? 1000 / 60 : Math.min(50, Math.max(0, now - previousReadyFrame));
 			if (previousReadyFrame !== undefined) elapsed += now - previousReadyFrame;
 			previousReadyFrame = now;
+			const frameScale = Math.min(2, Math.max(0.25, (dtMs * 60) / 1000));
 			const t = elapsed * 0.001 * resolvedAutoAnimateSpeed;
 			const x = 0.5 + 0.25 * Math.cos(0.7 * t) * Math.sin(0.9 * t);
 			const y = 0.5 + 0.15 * Math.sin(1.1 * t);
-			const dx = 800 * (x - autoRevealPrevX);
-			const dy = 800 * (y - autoRevealPrevY);
+			if (firstFrame) {
+				autoRevealPrevX = x;
+				autoRevealPrevY = y;
+			}
+			const dx = (800 * (x - autoRevealPrevX)) / frameScale;
+			const dy = (800 * (y - autoRevealPrevY)) / frameScale;
 			autoRevealPrevX = x;
 			autoRevealPrevY = y;
 			// High-intensity white — dye color doesn't matter for reveal, only intensity
-			inner.handle.splat(x, y, dx, dy, { r: 10, g: 10, b: 10 });
+			const dose = 10 * frameScale;
+			inner.handle.splat(x, y, dx, dy, { r: dose, g: dose, b: dose });
 			autoRevealRaf = requestAnimationFrame(tick);
 		}
 		autoRevealRaf = requestAnimationFrame(tick);

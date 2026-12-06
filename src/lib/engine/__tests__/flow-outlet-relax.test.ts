@@ -120,7 +120,7 @@ describe('flux-preserving outlet', () => {
 			[...new Uint8Array(digest)]
 				.map((b) => b.toString(16).padStart(2, '0'))
 				.join('')
-		).toBe('42766f1ea10fa36302b7cd94593e1aa1e6159fad39711d8058744c46d02eaaff');
+		).toBe('0363d34beeba31cd47f86e1cce55a73a155ed36497b699d00626f060ab222219');
 		expect(flowOutletReduceShader).toContain('i < 8');
 		expect(flowOutletReduceShader).toContain('vec2(uv.x, 1.0 - uv.y)');
 		expect(flowOutletRelaxShader).toContain('exp(-dt * uRate * gate * gate)');

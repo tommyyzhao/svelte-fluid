@@ -158,17 +158,25 @@
 				autoDistortRaf = requestAnimationFrame(tick);
 				return;
 			}
+			const firstFrame = previousReadyFrame === undefined;
+			const dtMs =
+				previousReadyFrame === undefined ? 1000 / 60 : Math.min(50, Math.max(0, now - previousReadyFrame));
 			if (previousReadyFrame !== undefined) elapsed += now - previousReadyFrame;
 			previousReadyFrame = now;
+			const frameScale = Math.min(2, Math.max(0.25, (dtMs * 60) / 1000));
 			// `autoAnimateSpeed` scales curve time (it was previously ignored).
 			const t = elapsed * 0.001 * resolvedAutoAnimateSpeed;
 			const x = 0.5 + 0.25 * Math.sin(2 * t - Math.PI);
 			const y = 0.5 + 0.1 * Math.sin(5 * t) * Math.cos(2 * t);
-			const dx = 800 * (x - autoDistortPrevX);
-			const dy = 800 * (y - autoDistortPrevY);
+			if (firstFrame) {
+				autoDistortPrevX = x;
+				autoDistortPrevY = y;
+			}
+			const dx = (800 * (x - autoDistortPrevX)) / frameScale;
+			const dy = (800 * (y - autoDistortPrevY)) / frameScale;
 			autoDistortPrevX = x;
 			autoDistortPrevY = y;
-			inner.handle.splat(x, y, dx, dy, { r: intensity * 0.001, g: 0, b: 0 });
+			inner.handle.splat(x, y, dx, dy, { r: intensity * 0.001 * frameScale, g: 0, b: 0 });
 			autoDistortRaf = requestAnimationFrame(tick);
 		}
 		autoDistortRaf = requestAnimationFrame(tick);

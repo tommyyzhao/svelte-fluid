@@ -4804,7 +4804,8 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const frameMs = Math.max(0, now - this.lastUpdateTime);
 		this.recordPerformanceFrameTime(frameMs);
 		let dt = frameMs / 1000;
-		dt = clampSimulationDeltaSeconds(dt, this.config.MAX_TIME_STEP, this.config.SUBSTEPS);
+		const effectiveSubsteps = this.config.AUTO_PERFORMANCE ? this.performanceSubsteps : this.config.SUBSTEPS;
+		dt = clampSimulationDeltaSeconds(dt, this.config.MAX_TIME_STEP, effectiveSubsteps);
 		this.lastUpdateTime = now;
 		return dt;
 	}
@@ -4863,7 +4864,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 	private simulationSubsteps(dt: number): number {
 		const configured = Math.max(1, Math.min(8, Math.floor(this.performanceSubsteps)));
-		const required = Math.max(1, Math.ceil(dt / this.config.MAX_TIME_STEP));
+		const required = Math.max(1, Math.ceil(dt / this.config.MAX_TIME_STEP - 1e-6));
 		return Math.max(configured, required);
 	}
 
@@ -4960,7 +4961,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 					const cx = s && s.type !== 'svgPath' ? s.cx : 0.5;
 					const cy = s && s.type !== 'svgPath' ? s.cy : 0.5;
 					splatDx = -(y - cy) * swirl;
-					splatDy = (x - cx) * swirl;
+					splatDy = (x - cx) * aspect * swirl;
 				}
 				this.splat(x, y, splatDx, splatDy, color);
 			}
@@ -5229,7 +5230,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.velocity.swap();
 	}
 
-	private applyFlowOutlets(targets: Array<'velocity' | 'dye' | 'scalar'>, dt = 0): void {
+	private applyFlowOutlets(targets: Array<'velocity' | 'dye' | 'scalar'>, dt = 1 / 60): void {
 		const outlets = this.config.FLOW?.outlets;
 		if (!outlets?.length) return;
 		for (const target of targets) {
@@ -5240,7 +5241,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			for (const outlet of outlets) {
 				if (target === 'velocity' && !outlet.clearVelocity) continue;
 				if (target === 'velocity' && outlet.velocity === 'relax') {
-					this.applyFlowOutletBatch(fbo, batch);
+					this.applyFlowOutletBatch(fbo, batch, dt);
 					batch.length = 0;
 					this.applyFlowOutletRelax(outlet, dt);
 					continue;
@@ -5254,12 +5255,12 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 					keep: target === 'dye' ? outlet.clearDye ?? 0 : target === 'scalar' ? 0 : 0.25
 				});
 				if (batch.length === FLOW_OUTLET_BATCH_SIZE) {
-					this.applyFlowOutletBatch(fbo, batch);
+					this.applyFlowOutletBatch(fbo, batch, dt);
 					batch.length = 0;
 				}
 			}
 
-			this.applyFlowOutletBatch(fbo, batch);
+			this.applyFlowOutletBatch(fbo, batch, dt);
 		}
 	}
 
@@ -5302,11 +5303,12 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		return edge === 'left' ? 0 : edge === 'right' ? 1 : edge === 'top' ? 2 : 3;
 	}
 
-	private applyFlowOutletBatch(target: DoubleFBO, batch: FlowOutletBatchEntry[]): void {
+	private applyFlowOutletBatch(target: DoubleFBO, batch: FlowOutletBatchEntry[], dt = 1 / 60): void {
 		if (batch.length === 0) return;
 		const gl = this.gl;
 		this.flowOutletProgram.bind();
 		gl.uniform1f(this.flowOutletProgram.uniforms.uHeightCeiling, target === this.dye ? S.DYE_HEIGHT_CEILING : 0);
+		gl.uniform1f(this.flowOutletProgram.uniforms.dt, Number.isFinite(dt) ? dt : 1 / 60);
 		gl.uniform1i(this.flowOutletProgram.uniforms.uTarget, target.read.attach(0));
 		gl.uniform1i(this.flowOutletProgram.uniforms.uCount, batch.length);
 
@@ -6026,7 +6028,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		}
 	}
 
-	private applyWallFriction(): void {
+	private applyWallFriction(dt = 1 / 60): void {
 		if (this.config.WALL_FRICTION <= 0 || !this.solidMaskTexture) return;
 		const gl = this.gl;
 		this.wallFrictionProgram.bind();
@@ -6035,11 +6037,12 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.bindSolidMaskUniforms(this.wallFrictionProgram.uniforms, 1, 2);
 		gl.uniform1f(this.wallFrictionProgram.uniforms.uWallFriction, this.config.WALL_FRICTION);
 		gl.uniform1f(this.wallFrictionProgram.uniforms.uWallFrictionWidth, this.config.WALL_FRICTION_WIDTH);
+		gl.uniform1f(this.wallFrictionProgram.uniforms.dt, Number.isFinite(dt) ? dt : 1 / 60);
 		this.blit(this.velocity.write);
 		this.velocity.swap();
 	}
 
-	private projectVelocity(): void {
+	private projectVelocity(dt = 1 / 60): void {
 		const gl = this.gl;
 		this.divergenceProgram.bind();
 		gl.uniform2f(this.divergenceProgram.uniforms.texelSize, this.velocity.texelSizeX, this.velocity.texelSizeY);
@@ -6049,13 +6052,25 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.bindSolidMaskUniforms(this.divergenceProgram.uniforms, 2, 3);
 		this.blit(this.divergence);
 
+		const stepDt = Number.isFinite(dt) ? dt : 1 / 60;
+		const dtScale = stepDt * 60;
+		const basePressure = this.config.PRESSURE;
+		const warmStart =
+			stepDt <= 0
+				? 1
+				: Math.abs(dtScale - 1) < 1e-3
+					? basePressure
+					: basePressure > 0
+						? Math.pow(basePressure, dtScale)
+						: 0;
+
 		const iterations = this.performancePressureIterations;
 		if (iterations <= 0) {
 			// Degenerate config: keep the old standalone warm-start decay so
 			// stored pressure doesn't freeze at its last value forever.
 			this.clearProgram.bind();
 			gl.uniform1i(this.clearProgram.uniforms.uTexture, this.pressure.read.attach(0));
-			gl.uniform1f(this.clearProgram.uniforms.value, this.config.PRESSURE);
+			gl.uniform1f(this.clearProgram.uniforms.value, warmStart);
 			this.blit(this.pressure.write);
 			this.pressure.swap();
 		}
@@ -6080,7 +6095,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			this.bindSolidMaskUniforms(this.pressureJacobi2Program.uniforms, 2, 3);
 			gl.uniform1f(this.pressureJacobi2Program.uniforms.uStickyPressure, stickyPressure);
 			for (let k = 0; k < pairs; k++) {
-				gl.uniform1f(this.pressureJacobi2Program.uniforms.uScaleInner, k === 0 ? this.config.PRESSURE : 1.0);
+				gl.uniform1f(this.pressureJacobi2Program.uniforms.uScaleInner, k === 0 ? warmStart : 1.0);
 				gl.uniform1i(this.pressureJacobi2Program.uniforms.uPressure, this.pressure.read.attach(0));
 				this.blit(this.pressure.write);
 				this.pressure.swap();
@@ -6097,7 +6112,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			for (let i = 0; i < singles; i++) {
 				gl.uniform1f(
 					this.pressureProgram.uniforms.uPressureScale,
-					pairs === 0 && i === 0 ? this.config.PRESSURE : 1.0
+					pairs === 0 && i === 0 ? warmStart : 1.0
 				);
 				gl.uniform1i(this.pressureProgram.uniforms.uPressure, this.pressure.read.attach(0));
 				this.blit(this.pressure.write);
@@ -6147,7 +6162,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			}
 			this.advectScalar(dt);
 			this.applyScalarTransport(dt);
-			this.applyFlowOutlets(simulateDye ? ['dye', 'scalar'] : ['scalar']);
+			this.applyFlowOutlets(simulateDye ? ['dye', 'scalar'] : ['scalar'], dt);
 			return;
 		}
 
@@ -6180,8 +6195,8 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		// (epic 0001 1a) — the old per-stage applyMask blits are gone.
 		this.advectVelocity(dt);
 		this.applyViscosity(dt);
-		this.applyWallFriction();
-		this.projectVelocity();
+		this.applyWallFriction(dt);
+		this.projectVelocity(dt);
 		this.advanceTracers(dt);
 
 		const simulateDye = this.shouldSimulateDye();
@@ -6191,7 +6206,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		}
 		this.advectScalar(dt);
 		this.applyScalarTransport(dt);
-		this.applyFlowOutlets(simulateDye ? ['dye', 'scalar'] : ['scalar']);
+		this.applyFlowOutlets(simulateDye ? ['dye', 'scalar'] : ['scalar'], dt);
 	}
 
 	private renderProfiled(target: FBO | null): void {
@@ -6214,7 +6229,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			const sunrays = this.requireOptionalFBO(this.sunrays, 'sunrays');
 			const sunraysTemp = this.requireOptionalFBO(this.sunraysTemp, 'sunrays temporary');
 			this.profileGroup('sunrays', () => {
-				this.applySunrays(light, this.dye.write, sunrays);
+				this.applySunrays(light, sunraysTemp, sunrays);
 				this.blur(sunrays, sunraysTemp, 1);
 			});
 		}
@@ -6255,7 +6270,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		if (this.config.SUNRAYS && hasDyeContent && !absorptionActive(this.config)) {
 			const sunrays = this.requireOptionalFBO(this.sunrays, 'sunrays');
 			const sunraysTemp = this.requireOptionalFBO(this.sunraysTemp, 'sunrays temporary');
-			this.applySunrays(light, this.dye.write, sunrays);
+			this.applySunrays(light, sunraysTemp, sunrays);
 			this.blur(sunrays, sunraysTemp, 1);
 		}
 
