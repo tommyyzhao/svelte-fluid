@@ -180,7 +180,7 @@ export function flowPresetToCustomControls(def: PresetDefinition): CustomFlowCon
 			: 0;
 	const buoy = forces.find((f) => f.kind === 'buoyancy');
 	const buoyancy =
-		buoy && buoy.kind === 'buoyancy' ? clamp(roundStep(buoy.strength, 5), 0, 180) : 0;
+		buoy && buoy.kind === 'buoyancy' ? clamp(roundStep(buoy.strength, 5), 0, 320) : 0;
 
 	const vis = flow?.visualization;
 	const validTransfers = new Set<FlowTransferChoice>(['ink', 'water', 'fire', 'cfd']);

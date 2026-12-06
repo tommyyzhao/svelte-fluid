@@ -371,39 +371,70 @@ export const TOROIDAL_CONFIG: PresetConfig = {
 const GAS_FLARE_LEFT_WALL = 'M 34 100 L 46 100 L 46 74 C 44 72, 41 71, 37 72 L 34 76 Z';
 const GAS_FLARE_RIGHT_WALL = 'M 54 100 L 66 100 L 66 76 L 63 72 C 59 71, 56 72, 54 74 Z';
 
+// First-principles buoyant gas flare (CFL ~ 3.5, Fr ~ 2 at exit):
+// - Open bottom bore + isothermal no-slip walls eliminate dead-end recirculation
+//   and hot wall stripes.
+// - `inflow: true` bounds injected temperature and dye (no runaway T -> 288 blowup).
+// - Real viscosity + thermal diffusivity + radiative cooling produce a coherent
+//   billowing diffusion flame instead of grid-scale embers/blobs.
 const GAS_FLARE_FLOW: FlowConfig = {
 	mode: 'live',
-	boundary: { left: 'open', right: 'open', top: 'open', bottom: 'wall' },
+	walls: 'no-slip',
+	boundary: { left: 'open', right: 'open', top: 'open', bottom: 'open' },
 	sources: [
 		{
 			kind: 'line',
-			from: { x: 0.455, y: 0.245 },
-			to: { x: 0.545, y: 0.245 },
-			velocity: { x: 25, y: 760 },
-			dye: { r: 0.9, g: 0.24, b: 0.025 },
-			scalars: { temperature: 2.4 },
+			from: { x: 0.468, y: 0.19 },
+			to: { x: 0.532, y: 0.19 },
+			inflow: true,
+			velocity: { x: 6, y: 185 },
+			dye: { r: 1.2, g: 0.42, b: 0.06 },
+			scalars: { temperature: 2.2 },
 			rate: 60,
-			radius: 0.045,
+			radius: 0.036,
 			profile: 'parabolic'
-		},
-		{
-			kind: 'line',
-			from: { x: 0.18, y: 0.42 },
-			to: { x: 0.18, y: 0.82 },
-			velocity: { x: 42, y: 0 },
-			rate: 10,
-			radius: 0.18,
-			profile: 'uniform'
 		}
 	],
 	outlets: [
-		{ edge: 'top', from: 0, to: 1, width: 0.09, clearDye: 0.18, clearScalars: true, clearVelocity: true },
+		{
+			edge: 'top',
+			from: 0,
+			to: 1,
+			width: 0.09,
+			clearDye: 0.15,
+			clearScalars: true,
+			clearVelocity: true,
+			velocity: 'relax',
+			relaxRate: 12
+		},
 		{ edge: 'left', from: 0.36, to: 1, width: 0.035, clearDye: 0.35, clearScalars: false, clearVelocity: false },
 		{ edge: 'right', from: 0.36, to: 1, width: 0.035, clearDye: 0.35, clearScalars: false, clearVelocity: false }
 	],
-	scalarFields: [{ name: 'temperature', dissipation: 0.5, advection: 'standard', range: [0, 3.2] }],
-	forces: [{ kind: 'buoyancy', scalar: 'temperature', direction: { x: 0, y: 1 }, strength: 160, ambient: 0.03 }],
-	visualization: { colorBy: 'temperature', scalar: 'temperature', glowBy: 'scalar', transfer: 'fire', range: [0, 3.2], scale: 0.9 }
+	scalarFields: [
+		{
+			name: 'temperature',
+			dissipation: 0.62,
+			advection: 'standard',
+			range: [0, 2.2],
+			diffusivity: 0.0014,
+			diffusionIterations: 2,
+			wall: 'isothermal',
+			radiativeCooling: 0.18
+		}
+	],
+	forces: [
+		{ kind: 'buoyancy', scalar: 'temperature', direction: { x: 0, y: 1 }, strength: 280, ambient: 0.04 },
+		{
+			kind: 'disturbance',
+			acceleration: 95,
+			scale: 3.4,
+			correlationTime: 0.55,
+			seed: 701,
+			region: { x: 0.24, y: 0.24, width: 0.52, height: 0.7 }
+		},
+		{ kind: 'pressureGradient', vector: { x: 10, y: 0 } }
+	],
+	visualization: { colorBy: 'temperature', scalar: 'temperature', glowBy: 'scalar', transfer: 'fire', range: [0, 1.85], scale: 1.35 }
 };
 
 export const GAS_FLARE_CONFIG: PresetConfig = {
@@ -411,27 +442,34 @@ export const GAS_FLARE_CONFIG: PresetConfig = {
 		{ d: GAS_FLARE_LEFT_WALL, fit: 'fill' },
 		{ d: GAS_FLARE_RIGHT_WALL, fit: 'fill' }
 	],
+	obstructionColor: { r: 26, g: 29, b: 36 },
 	flow: GAS_FLARE_FLOW,
 	openBoundary: true,
-	curl: 20,
-	densityDissipation: 0.42,
-	initialDensityDissipation: 0.55,
-	velocityDissipation: 0.055,
-	pressure: 0.85,
-	pressureIterations: 24,
+	curl: 4,
+	vorticityAdaptive: 0.8,
+	viscosity: 0.004,
+	viscosityIterations: 4,
+	densityDissipation: 0.55,
+	initialDensityDissipation: 0.65,
+	velocityDissipation: 0.08,
+	pressure: 0.88,
+	pressureIterations: 20,
 	splatRadius: 0.06,
-	splatForce: 3800,
+	splatForce: 3200,
 	shading: false,
 	colorful: false,
+	toneMapping: 'agx',
 	bloom: true,
-	bloomIterations: 5,
-	bloomResolution: 192,
-	bloomThreshold: 0.48,
-	bloomIntensity: 1.0,
+	bloomIterations: 4,
+	bloomResolution: 160,
+	bloomThreshold: 0.42,
+	bloomIntensity: 1.05,
 	sunrays: false,
 	sunraysWeight: 0,
-	simResolution: 160,
-	dyeResolution: 768,
+	simResolution: 128,
+	dyeResolution: 384,
+	autoPerformance: true,
+	autoPerformanceMinPressureIterations: 14,
 	initialSplatCount: 0,
 	backColor: { r: 6, g: 6, b: 8 }
 };
@@ -479,46 +517,66 @@ export const VENTURI_CONFIG: PresetConfig = {
 	backColor: { r: 6, g: 10, b: 14 }
 };
 
+// True circular cylinder (`fit: 'contain'`, D = 0.11 H blockage vs legacy 0.20 H ellipse)
+// placed at x = 0.24, y = 0.485 (1.5% vertical offset breaks symmetry cleanly so alternating
+// shedding develops rapidly and 4–5 vortex pairs fit across the wake).
 const KARMAN_CYLINDER: Obstruction = {
-	d: 'M 25 52 A 10 10 0 1 0 45 52 A 10 10 0 1 0 25 52 Z',
+	d: 'M 44.5 50 A 5.5 5.5 0 1 0 55.5 50 A 5.5 5.5 0 1 0 44.5 50 Z',
 	viewBox: [0, 0, 100, 100],
-	fit: 'fill'
+	offset: { x: -0.26, y: -0.015 },
+	fit: 'contain'
 };
 
-const KARMAN_V0 = 460;
+const KARMAN_V0 = 360;
 const KARMAN_SPLATS: PresetSplat[] = [
-	{ x: 0.04, y: 0.14, dx: KARMAN_V0, dy: 0, color: { r: 0.2, g: 0.12, b: 0.3 } },
-	{ x: 0.04, y: 0.32, dx: KARMAN_V0, dy: 0, color: { r: 0.1, g: 0.25, b: 0.3 } },
+	{ x: 0.04, y: 0.2, dx: KARMAN_V0, dy: 0, color: { r: 0.16, g: 0.14, b: 0.28 } },
+	{ x: 0.04, y: 0.36, dx: KARMAN_V0, dy: 0, color: { r: 0.08, g: 0.24, b: 0.3 } },
 	{ x: 0.04, y: 0.5, dx: KARMAN_V0, dy: 0, color: { r: 0.28, g: 0.22, b: 0.1 } },
-	{ x: 0.04, y: 0.68, dx: KARMAN_V0, dy: 0, color: { r: 0.1, g: 0.28, b: 0.16 } },
-	{ x: 0.04, y: 0.86, dx: KARMAN_V0, dy: 0, color: { r: 0.3, g: 0.12, b: 0.18 } }
+	{ x: 0.04, y: 0.64, dx: KARMAN_V0, dy: 0, color: { r: 0.08, g: 0.28, b: 0.18 } },
+	{ x: 0.04, y: 0.8, dx: KARMAN_V0, dy: 0, color: { r: 0.28, g: 0.12, b: 0.18 } }
 ];
 
-const KARMAN_RAKE_X = 0.03;
-const KARMAN_RAKE_RATE = 26;
-const KARMAN_RAKE_RADIUS = 0.028;
+const KARMAN_RAKE_X = 0.06;
+const KARMAN_RAKE_RATE = 32;
+const KARMAN_RAKE_RADIUS = 0.018;
 const karmanRakeLine = (y: number, dye: RGB) =>
-	({ kind: 'point', x: KARMAN_RAKE_X, y, dye, rate: KARMAN_RAKE_RATE, radius: KARMAN_RAKE_RADIUS }) as const;
+	({
+		kind: 'point',
+		x: KARMAN_RAKE_X,
+		y,
+		dye,
+		rate: KARMAN_RAKE_RATE,
+		radius: KARMAN_RAKE_RADIUS,
+		inflow: true
+	}) as const;
 
-// One 1/60 s step per frame (was 2 x 1/120): the 192-class solver is pass-count
-// bound, so substeps doubled GPU cost. Outlet keeps and wall friction apply per
-// step, so they are squared / 1-(1-f)^2 to keep per-frame clearing, and the
-// pressure gradient drops 64 -> 40 to restore the ~140 inlet speed that the
-// halved outlet/friction drag would otherwise raise. Measured in gpu-budget.md.
+// 4-filament smoke rake fits in one GPU source batch (MAX_FLOW_SOURCE_BATCH = 4) and
+// feeds directly into the upper/lower separating shear layers of the no-slip cylinder.
+// Paired no-slip viscosity (4 iters = 2 blits), 22 pressure iters (11 paired blits),
+// and 512 dye resolution cut frame GPU cost ~3x vs legacy 192/1024/34/8 free-slip.
 const KARMAN_FLOW: FlowConfig = {
 	mode: 'live',
+	walls: 'no-slip',
 	boundary: { left: 'open', right: 'open', top: 'open', bottom: 'open' },
-	forces: [{ kind: 'pressureGradient', vector: { x: 40, y: 0 } }],
+	forces: [{ kind: 'pressureGradient', vector: { x: 46, y: 0 } }],
 	sources: [
-		karmanRakeLine(0.2, { r: 0.42, g: 0.07, b: 0.1 }),
-		karmanRakeLine(0.32, { r: 0.42, g: 0.26, b: 0.05 }),
-		karmanRakeLine(0.44, { r: 0.36, g: 0.4, b: 0.07 }),
-		karmanRakeLine(0.56, { r: 0.07, g: 0.38, b: 0.18 }),
-		karmanRakeLine(0.68, { r: 0.06, g: 0.26, b: 0.44 }),
-		karmanRakeLine(0.8, { r: 0.34, g: 0.1, b: 0.4 })
+		karmanRakeLine(0.39, { r: 0.92, g: 0.34, b: 0.12 }),
+		karmanRakeLine(0.46, { r: 0.95, g: 0.72, b: 0.16 }),
+		karmanRakeLine(0.54, { r: 0.12, g: 0.82, b: 0.68 }),
+		karmanRakeLine(0.61, { r: 0.22, g: 0.48, b: 0.96 })
 	],
 	outlets: [
-		{ edge: 'right', from: 0, to: 1, width: 0.075, clearDye: 0.0064, clearScalars: true, clearVelocity: true },
+		{
+			edge: 'right',
+			from: 0,
+			to: 1,
+			width: 0.075,
+			clearDye: 0.0064,
+			clearScalars: true,
+			clearVelocity: true,
+			velocity: 'relax',
+			relaxRate: 12
+		},
 		{ edge: 'top', from: 0, to: 1, width: 0.045, clearDye: 0.0144, clearScalars: true, clearVelocity: false },
 		{ edge: 'bottom', from: 0, to: 1, width: 0.045, clearDye: 0.0144, clearScalars: true, clearVelocity: false },
 		{ edge: 'left', from: 0, to: 1, width: 0.02, clearDye: 0.2025, clearScalars: true, clearVelocity: false }
@@ -531,25 +589,28 @@ export const KARMAN_CONFIG: PresetConfig = {
 	obstructionColor: { r: 86, g: 98, b: 122 },
 	flow: KARMAN_FLOW,
 	openBoundary: true,
-	curl: 15,
-	densityDissipation: 0.7,
-	velocityDissipation: 0.075,
+	curl: 2,
+	vorticityAdaptive: 0.8,
+	densityDissipation: 0.42,
+	velocityDissipation: 0.05,
 	maxTimeStep: 1 / 60,
 	substeps: 1,
-	viscosity: 0.009333,
-	viscosityIterations: 8,
-	wallFriction: 0.2944,
+	viscosity: 0.004,
+	viscosityIterations: 4,
+	wallFriction: 0.22,
 	wallFrictionWidth: 2,
 	pressure: 0.9,
-	pressureIterations: 34,
+	pressureIterations: 22,
 	splatRadius: 0.06,
-	splatForce: 6000,
+	splatForce: 4800,
 	shading: false,
 	colorful: false,
 	bloom: false,
 	sunrays: false,
-	simResolution: 192,
-	dyeResolution: 1024,
+	simResolution: 144,
+	dyeResolution: 512,
+	autoPerformance: true,
+	autoPerformanceMinPressureIterations: 16,
 	initialSplatCount: 0,
 	presetSplats: KARMAN_SPLATS,
 	backColor: { r: 4, g: 6, b: 14 }

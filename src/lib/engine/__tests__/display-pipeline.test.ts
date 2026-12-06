@@ -97,9 +97,12 @@ describe('linear display pipeline', () => {
 		expect(harness.displayKeywords(resolveConfig({ toneMapping: 'neutral' }, DEFAULTS))).toContain('TONE_MAP_NEUTRAL');
 		expect(harness.displayKeywords(DEFAULTS).filter((k) => k.startsWith('TONE_MAP'))).toEqual([]);
 	});
-	it('leaves every preset on the 0.8.0 default look', () => {
-		expect(GAS_FLARE_CONFIG).toMatchObject({ bloomThreshold: 0.48, bloomIntensity: 1.0 });
-		// TeslaValve is the flame-salt look, which needs AgX (ADR 0132).
-		expect(PRESETS.filter((p) => p.config.toneMapping !== undefined).map((p) => p.id)).toEqual(['TeslaValve']);
+	it('leaves non-flame presets on the 0.8.0 default look', () => {
+		expect(GAS_FLARE_CONFIG).toMatchObject({ bloomThreshold: 0.42, bloomIntensity: 1.05, toneMapping: 'agx' });
+		// TeslaValve and GasFlare are HDR flame looks, which use AgX tone mapping.
+		expect(PRESETS.filter((p) => p.config.toneMapping !== undefined).map((p) => p.id)).toEqual([
+			'GasFlare',
+			'TeslaValve'
+		]);
 	});
 });
