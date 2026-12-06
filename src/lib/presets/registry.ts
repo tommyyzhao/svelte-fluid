@@ -65,6 +65,7 @@ export const LAVA_LAMP_CONFIG: PresetConfig = {
 	colorful: false,
 	bloom: false,
 	sunrays: false,
+	dyeResolution: 384,
 	initialSplatCount: 0,
 	backColor: { r: 222, g: 218, b: 215 },
 	presetSplats: [
@@ -92,10 +93,13 @@ export const PLASMA_CONFIG: PresetConfig = {
 	colorful: true,
 	colorUpdateSpeed: 8,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomThreshold: 0.6,
 	bloomIntensity: 1.5,
 	sunrays: true,
 	sunraysWeight: 0.5,
+	dyeResolution: 512,
 	initialSplatCount: 0,
 	backColor: { r: 4, g: 2, b: 12 },
 	presetSplats: [
@@ -124,9 +128,12 @@ export const INK_IN_WATER_CONFIG: PresetConfig = {
 	shading: true,
 	colorful: false,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomIntensity: 0.6,
 	bloomThreshold: 0.4,
 	sunrays: false,
+	dyeResolution: 512,
 	autoSplatRate: 0.2,
 	autoSplatColor: { r: 0.06, g: 0.07, b: 0.5 },
 	autoSplatVelocityX: 0,
@@ -154,8 +161,11 @@ export const FROZEN_SWIRL_CONFIG: PresetConfig = {
 	shading: true,
 	colorful: false,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomIntensity: 1.0,
 	sunrays: false,
+	dyeResolution: 512,
 	initialSplatCount: 0,
 	backColor: { r: 4, g: 8, b: 24 },
 	presetSplats: [
@@ -175,9 +185,12 @@ export const AURORA_CONFIG: PresetConfig = {
 	shading: true,
 	colorful: false,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomIntensity: 1.5,
 	sunrays: true,
 	sunraysWeight: 1.4,
+	dyeResolution: 512,
 	initialSplatCount: 0,
 	backColor: { r: 2, g: 4, b: 18 },
 	presetSplats: [
@@ -207,9 +220,12 @@ export const CIRCULAR_FLUID_CONFIG: PresetConfig = {
 	colorful: true,
 	colorUpdateSpeed: 8,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomThreshold: 0.6,
 	bloomIntensity: 1.0,
 	sunrays: false,
+	dyeResolution: 512,
 	initialSplatCount: 0,
 	backColor: { r: 4, g: 2, b: 12 },
 	presetSplats: [
@@ -245,9 +261,12 @@ export const FRAME_FLUID_CONFIG: PresetConfig = {
 	colorful: true,
 	colorUpdateSpeed: 8,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomThreshold: 0.6,
 	bloomIntensity: 0.9,
 	sunrays: false,
+	dyeResolution: 512,
 	initialSplatCount: 0,
 	backColor: { r: 0, g: 0, b: 0 },
 	presetSplats: [
@@ -263,7 +282,7 @@ export const FRAME_FLUID_CONFIG: PresetConfig = {
 	autoSplatRate: 0.5,
 	autoSplatCount: 6,
 	autoSplatCenterY: 0.5,
-	autoSplatBandHeight: 2.0,
+	autoSplatBandHeight: 0.92,
 	autoSplatSwirl: 300
 };
 
@@ -281,9 +300,12 @@ export const ANNULAR_FLUID_CONFIG: PresetConfig = {
 	colorful: true,
 	colorUpdateSpeed: 8,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomThreshold: 0.6,
 	bloomIntensity: 1.0,
 	sunrays: false,
+	dyeResolution: 512,
 	initialSplatCount: 0,
 	backColor: { r: 4, g: 2, b: 12 },
 	presetSplats: [
@@ -314,13 +336,16 @@ export const SVG_PATH_FLUID_CONFIG: PresetConfig = {
 	shading: true,
 	colorful: true,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomIntensity: 0.9,
 	sunrays: false,
+	dyeResolution: 512,
 	initialSplatCount: 8,
 	backColor: { r: 2, g: 2, b: 8 },
 	autoSplatRate: 0.8,
 	autoSplatCount: 1,
-	autoSplatBandHeight: 2.0,
+	autoSplatBandHeight: 0.92,
 	autoSplatSwirl: 400
 };
 
@@ -355,10 +380,13 @@ export const TOROIDAL_CONFIG: PresetConfig = {
 	colorful: true,
 	colorUpdateSpeed: 8,
 	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
 	bloomThreshold: 0.5,
 	bloomIntensity: 1.8,
 	sunrays: true,
 	sunraysWeight: 0.6,
+	dyeResolution: 512,
 	initialSplatCount: 0,
 	backColor: { r: 2, g: 2, b: 10 },
 	presetSplats: TOROIDAL_SPLATS
@@ -368,13 +396,10 @@ export const TOROIDAL_CONFIG: PresetConfig = {
 // Flow-scene presets
 // ----------------------------------------------------------------------------
 
-const GAS_FLARE_LEFT_WALL = 'M 34 100 L 46 100 L 46 74 C 44 72, 41 71, 37 72 L 34 76 Z';
-const GAS_FLARE_RIGHT_WALL = 'M 54 100 L 66 100 L 66 76 L 63 72 C 59 71, 56 72, 54 74 Z';
-
 // First-principles buoyant gas flare (CFL ~ 3.5, Fr ~ 2 at exit):
-// - Open bottom bore + isothermal no-slip walls eliminate dead-end recirculation
-//   and hot wall stripes.
-// - `inflow: true` bounds injected temperature and dye (no runaway T -> 288 blowup).
+// - Free-standing open domain (no nozzle obstructions) so the flame origin
+//   tracks the cursor smoothly anywhere on the canvas.
+// - `inflow: true` bounds injected temperature and dye (no runaway T blowup).
 // - Real viscosity + thermal diffusivity + radiative cooling produce a coherent
 //   billowing diffusion flame instead of grid-scale embers/blobs.
 const GAS_FLARE_FLOW: FlowConfig = {
@@ -384,8 +409,8 @@ const GAS_FLARE_FLOW: FlowConfig = {
 	sources: [
 		{
 			kind: 'line',
-			from: { x: 0.468, y: 0.19 },
-			to: { x: 0.532, y: 0.19 },
+			from: { x: 0.468, y: 0.16 },
+			to: { x: 0.532, y: 0.16 },
 			inflow: true,
 			velocity: { x: 6, y: 185 },
 			dye: { r: 1.2, g: 0.42, b: 0.06 },
@@ -407,8 +432,8 @@ const GAS_FLARE_FLOW: FlowConfig = {
 			velocity: 'relax',
 			relaxRate: 12
 		},
-		{ edge: 'left', from: 0.36, to: 1, width: 0.035, clearDye: 0.35, clearScalars: false, clearVelocity: false },
-		{ edge: 'right', from: 0.36, to: 1, width: 0.035, clearDye: 0.35, clearScalars: false, clearVelocity: false }
+		{ edge: 'left', from: 0, to: 1, width: 0.035, clearDye: 0.35, clearScalars: false, clearVelocity: false },
+		{ edge: 'right', from: 0, to: 1, width: 0.035, clearDye: 0.35, clearScalars: false, clearVelocity: false }
 	],
 	scalarFields: [
 		{
@@ -430,7 +455,7 @@ const GAS_FLARE_FLOW: FlowConfig = {
 			scale: 3.4,
 			correlationTime: 0.55,
 			seed: 701,
-			region: { x: 0.24, y: 0.24, width: 0.52, height: 0.7 }
+			region: { x: 0.05, y: 0.05, width: 0.9, height: 0.9 }
 		},
 		{ kind: 'pressureGradient', vector: { x: 10, y: 0 } }
 	],
@@ -438,11 +463,6 @@ const GAS_FLARE_FLOW: FlowConfig = {
 };
 
 export const GAS_FLARE_CONFIG: PresetConfig = {
-	obstructions: [
-		{ d: GAS_FLARE_LEFT_WALL, fit: 'fill' },
-		{ d: GAS_FLARE_RIGHT_WALL, fit: 'fill' }
-	],
-	obstructionColor: { r: 26, g: 29, b: 36 },
 	flow: GAS_FLARE_FLOW,
 	openBoundary: true,
 	curl: 4,
@@ -753,7 +773,7 @@ export const PRESETS: readonly PresetDefinition[] = [
 	{ id: 'AnnularFluid', name: 'Annular Fluid', category: 'container', blurb: 'A ring-vortex orbiting between two concentric circles.', config: ANNULAR_FLUID_CONFIG },
 	{ id: 'SvgPathFluid', name: 'SVG Path Fluid', category: 'container', blurb: 'Fluid confined to an ampersand glyph (text container shape).', config: SVG_PATH_FLUID_CONFIG },
 	{ id: 'Toroidal', name: 'Toroidal', category: 'container', blurb: 'Full-spectrum flow circulating in a ring.', config: TOROIDAL_CONFIG },
-	{ id: 'GasFlare', name: 'Gas Flare', category: 'flow', blurb: 'A hot buoyant jet rising from a flare-stack nozzle.', config: GAS_FLARE_CONFIG },
+	{ id: 'GasFlare', name: 'Gas Flare', category: 'flow', blurb: 'A hot buoyant flame whose origin tracks your cursor.', config: GAS_FLARE_CONFIG },
 	{ id: 'Venturi', name: 'Venturi', category: 'flow', blurb: 'Flow accelerating through a pinched throat.', config: VENTURI_CONFIG },
 	{ id: 'Karman', name: 'Kármán Vortex Street', category: 'flow', blurb: 'Flow past a cylinder, evoking a von Kármán vortex street.', config: KARMAN_CONFIG },
 	{ id: 'TeslaValve', name: 'Tesla Valve', category: 'flow', blurb: 'A pulsed hot jet through a Tesla-valve channel.', config: TESLA_VALVE_CONFIG, frame: TESLA_VALVE_FRAME }

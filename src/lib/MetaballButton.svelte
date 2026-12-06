@@ -69,8 +69,8 @@
 	let fluidCanvas: HTMLCanvasElement | null = null;
 	let visible = true;
 	let pointerNear = false;
-	let lastFluidX = 0.5;
-	let lastFluidY = 0.5;
+	let lastFluidX: number | null = null;
+	let lastFluidY: number | null = null;
 	let fluidColorIndex = 0;
 	// Cached button viewport rect (invalidated passively on scroll/resize/ResizeObserver) so
 	// rapid pointer slashes never force synchronous layout via getBoundingClientRect().
@@ -417,22 +417,31 @@
 					const nx = (e.clientX - bRect.left) / bRect.width;
 					const ny = 1 - (e.clientY - bRect.top) / bRect.height;
 					if (nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1) {
-						const dx = (nx - lastFluidX) * 2600;
-						const dy = (ny - lastFluidY) * 2600;
+						if (lastFluidX !== null && lastFluidY !== null) {
+							const dx = (nx - lastFluidX) * 2600;
+							const dy = (ny - lastFluidY) * 2600;
+							if (Math.hypot(dx, dy) > 12) {
+								fluidEngine.splat(nx, ny, dx, dy, nextFluidColor());
+							}
+						}
 						lastFluidX = nx;
 						lastFluidY = ny;
-						if (Math.hypot(dx, dy) > 12) {
-							fluidEngine.splat(nx, ny, dx, dy, nextFluidColor());
-						}
+					} else {
+						lastFluidX = null;
+						lastFluidY = null;
 					}
 				}
 			} else if (pointerNear) {
 				setPointerNear(false);
+				lastFluidX = null;
+				lastFluidY = null;
 				engine.leavePointer();
 			}
 		};
 
 		const onWindowBlur = () => {
+			lastFluidX = null;
+			lastFluidY = null;
 			if (pointerNear || engine?.hasActiveBead) {
 				setPointerNear(false);
 				engine?.leavePointer(true);

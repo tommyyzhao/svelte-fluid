@@ -21,7 +21,15 @@ import { baseVertexShader } from '../shaders.js';
 import type { FBO } from '../internal-types.js';
 import { CAUSTICS, hexToLinear, hexToSrgb, labelBand, lookFor } from './look.js';
 import type { SurfaceControl, SurfaceTone } from './look.js';
-import { SURFACE_COMPOSITE_FS, SURFACE_CURVATURE_FS, SURFACE_MASK_FS, SURFACE_RESAMPLE_FS, SURFACE_STEP_FS, SURFACE_VS } from './shaders.js';
+import {
+	SURFACE_COMPOSITE_FS,
+	SURFACE_CURVATURE_H_FS,
+	SURFACE_CURVATURE_V_FS,
+	SURFACE_MASK_FS,
+	SURFACE_RESAMPLE_FS,
+	SURFACE_STEP_FS,
+	SURFACE_VS
+} from './shaders.js';
 import {
 	CLIMB,
 	MAX_IMPULSES_PER_STEP,
@@ -132,6 +140,7 @@ export class SurfaceEngine implements GlHostInstance {
 	private impulses: Impulse[] = [];
 	private state: { read: FBO; write: FBO } | null = null;
 	private curv: FBO | null = null;
+	private curvTemp: FBO | null = null;
 	private mask: FBO | null = null;
 	private sdf: FBO | null = null;
 	private jfa: JumpFlood | null = null;
@@ -323,6 +332,7 @@ export class SurfaceEngine implements GlHostInstance {
 		// Every handle is dead with the context; drop them without deleting.
 		this.state = null;
 		this.curv = null;
+		this.curvTemp = null;
 		this.mask = null;
 		this.sdf = null;
 		this.jfa = null;
@@ -366,12 +376,13 @@ export class SurfaceEngine implements GlHostInstance {
 		disposeFBO(gl, this.state?.read);
 		disposeFBO(gl, this.state?.write);
 		disposeFBO(gl, this.curv ?? undefined);
+		disposeFBO(gl, this.curvTemp ?? undefined);
 		disposeFBO(gl, this.mask ?? undefined);
 		disposeFBO(gl, this.sdf ?? undefined);
 		this.jfa?.dispose();
 		this.dither?.dispose();
 		if (this.dither) gl.deleteTexture(this.dither.texture);
-		this.state = this.curv = this.mask = this.sdf = this.jfa = this.dither = null;
+		this.state = this.curv = this.curvTemp = this.mask = this.sdf = this.jfa = this.dither = null;
 	}
 
 	private fail(error: unknown): void {
@@ -453,7 +464,8 @@ export class SurfaceEngine implements GlHostInstance {
 			return false;
 		}
 		let substeps = 0;
-		const n = substepsPerFrame(SPEED, this.cell);
+		const gridCell = surfaceGrid(this.cssWidth, this.cssHeight, this.config.control === 'overlay' ? OVERLAY.cell : undefined).cell;
+		const n = substepsPerFrame(SPEED, gridCell);
 		if (!this.config.reducedMotion) {
 			this.accumulator = Math.min(this.accumulator + dt, 3 / 60);
 			while (this.accumulator >= 1 / 60 - 1e-6) {
@@ -537,8 +549,11 @@ export class SurfaceEngine implements GlHostInstance {
 			this.rows = grid.rows;
 			this.cell = grid.cell;
 			disposeFBO(gl, this.curv ?? undefined);
+			disposeFBO(gl, this.curvTemp ?? undefined);
 			// Bilinear over cells: the smoothed Hessian is band-limited, so linear is exact enough.
 			this.curv = createFBO(gl, grid.cols, grid.rows, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR);
+			// Full-precision scratch for the separable H pass avoids half-float cancellation on DC offsets.
+			this.curvTemp = createFBO(gl, grid.cols, grid.rows, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST);
 			this.stepPending = true;
 			this.curvStale = true;
 		}
@@ -619,57 +634,62 @@ export class SurfaceEngine implements GlHostInstance {
 		const look = lookFor(this.config.control, this.config.tone);
 		const overlay = this.config.control === 'overlay';
 		if (this.curvStale) {
-			const k = host.program('surface-curvature', SURFACE_VS, SURFACE_CURVATURE_FS);
-			k.bind();
-			gl.uniform1i(k.uniforms.uState, this.state!.read.attach(0));
-			gl.uniform1f(k.uniforms.uCell, this.cell);
+			const kh = host.program('surface-curvature-h', SURFACE_VS, SURFACE_CURVATURE_H_FS);
+			kh.bind();
+			gl.uniform1i(kh.uniforms.uState ?? null, this.state!.read.attach(0));
+			host.blit(this.curvTemp!);
+
+			const kv = host.program('surface-curvature-v', SURFACE_VS, SURFACE_CURVATURE_V_FS);
+			kv.bind();
+			gl.uniform1i(kv.uniforms.uCurvH ?? null, this.curvTemp!.attach(0));
+			gl.uniform1f(kv.uniforms.uCell ?? null, this.cell);
 			host.blit(this.curv!);
 			this.curvStale = false;
 		}
 		const p = host.program('surface-composite', SURFACE_VS, SURFACE_COMPOSITE_FS, defines ?? (overlay ? ['OVERLAY'] : undefined));
 		p.bind();
-		// Probe variants compile some uniforms away; a missing location must be null, not undefined.
-		const u = new Proxy(p.uniforms, { get: (t, k: string) => t[k] ?? null });
+		// Probe/overlay variants compile unused uniforms away; normalize missing keys to null without allocating a Proxy.
+		const u = p.uniforms;
 		const { rect } = this.config;
-		gl.uniform1i(u.uState, this.state!.read.attach(0));
-		gl.uniform1i(u.uSdf, this.sdf!.attach(1));
-		gl.uniform1i(u.uDither, this.dither!.attach(2));
-		gl.uniform1i(u.uCurv, this.curv!.attach(3));
-		gl.uniform2f(u.uRes, this.canvas.width, this.canvas.height);
-		gl.uniform1f(u.uDpr, this.scale());
-		gl.uniform1f(u.uCell, this.cell);
-		gl.uniform3f(u.uMeniscus, MENISCUS.rise, MENISCUS.length, MENISCUS.pin);
-		gl.uniform1f(u.uDepth, DEPTH);
-		gl.uniform1f(u.uCausticDepth, CAUSTIC_DEPTH);
-		gl.uniform1f(u.uRefractCap, REFRACTION_CAP_CSS);
-		gl.uniform1f(u.uRefractGain, REFRACT_GAIN);
-		gl.uniform3fv(u.uFill, hexToLinear(look.fill));
-		gl.uniform3fv(u.uFillLow, hexToLinear(look.fillLow));
-		gl.uniform4f(u.uFillRect, this.cssHeight - rect.y - rect.height, this.cssHeight - rect.y, rect.x, rect.x + rect.width);
-		gl.uniform3fv(u.uEnvLow, look.envLow);
-		gl.uniform3fv(u.uEnvHigh, look.envHigh);
-		gl.uniform3fv(u.uLights, look.lights);
-		gl.uniform2f(u.uCaustic, look.caustic, this.config.tone === 'light' ? 1 : 0);
-		gl.uniform3fv(u.uAbsorb, look.absorb);
-		gl.uniform3fv(u.uScatter, look.scatter);
-		gl.uniform1f(u.uFocus, this.config.focus ? 1 : 0);
-		gl.uniform3fv(u.uRing, hexToSrgb(look.ring));
-		gl.uniform2f(u.uRingBand, RING.gap, RING.width);
+		gl.uniform1i(u.uState ?? null, this.state!.read.attach(0));
+		gl.uniform1i(u.uSdf ?? null, this.sdf!.attach(1));
+		gl.uniform1i(u.uDither ?? null, this.dither!.attach(2));
+		gl.uniform1i(u.uCurv ?? null, this.curv!.attach(3));
+		gl.uniform2f(u.uRes ?? null, this.canvas.width, this.canvas.height);
+		gl.uniform1f(u.uDpr ?? null, this.scale());
+		gl.uniform1f(u.uCell ?? null, this.cell);
+		gl.uniform3f(u.uMeniscus ?? null, MENISCUS.rise, MENISCUS.length, MENISCUS.pin);
+		gl.uniform1f(u.uDepth ?? null, DEPTH);
+		gl.uniform1f(u.uCausticDepth ?? null, CAUSTIC_DEPTH);
+		gl.uniform1f(u.uRefractCap ?? null, REFRACTION_CAP_CSS);
+		gl.uniform1f(u.uRefractGain ?? null, REFRACT_GAIN);
+		gl.uniform3fv(u.uFill ?? null, hexToLinear(look.fill));
+		gl.uniform3fv(u.uFillLow ?? null, hexToLinear(look.fillLow));
+		gl.uniform4f(u.uFillRect ?? null, this.cssHeight - rect.y - rect.height, this.cssHeight - rect.y, rect.x, rect.x + rect.width);
+		gl.uniform3fv(u.uEnvLow ?? null, look.envLow);
+		gl.uniform3fv(u.uEnvHigh ?? null, look.envHigh);
+		gl.uniform3fv(u.uLights ?? null, look.lights);
+		gl.uniform2f(u.uCaustic ?? null, look.caustic, this.config.tone === 'light' ? 1 : 0);
+		gl.uniform3fv(u.uAbsorb ?? null, look.absorb);
+		gl.uniform3fv(u.uScatter ?? null, look.scatter);
+		gl.uniform1f(u.uFocus ?? null, this.config.focus ? 1 : 0);
+		gl.uniform3fv(u.uRing ?? null, hexToSrgb(look.ring));
+		gl.uniform2f(u.uRingBand ?? null, RING.gap, RING.width);
 		const band = labelBand(look.text, look.fill);
-		gl.uniform2f(u.uBand, band.lo, band.hi);
+		gl.uniform2f(u.uBand ?? null, band.lo, band.hi);
 		const labels = this.config.labels.slice(0, MAX_LABELS);
-		gl.uniform1i(u.uLabelCount, labels.length);
+		gl.uniform1i(u.uLabelCount ?? null, labels.length);
 		if (labels.length) {
 			gl.uniform4fv(
-				u['uLabels[0]'],
+				u['uLabels[0]'] ?? null,
 				labels.flatMap((l) => [l.x, this.cssHeight - l.y - l.height, l.x + l.width, this.cssHeight - l.y])
 			);
 		}
-		gl.uniform4f(u.uClimb, this.climb.x, this.climb.y, this.climb.at, climbSpread(rect.width, rect.height));
-		gl.uniform3f(u.uClimbShape, CLIMB.rise, CLIMB.length, CLIMB.floor);
+		gl.uniform4f(u.uClimb ?? null, this.climb.x, this.climb.y, this.climb.at, climbSpread(rect.width, rect.height));
+		gl.uniform3f(u.uClimbShape ?? null, CLIMB.rise, CLIMB.length, CLIMB.floor);
 		const strength = overlay ? Math.min(1, Math.max(0, this.config.overlay)) : 0;
-		gl.uniform4f(u.uOverlay, OVERLAY.depth, strength, OVERLAY.blur, OVERLAY.fade);
-		gl.uniform3fv(u.uOverlayTint, CAUSTICS[this.config.tone].tint);
+		gl.uniform4f(u.uOverlay ?? null, OVERLAY.depth, strength, OVERLAY.blur, OVERLAY.fade);
+		gl.uniform3fv(u.uOverlayTint ?? null, CAUSTICS[this.config.tone].tint);
 		host.blit(target);
 	}
 }

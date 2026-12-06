@@ -242,7 +242,7 @@ describe('thermal conservative mask traversal (CPU production GLSL bodies; not G
 	it('pins unaffected ordinary/default and scalar-pass shader bytes from b66d623', async () => {
 		const hashes = {
 			advectionShader:
-				'b7fae089cbac0095bb7b57bd36ee9d789b1d30f1ec19bb08f0ebf9173a4e2456',
+				'17e40e9a105cc904e11250c3bb6124c2bc0aef5161b3ea7db51f16af09d9864c',
 			thermalCopyShader:
 				'4bfa262ef96ebcfa92cc052e2f5a137daad5da725a1b8de537ca20cab689c52f',
 			scalarDiffusionShader:

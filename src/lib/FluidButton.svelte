@@ -114,6 +114,13 @@
 
 	onMount(() => {
 		const stop = watchReducedMotion((v) => (reducedMotion = v));
+		const clearPress = () => {
+			if (!pressed) return;
+			pressed = false;
+			scheduleSleep();
+		};
+		window.addEventListener('pointerup', clearPress, { passive: true });
+		window.addEventListener('pointercancel', clearPress, { passive: true });
 		let ro: ResizeObserver | undefined;
 		if (rootEl && typeof ResizeObserver !== 'undefined') {
 			const updateSize = (w: number, h: number) => {
@@ -132,6 +139,8 @@
 		}
 		return () => {
 			stop();
+			window.removeEventListener('pointerup', clearPress);
+			window.removeEventListener('pointercancel', clearPress);
 			ro?.disconnect();
 			clearTimeout(pressTimer);
 			clearTimeout(wave2Timer);
@@ -428,12 +437,13 @@
 				const dist = Math.hypot(dx, dy);
 				if (dist > 1.0) {
 					const gain = 10 * Math.max(1.1, profile.hoverBoost) * splatStrength;
+					const dyeScale = Math.min(1, Math.max(0.25, dist / 6));
 					fluidComp?.handle?.splat(
 						pt.nx,
 						1 - pt.ny,
 						Math.max(-420, Math.min(420, dx * gain)),
 						Math.max(-420, Math.min(420, -dy * gain)),
-						nextColor(0.88)
+						nextColor(0.88 * dyeScale)
 					);
 				}
 			}
@@ -457,7 +467,6 @@
 		if (e.button === 0 && !disabled) {
 			pressed = true;
 			clearTimeout(pressTimer);
-			pressTimer = setTimeout(() => (pressed = false), 260);
 			const pt = normalizedPoint(e) ?? { nx: 0.5, ny: 0.5 };
 			explodeRippleAt(pt.nx, pt.ny, 1.15);
 		}

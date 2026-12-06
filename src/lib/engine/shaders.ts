@@ -1376,8 +1376,8 @@ export const sunraysMaskShader: string = `
     void main () {
         vec4 c = texture2D(uTexture, vUv);
         float br = max(c.r, max(c.g, c.b));
-        c.a = 1.0 - min(max(br * 20.0, 0.0), 0.8);
-        gl_FragColor = c;
+        float m = 1.0 - min(max(br * 20.0, 0.0), 0.8);
+        gl_FragColor = vec4(m, m, m, m);
     }
 `;
 
@@ -1402,12 +1402,12 @@ export const sunraysShader: string = `
         dir *= 1.0 / float(ITERATIONS) * Density;
         float illuminationDecay = 1.0;
 
-        float color = texture2D(uTexture, vUv).a;
+        float color = texture2D(uTexture, vUv).r;
 
         for (int i = 0; i < ITERATIONS; i++)
         {
             coord -= dir;
-            float col = texture2D(uTexture, coord).a;
+            float col = texture2D(uTexture, coord).r;
             color += col * illuminationDecay * weight;
             illuminationDecay *= Decay;
         }
@@ -1540,6 +1540,7 @@ export const flowOutletShader: string = `
     uniform float uWidth[MAX_FLOW_OUTLET_BATCH];
     uniform float uKeep[MAX_FLOW_OUTLET_BATCH];
     uniform float uHeightCeiling;
+    uniform float dt;
 
     void main () {
         vec4 value = texture2D(uTarget, vUv);
@@ -1560,7 +1561,11 @@ export const flowOutletShader: string = `
             keepProduct *= mix(1.0, uKeep[i], gate);
         }
 
-        gl_FragColor = value * keepProduct;
+        float dtScale = dt * 60.0;
+        float scaledKeep = dt <= 0.0
+            ? 1.0
+            : (abs(dtScale - 1.0) < 1e-3 ? keepProduct : (keepProduct > 0.0 ? pow(keepProduct, dtScale) : 0.0));
+        gl_FragColor = value * scaledKeep;
         if (uHeightCeiling > 0.0) gl_FragColor.a = clamp(gl_FragColor.a, 0.0, uHeightCeiling);
     }
 `;
@@ -1804,7 +1809,7 @@ const inlineMaskGLSL = `
             if (icr > 0.0) {
                 highp vec2 ip = vec2((uv.x - uCx) * uAspect, uv.y - uCy);
                 highp vec2 id = abs(ip) - vec2(uHalfW * uAspect, uHalfH) + icr;
-                highp float iDist = length(max(id, 0.0)) - icr;
+                highp float iDist = length(max(id, 0.0)) + min(max(id.x, id.y), 0.0) - icr;
                 innerMask = smoothstep(-0.005, 0.005, iDist);
             } else {
                 highp float dx = abs(uv.x - uCx) - uHalfW;
@@ -1816,7 +1821,7 @@ const inlineMaskGLSL = `
             if (ocr > 0.0) {
                 highp vec2 op = vec2((uv.x - uCx) * uAspect, uv.y - uCy);
                 highp vec2 od = abs(op) - vec2(uOuterHalfW * uAspect, uOuterHalfH) + ocr;
-                highp float oDist = length(max(od, 0.0)) - ocr;
+                highp float oDist = length(max(od, 0.0)) + min(max(od.x, od.y), 0.0) - ocr;
                 outerMask = 1.0 - smoothstep(-0.005, 0.005, oDist);
             } else {
                 highp float odx = abs(uv.x - uCx) - uOuterHalfW;
@@ -1827,7 +1832,7 @@ const inlineMaskGLSL = `
         } else if (uShapeType == 2) {
             highp vec2 rp = vec2((uv.x - uCx) * uAspect, uv.y - uCy);
             highp vec2 rd = abs(rp) - vec2(uHalfW * uAspect, uHalfH) + uInnerCornerRadius;
-            highp float rdDist = length(max(rd, 0.0)) - uInnerCornerRadius;
+            highp float rdDist = length(max(rd, 0.0)) + min(max(rd.x, rd.y), 0.0) - uInnerCornerRadius;
             mask = 1.0 - smoothstep(-0.005, 0.005, rdDist);
         } else if (uShapeType == 3) {
             highp vec2 p = vec2((uv.x - uCx) * uAspect, uv.y - uCy);
@@ -2470,7 +2475,11 @@ ${inlineMaskGLSL}
                 // Velocity: dampen on mask (dissipation → near-zero)
                 adjDissipation = scalarDissipation * max(0.0, 1.0 + stickyVal * uStickyStrength);
             }
-            gl_FragColor = clamp(adjDissipation * result, -1000.0, 1000.0) * im;
+            float dtScale = dt * 60.0;
+            float factor = dt <= 0.0
+                ? 1.0
+                : (abs(dtScale - 1.0) < 1e-3 ? adjDissipation : (adjDissipation > 0.0 ? pow(adjDissipation, dtScale) : 0.0));
+            gl_FragColor = clamp(factor * result, -1000.0, 1000.0) * im;
         } else {
             vec4 baseDissipation = mix(vec4(dissipation), dissipationVector, uUseDissipationVector);
             vec4 adjDissipation = mix(baseDissipation, vec4(0.0), stickyVal * uStickyStrength);
@@ -2587,7 +2596,11 @@ ${inlineMaskGLSL}
             } else {
                 adjDissipation = scalarDissipation * max(0.0, 1.0 + stickyVal * uStickyStrength);
             }
-            gl_FragColor = clamp(adjDissipation * result, -1000.0, 1000.0) * im;
+            float dtScale = dt * 60.0;
+            float factor = dt <= 0.0
+                ? 1.0
+                : (abs(dtScale - 1.0) < 1e-3 ? adjDissipation : (adjDissipation > 0.0 ? pow(adjDissipation, dtScale) : 0.0));
+            gl_FragColor = clamp(factor * result, -1000.0, 1000.0) * im;
         } else {
             vec4 baseDissipation = mix(vec4(dissipation), dissipationVector, uUseDissipationVector);
             vec4 adjDissipation = mix(baseDissipation, vec4(0.0), stickyVal * uStickyStrength);
@@ -2842,6 +2855,7 @@ export const wallFrictionShader: string = `
     uniform float uHasSolidMask;
     uniform float uWallFriction;
     uniform float uWallFrictionWidth;
+    uniform float dt;
 
     float solidAt(vec2 uv) {
         if (uHasSolidMask < 0.5) return 0.0;
@@ -2875,7 +2889,11 @@ export const wallFrictionShader: string = `
             edge = max(edge, 0.65 * solidAt(vUv - dy * 2.0));
         }
 
-        float damping = clamp(1.0 - uWallFriction * edge, 0.0, 1.0);
+        float baseDamping = clamp(1.0 - uWallFriction * edge, 0.0, 1.0);
+        float dtScale = dt * 60.0;
+        float damping = dt <= 0.0
+            ? 1.0
+            : (abs(dtScale - 1.0) < 1e-3 ? baseDamping : (baseDamping > 0.0 ? pow(baseDamping, dtScale) : 0.0));
         gl_FragColor = vec4(velocity * damping, 0.0, 1.0);
     }
 `;
@@ -3113,7 +3131,7 @@ export const applyMaskShader: string = `
             if (icr > 0.0) {
                 vec2 ip = vec2((vUv.x - uCx) * uAspect, vUv.y - uCy);
                 vec2 id = abs(ip) - vec2(uHalfW * uAspect, uHalfH) + icr;
-                float iDist = length(max(id, 0.0)) - icr;
+                float iDist = length(max(id, 0.0)) + min(max(id.x, id.y), 0.0) - icr;
                 innerMask = smoothstep(-0.005, 0.005, iDist);
             } else {
                 float dx = abs(vUv.x - uCx) - uHalfW;
@@ -3125,7 +3143,7 @@ export const applyMaskShader: string = `
             if (ocr > 0.0) {
                 vec2 op = vec2((vUv.x - uCx) * uAspect, vUv.y - uCy);
                 vec2 od = abs(op) - vec2(uOuterHalfW * uAspect, uOuterHalfH) + ocr;
-                float oDist = length(max(od, 0.0)) - ocr;
+                float oDist = length(max(od, 0.0)) + min(max(od.x, od.y), 0.0) - ocr;
                 outerMask = 1.0 - smoothstep(-0.005, 0.005, oDist);
             } else {
                 float odx = abs(vUv.x - uCx) - uOuterHalfW;
@@ -3137,7 +3155,7 @@ export const applyMaskShader: string = `
             // Rounded rect: keep inside, zero outside
             vec2 rp = vec2((vUv.x - uCx) * uAspect, vUv.y - uCy);
             vec2 rd = abs(rp) - vec2(uHalfW * uAspect, uHalfH) + uInnerCornerRadius;
-            float rdDist = length(max(rd, 0.0)) - uInnerCornerRadius;
+            float rdDist = length(max(rd, 0.0)) + min(max(rd.x, rd.y), 0.0) - uInnerCornerRadius;
             mask = 1.0 - smoothstep(-0.005, 0.005, rdDist);
         } else if (uShapeType == 3) {
             // Annulus: 1 in the ring, 0 inside inner / outside outer

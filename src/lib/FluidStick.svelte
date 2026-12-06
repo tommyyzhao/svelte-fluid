@@ -67,15 +67,13 @@
 		autoSplatRate = 0.4,
 		autoSplatCount = 3,
 		autoSplatSwirl = 500,
-		autoSplatBandHeight = 2.0,
+		autoSplatBandHeight = 0.92,
 		pointerInput = true,
 		splatOnHover = true,
 		...fluidProps
 	}: FluidStickProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
-	let containerW = $state(0);
-	let containerH = $state(0);
 	let reduced = $state(prefersReducedMotion());
 
 	let stickyMask = $derived.by((): StickyMask => ({
@@ -114,26 +112,35 @@
 				autoAnimateRaf = requestAnimationFrame(tick);
 				return;
 			}
+			const firstFrame = previousReadyFrame === undefined;
+			const dtMs =
+				previousReadyFrame === undefined ? 1000 / 60 : Math.min(50, Math.max(0, now - previousReadyFrame));
 			if (previousReadyFrame !== undefined) elapsed += (now - previousReadyFrame) * 0.001;
 			previousReadyFrame = now;
 			if (autoAnimateDuration > 0 && elapsed > autoAnimateDuration) {
 				autoAnimateRaf = undefined;
 				return;
 			}
+			const frameScale = Math.min(2, Math.max(0.25, (dtMs * 60) / 1000));
 			const t = elapsed * autoAnimateSpeed;
 			const x = 0.5 - 0.45 * Math.sin(3.0 * t - 2);
 			const y = 0.5 + 0.15 * Math.sin(2.5 * t) + 0.12 * Math.cos(2.0 * t);
-			const dx = 3 * (x - prevX) * (containerW || 300);
-			const dy = 3 * (y - prevY) * (containerH || 300);
+			if (firstFrame) {
+				prevX = x;
+				prevY = y;
+			}
+			const dx = (900 * (x - prevX)) / frameScale;
+			const dy = (900 * (y - prevY)) / frameScale;
 			prevX = x;
 			prevY = y;
 			// Color-cycling splats: on-mask dye accumulates vivid
 			// rainbow hues, off-mask fades once animation stops
 			const hue = t * 2.0;
-			const r = 1.5 * (Math.sin(hue) * 0.5 + 0.5);
-			const g = 1.5 * (Math.sin(hue + 2.094) * 0.5 + 0.5);
-			const b = 1.5 * (Math.sin(hue + 4.189) * 0.5 + 0.5);
-			inner.handle.splat(x, y, dx, -dy, { r, g, b });
+			const amp = 1.5 * frameScale;
+			const r = amp * (Math.sin(hue) * 0.5 + 0.5);
+			const g = amp * (Math.sin(hue + 2.094) * 0.5 + 0.5);
+			const b = amp * (Math.sin(hue + 4.189) * 0.5 + 0.5);
+			inner.handle.splat(x, y, dx, dy, { r, g, b });
 			autoAnimateRaf = requestAnimationFrame(tick);
 		}
 		autoAnimateRaf = requestAnimationFrame(tick);
@@ -162,8 +169,6 @@
 	{style}
 	role={text ? 'img' : undefined}
 	aria-label={text || undefined}
-	bind:clientWidth={containerW}
-	bind:clientHeight={containerH}
 	onpointerdown={onPointerActivity}
 	onpointermove={onPointerActivity}
 >

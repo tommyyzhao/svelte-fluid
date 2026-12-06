@@ -271,6 +271,13 @@ describe('performance governor pure decision function', () => {
 		}
 		expect(atBudget.continuousOverloadMs).toBe(0);
 
+		// 59.94 Hz / minor compositor jitter (< 10% headroom) must not false-shed.
+		const minorJitter = initialSyntheticState();
+		for (let i = 0; i < atBudgetFrames; i++) {
+			expect(sampleSyntheticFrame(minorJitter, targetFrameMs * 1.05, activeThresholds).changed).toBe(false);
+		}
+		expect(minorJitter.continuousOverloadMs).toBe(0);
+
 		const overloaded = initialSyntheticState();
 		const slowFrameMs = targetFrameMs * 1.25;
 		let action = 'none';
@@ -400,12 +407,13 @@ describe('FluidEngine governor integration guards', () => {
 	it('keeps requested configuration separate from effective governor quality', () => {
 		const sampler = methodBody(engineSrc, 'recordPerformanceFrameTime(frameMs: number)');
 		const delta = methodBody(engineSrc, 'calcDeltaTime(): number');
-		const projection = methodBody(engineSrc, 'projectVelocity(): void');
+		const projection = methodBody(engineSrc, 'projectVelocity(dt = 1 / 60): void');
 
 		expect(sampler).not.toContain('this.config.PRESSURE_ITERATIONS =');
 		expect(sampler).not.toContain('this.config.SUBSTEPS =');
 		expect(sampler).toContain('this.performanceSubsteps = decision.substeps');
 		expect(delta).toContain('this.config.SUBSTEPS');
+		expect(delta).toContain('this.performanceSubsteps');
 		expect(projection).toContain('this.performancePressureIterations');
 	});
 

@@ -38,10 +38,14 @@
 		backColor
 	}: ToroidalProps = $props();
 
+	let hostEl = $state<HTMLDivElement | undefined>(undefined);
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
 
-	// Re-injected each interval; same ring splats the config seeds initially.
+	// Re-injected each interval; colors and tangential speed match the registry's ring splats,
+	// while coordinates adapt to the live container aspect ratio so splats always land mid-ring.
 	const PRESET_SPLATS = TOROIDAL_CONFIG.presetSplats ?? [];
+	const RING_RADIUS = 0.315;
+	const RING_SPEED = 300;
 
 	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 
@@ -51,28 +55,50 @@
 		const rng = mulberry32((untrack(() => seed) ?? randomSeed()) >>> 0);
 		const id = setInterval(() => {
 			if (!inner || inner.handle.isPaused) return;
-			for (const s of PRESET_SPLATS) {
-				const jx = (rng() - 0.5) * 0.04;
+			const rect = hostEl?.getBoundingClientRect();
+			const aspect = rect && rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1.3;
+			const count = PRESET_SPLATS.length;
+			for (let i = 0; i < count; i++) {
+				const s = PRESET_SPLATS[i];
+				const theta = (i / count) * Math.PI * 2;
+				const jx = ((rng() - 0.5) * 0.04) / aspect;
 				const jy = (rng() - 0.5) * 0.04;
-				inner.handle.splat(s.x + jx, s.y + jy, s.dx, s.dy, s.color);
+				const x = Math.max(0.02, Math.min(0.98, 0.5 + (RING_RADIUS / aspect) * Math.cos(theta) + jx));
+				const y = Math.max(0.02, Math.min(0.98, 0.5 + RING_RADIUS * Math.sin(theta) + jy));
+				const dx = -RING_SPEED * Math.sin(theta);
+				const dy = RING_SPEED * Math.cos(theta);
+				inner.handle.splat(x, y, dx, dy, s.color);
 			}
 		}, 2000);
 		return () => clearInterval(id);
 	});
 </script>
 
-<Fluid
-	bind:this={inner}
-	{...TOROIDAL_CONFIG}
-	{width}
-	{height}
-	{maxPixelRatio}
-	{maxFps}
-	class={className}
+<div
+	bind:this={hostEl}
+	class={`toroidal-host ${className ?? ''}`.trim()}
+	style:width={width != null ? `${width}px` : undefined}
+	style:height={height != null ? `${height}px` : undefined}
 	{style}
-	{seed}
-	{lazy}
-	{splatOnHover}
-	aria-label={ariaLabel}
-	backColor={backColor ?? TOROIDAL_CONFIG.backColor}
-/>
+>
+	<Fluid
+		bind:this={inner}
+		{...TOROIDAL_CONFIG}
+		{maxPixelRatio}
+		{maxFps}
+		{seed}
+		{lazy}
+		{splatOnHover}
+		aria-label={ariaLabel}
+		backColor={backColor ?? TOROIDAL_CONFIG.backColor}
+	/>
+</div>
+
+<style>
+	.toroidal-host {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+	}
+</style>

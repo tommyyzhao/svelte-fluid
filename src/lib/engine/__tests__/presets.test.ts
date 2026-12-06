@@ -43,6 +43,14 @@ const presets = {
 
 describe('preset pointer interaction defaults', () => {
 	for (const [name, source] of Object.entries(presets)) {
+		if (name === 'GasFlare') {
+			it('GasFlare disables hover splats by default and tracks flame origin with pointer', () => {
+				expect(source).toContain('splatOnHover = false');
+				expect(source).toContain('{splatOnHover}');
+				expect(source).toContain('pointermove');
+			});
+			continue;
+		}
 		it(`${name} enables hover splats by default`, () => {
 			expect(source).toContain('splatOnHover = true');
 			expect(source).toContain('{splatOnHover}');
@@ -171,10 +179,10 @@ describe('flow-sensitive obstruction demos', () => {
 		expect(TESLA_VALVE_CONFIG.obstructions).toBeUndefined();
 	});
 
-	it('GasFlare uses a bounded buoyant jet from an open isothermal nozzle slot', () => {
+	it('GasFlare uses a bounded buoyant flame in an open domain with cursor-tracking origin', () => {
 		const flow = GAS_FLARE_CONFIG.flow!;
-		// Two physical stack-wall obstructions form the nozzle slot.
-		expect(GAS_FLARE_CONFIG.obstructions?.length).toBe(2);
+		// Free-standing flame with no bulky SVG obstructions.
+		expect(GAS_FLARE_CONFIG.obstructions).toBeUndefined();
 		expect(flow.walls).toBe('no-slip');
 		expect(flow.boundary?.bottom).toBe('open');
 		// Bounded inflow line jet prevents runaway temperature/dye accumulation.

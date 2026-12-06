@@ -75,8 +75,9 @@ interface Harness {
 
 describe('outlet relaxation hardware gates', () => {
 	for (const [name, config, pinned] of [
-		['VENTURI', VENTURI_CONFIG, { velocity: '826bc02f8a0c00a69a7b8c0b4639082f7ce1082aca4f2cd71cae5577ac5dac30', dye: '248d5c058df5371ee94465d55fc9361a8e2beb8ab9e71bc5b90e8af0e0cb4170' }],
-		['CHANNEL_OPEN_OUTLET', CHANNEL, { velocity: '2259e9e71aec753185a08cc964fcb30eb21c0ea4781babd5d146a549182870dc', dye: '51d76318ce97eb34c050a919c053d424424bbfff74363c1e6067fe7b0209d7e1' }]
+		// Updated for dt-independent outlet sponge and pressure warm-start scaling across variable dt.
+		['VENTURI', VENTURI_CONFIG, { velocity: '22fafad46d865dc1bb9470e5c17863be1d258995fe12f374c48b01d99876025c', dye: 'e6957795a0aa12623173f26c9f12019aebafc908b6d8f5ad8c6cac01743ca936' }],
+		['CHANNEL_OPEN_OUTLET', CHANNEL, { velocity: '12a6fe750b2d2a36dd8cbbd5ac692437fd00baa3ff08870ed6b69e93c7c8631d', dye: 'f5678c07be562ff3a5ab6a9b2ebca363f429281c8fee78f1117e1795d9d5a282' }]
 	] as const) {
 		// Pins are ANGLE Metal captures; other backends round differently.
 		it.runIf(/ANGLE Metal/.test(renderer))(`${name} default velocity/dye bytes match frozen pre-change hashes`, async () => {

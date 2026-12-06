@@ -43,6 +43,10 @@ export const DEFAULT_PERFORMANCE_GOVERNOR_THRESHOLDS: PerformanceGovernorThresho
 // entire hysteresis window by itself.
 export const MAX_PERFORMANCE_FRAME_SAMPLE_MS = 250;
 
+// 10% vsync headroom prevents 59.94 Hz displays (16.683 ms) and minor compositor
+// jitter from triggering false overload shedding against a 16.667 ms target.
+export const PERFORMANCE_OVERLOAD_MARGIN = 1.1;
+
 export const DISABLED_PERFORMANCE_STATE: PerformanceState = Object.freeze({
 	enabled: false,
 	tier: 'none',
@@ -103,7 +107,7 @@ export function nextContinuousOverloadMs(
 	thresholds?: Partial<PerformanceGovernorThresholds>
 ): number {
 	const resolved = resolvedThresholds(thresholds);
-	if (!Number.isFinite(emaMs) || emaMs <= resolved.targetFrameMs) return 0;
+	if (!Number.isFinite(emaMs) || emaMs <= resolved.targetFrameMs * PERFORMANCE_OVERLOAD_MARGIN) return 0;
 	const previous = Number.isFinite(previousOverloadMs) && previousOverloadMs > 0 ? previousOverloadMs : 0;
 	const sample = sanitizePerformanceFrameSampleMs(sampleMs);
 	return previous + sample;
@@ -124,7 +128,7 @@ export function performanceGovernorStep(input: PerformanceGovernorInput): Perfor
 		changed: false
 	});
 
-	if (!Number.isFinite(input.emaMs) || input.emaMs <= thresholds.targetFrameMs) {
+	if (!Number.isFinite(input.emaMs) || input.emaMs <= thresholds.targetFrameMs * PERFORMANCE_OVERLOAD_MARGIN) {
 		return noChange();
 	}
 
