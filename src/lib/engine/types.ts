@@ -821,6 +821,26 @@ export type ToroidalProps = PresetBaseProps;
 /** Props consumed by `<Plasma />`. Sizing/seed/styling are forwarded, and `backColor` may be overridden so the preset adapts to its host page; all other physics props are hard-coded. */
 export type PlasmaProps = PresetBaseProps;
 
+/** Visual palette mode for `<Afterglow />`. */
+export type AfterglowVariant = 'marbling' | 'thermal';
+
+/**
+ * Props consumed by `<Afterglow />`: an incandescent homogeneous opening that
+ * cools into a locked, MacCormack-crisp tapestry stirred by the cursor without
+ * spawning new splats or decaying further.
+ */
+export type AfterglowProps = InteractivePresetProps & {
+	/**
+	 * - `'marbling'` (default): curated cosmic-silk RGB marbling with AgX tone mapping.
+	 * - `'thermal'`: scalar energy field mapped through a hot-white → gold → crimson → indigo ramp.
+	 */
+	variant?: AfterglowVariant;
+	/** Override pointer interaction mode (`'stir'` default, or `'splat'` to paint new dye). */
+	pointerMode?: import('./engine-types.js').PointerMode;
+	/** Gentle bounded ambient curl drift after lock-in (`0` = settle-on-idle default). */
+	ambientDrift?: number;
+};
+
 /** Props consumed by `<Aurora />`. */
 export type AuroraProps = PresetBaseProps;
 

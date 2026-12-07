@@ -6,6 +6,55 @@
 /** Display tone map selector. See {@link FluidConfig.toneMapping}. */
 export type ToneMapping = 'neutral' | 'agx' | 'none';
 
+/** Pointer interaction mode. See {@link FluidConfig.pointerMode}. */
+export type PointerMode = 'splat' | 'stir';
+
+/** Easing curve for the initial density-dissipation ramp. See {@link FluidConfig.initialDensityDissipationCurve}. */
+export type DissipationCurve = 'linear' | 'easeOut' | 'step';
+
+/** Ordinary dye advection scheme. See {@link FluidConfig.dyeAdvection}. */
+export type DyeAdvection = 'semilagrangian' | 'maccormack';
+
+/** Seeding mode for {@link InitialFillConfig}. */
+export type InitialFillMode = 'palette' | 'energy';
+
+/**
+ * Single-pass procedural opening fill that saturates the fluid canvas at t = 0
+ * without Poisson clumping or dark corners. Pair with an initial dissipation
+ * ramp and `densityDissipation: 0` (plus `toneMapping: 'agx'` or `colorRamp`)
+ * for a homogeneous incandescent "Big Bang" opening that cools gently into a
+ * rich, locked tapestry.
+ */
+export interface InitialFillConfig {
+	/**
+	 * - `'palette'` (default): multi-octave RGB marbling seeded from `colors`
+	 *   and lifted toward `hotColor`, cooling across the filmic shoulder into
+	 *   rich layered hues.
+	 * - `'energy'`: scalar energy field (R = G = B) designed for `colorRamp`
+	 *   display mapping, guaranteeing zero grey mudding under arbitrary stirring.
+	 */
+	mode?: InitialFillMode;
+	/** Peak incandescent color blended into the opening fill (0–1 linear RGB). Default white `{ r: 1, g: 1, b: 1 }`. */
+	hotColor?: RGB;
+	/**
+	 * Harmonic tapestry palette (0–1 linear RGB, up to 6 stops) that emerges as
+	 * the opening cools. Omitted uses a luminous cosmic-silk default palette.
+	 */
+	colors?: ReadonlyArray<RGB>;
+	/**
+	 * Opening HDR amplitude headroom. Values ~2.2–3.5 saturate the filmic or
+	 * ramp hot plateau at t = 0 for a smooth homogeneous glow before cooling.
+	 * Default 2.6.
+	 */
+	intensity?: number;
+	/** Spatial frequency of the latent tapestry folds in canvas-height cycles. Default 2.2. */
+	scale?: number;
+	/** Latent fold separation amplitude (0–1) revealed as the field cools. Default 0.45. */
+	contrast?: number;
+	/** Initial divergence-free curl swirl speed (texels/s) aligned with the folds. Default 18. */
+	swirl?: number;
+}
+
 /** Sizing and tiling mode for {@link FluidConfig.revealCoverImageUrl}. */
 export type RevealCoverFit = 'cover' | 'contain' | 'tile';
 
@@ -483,11 +532,86 @@ export interface FluidConfig {
 	 */
 	initialDensityDissipation?: number;
 	/**
-	 * Duration in seconds over which to ramp from
+	 * Duration in seconds (simulation time) over which to ramp from
 	 * `initialDensityDissipation` to `densityDissipation`. Default: 0
 	 * (no ramp — `initialDensityDissipation` is ignored).
 	 */
 	initialDensityDissipationDuration?: number;
+	/**
+	 * Easing curve for the initial dissipation ramp.
+	 * - `'linear'` (default): uniform linear interpolation from `initialDensityDissipation` to `densityDissipation`.
+	 * - `'easeOut'`: decelerates smoothly into the steady-state value (ideal for graceful lock-in).
+	 * - `'step'`: holds `initialDensityDissipation` for the full duration, then snaps to `densityDissipation`.
+	 * Hot-updatable.
+	 */
+	initialDensityDissipationCurve?: DissipationCurve;
+	/**
+	 * Optional peak-dye lock threshold (0–HDR linear RGB). When positive and
+	 * `densityDissipation` is 0 (or lower than the initial dissipation), the
+	 * engine monitors peak dye intensity via the GPU reduction pyramid and
+	 * automatically locks decay to `0` as soon as the field cools to or below
+	 * this target — guaranteeing a consistent locked tapestry across viewport
+	 * sizes and initial intensities. Pass `null` (default) to disable. Hot-updatable.
+	 */
+	densityLockTarget?: number | null;
+	/**
+	 * Advection scheme for ordinary RGB dye. Default `'semilagrangian'`.
+	 * `'maccormack'` enables Selle-limited 2nd-order MacCormack advection on
+	 * ordinary dye, dramatically reducing numerical diffusion so locked-in
+	 * (`densityDissipation: 0`) tapestries stay crisp through minutes of
+	 * stirring. Capability-gated back to `'semilagrangian'` when linear
+	 * filtering is unavailable. Hot-updatable.
+	 */
+	dyeAdvection?: DyeAdvection;
+	/**
+	 * Optional 1D color ramp (2–8 RGB stops in 0–1 / HDR linear space, ordered
+	 * from cool/low energy to hottest peak) applied in the display shader before
+	 * shading, specular, tone mapping, and contrast checks. Maps dye luminance
+	 * (from `colorRampRange`) smoothly along the ramp — making stirring
+	 * mathematically immune to turning muddy grey. Toggling null ↔ non-null
+	 * recompiles the display shader; updating stop colors is a hot uniform.
+	 * Default `null`.
+	 */
+	colorRamp?: ReadonlyArray<RGB> | null;
+	/**
+	 * Input dye-luminance `[min, max]` range mapped across `colorRamp`.
+	 * Default `[0, 1]`. Hot-updatable.
+	 */
+	colorRampRange?: [number, number];
+	/**
+	 * How pointer interaction affects the fluid.
+	 * - `'splat'` (default): injects both velocity and dye/thickness.
+	 * - `'stir'`: injects velocity only — accelerates and swirls existing fluid
+	 *   without introducing any new dye splats or thickness dose.
+	 * Hot-updatable.
+	 */
+	pointerMode?: PointerMode;
+	/**
+	 * Optional Gaussian radius override (NDC units, same scale as `splatRadius`)
+	 * used when `pointerMode === 'stir'`. `null` (default) reuses `splatRadius`.
+	 * Hot-updatable.
+	 */
+	stirRadius?: number | null;
+	/**
+	 * Optional impulse force override used when `pointerMode === 'stir'`.
+	 * `null` (default) reuses `splatForce`. Hot-updatable.
+	 */
+	stirForce?: number | null;
+	/**
+	 * Gentle, bounded divergence-free curl drift (texels/s²).
+	 * - `0` (default): settle-on-idle (fluid coasts to rest when untouched,
+	 *   allowing the GPU settle detector to sleep at 0% idle GPU).
+	 * - `> 0`: continuously breathes and swirls the fluid while softly capping
+	 *   runaway velocity from vigorous cursor strokes.
+	 * Hot-updatable.
+	 */
+	ambientDrift?: number;
+	/**
+	 * Single-pass procedural opening fill applied at construction and on
+	 * `handle.reseed()`. Combines cleanly with `initialSplatCount: 0` for a
+	 * homogeneous "Big Bang" start that cools into a rich tapestry. Default `null`.
+	 */
+	initialFill?: InitialFillConfig | null;
 	/** How fast velocity fades. Default 0.2. */
 	velocityDissipation?: number;
 	/**
@@ -1092,6 +1216,39 @@ export interface FluidHandle {
 	 * Calls with any non-finite argument are ignored (one console warning).
 	 */
 	splat(x: number, y: number, dx: number, dy: number, color: RGB): void;
+	/**
+	 * Inject a velocity-only impulse without adding any dye or thickness dose.
+	 * Ideal for stirring a locked-in tapestry programmatically (e.g. scroll or
+	 * gesture currents).
+	 *
+	 * @param x Normalized X coordinate (0 = left, 1 = right)
+	 * @param y Normalized Y coordinate (0 = bottom, 1 = top)
+	 * @param dx Raw X velocity (not scaled by `splatForce`)
+	 * @param dy Raw Y velocity (not scaled by `splatForce`)
+	 * @param radius Optional Gaussian radius in `splatRadius` units (defaults to `stirRadius ?? splatRadius`)
+	 */
+	stir(x: number, y: number, dx: number, dy: number, radius?: number): void;
+	/**
+	 * Immediately lock dye dissipation to `0`, freezing further color decay
+	 * while keeping velocity and stirring live. Idempotent.
+	 */
+	lockDecay(): void;
+	/**
+	 * Release a manual or target-triggered decay lock so dye resumes its
+	 * configured `densityDissipation`. Idempotent.
+	 */
+	unlockDecay(): void;
+	/**
+	 * Whether dye decay is currently locked at `0` (via `lockDecay()`,
+	 * `densityLockTarget`, or a completed ramp into `densityDissipation === 0`).
+	 */
+	readonly isDecayLocked: boolean;
+	/**
+	 * Clear live fields and replay the configured opening scene (`initialFill`,
+	 * `initialSplatCount`, `presetSplats`, and initial dissipation ramp) without
+	 * tearing down WebGL resources.
+	 */
+	reseed(): void;
 	/**
 	 * Queue N additional random splats. The backlog holds at most 64 and at
 	 * most 16 run per frame; non-finite or negative counts are ignored.

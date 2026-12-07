@@ -64,6 +64,13 @@ export const DISABLED_PERFORMANCE_STATE: PerformanceState = Object.freeze({
 export function forwardFluidHandle(get: () => FluidHandle | undefined): FluidHandle {
 	return {
 		splat: (x, y, dx, dy, color) => get()?.splat(x, y, dx, dy, color),
+		stir: (x, y, dx, dy, radius) => get()?.stir(x, y, dx, dy, radius),
+		lockDecay: () => get()?.lockDecay(),
+		unlockDecay: () => get()?.unlockDecay(),
+		get isDecayLocked() {
+			return get()?.isDecayLocked ?? false;
+		},
+		reseed: () => get()?.reseed(),
 		randomSplats: (count) => get()?.randomSplats(count),
 		pause: () => get()?.pause(),
 		resume: () => get()?.resume(),

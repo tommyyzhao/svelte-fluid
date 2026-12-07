@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import afterglow from './Afterglow.svelte?raw';
 import lavaLamp from './LavaLamp.svelte?raw';
 import plasma from './Plasma.svelte?raw';
 import inkInWater from './InkInWater.svelte?raw';
@@ -24,6 +25,7 @@ it('TeslaValve declares its wall frame', () => {
 
 /** id → (component source, exported config const name) for the drift guard. */
 const SOURCES: Record<string, { source: string; configVar: string }> = {
+	Afterglow: { source: afterglow, configVar: 'AFTERGLOW_CONFIG' },
 	LavaLamp: { source: lavaLamp, configVar: 'LAVA_LAMP_CONFIG' },
 	Plasma: { source: plasma, configVar: 'PLASMA_CONFIG' },
 	InkInWater: { source: inkInWater, configVar: 'INK_IN_WATER_CONFIG' },
@@ -41,6 +43,7 @@ const SOURCES: Record<string, { source: string; configVar: string }> = {
 };
 
 const EXPECTED_IDS = [
+	'Afterglow',
 	'AnnularFluid',
 	'Aurora',
 	'CircularFluid',
@@ -58,9 +61,9 @@ const EXPECTED_IDS = [
 ];
 
 describe('preset config registry', () => {
-	it('covers exactly the 14 exported preset wrappers', () => {
+	it('covers exactly the 15 exported preset wrappers', () => {
 		expect(PRESETS.map((p) => p.id).sort()).toEqual(EXPECTED_IDS);
-		expect(PRESETS).toHaveLength(14);
+		expect(PRESETS).toHaveLength(15);
 	});
 
 	it('every preset has a name, blurb, valid category, and a backColor default', () => {

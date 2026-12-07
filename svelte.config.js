@@ -22,6 +22,9 @@ const config = {
 			precompress: false,
 			strict: true
 		}),
+		prerender: {
+			entries: ['*', '/afterglow']
+		},
 		paths: {
 			base: process.env.BASE_PATH ?? ''
 		}

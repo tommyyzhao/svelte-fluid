@@ -54,7 +54,11 @@ describe('independent deposited thickness', () => {
 		expect(DEFAULTS.SPECULAR).toBe(0);
 		expect(DEFAULTS.REFRACTION).toBe(0);
 		for (const p of PRESETS) {
-			expect(p.config.specular).toBeUndefined();
+			if (p.id === 'Afterglow') {
+				expect(p.config.specular).toBe(0.18);
+			} else {
+				expect(p.config.specular).toBeUndefined();
+			}
 			expect(p.config.refraction).toBeUndefined();
 		}
 	});

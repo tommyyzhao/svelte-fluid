@@ -9,7 +9,7 @@
 
 <svelte:head>
 	<title>Presets — svelte-fluid</title>
-	<meta name="description" content="The fourteen svelte-fluid presets: fixed-config Fluid wrappers, with their full configs." />
+	<meta name="description" content="The fifteen svelte-fluid presets: fixed-config Fluid wrappers, with their full configs." />
 </svelte:head>
 
 <h1>Presets</h1>
@@ -36,6 +36,22 @@
 	<strong>Show code</strong> gives the full <code>&lt;Fluid&gt;</code> recipe to fork. The tables
 	are generated from the preset registry.
 </p>
+
+<hr />
+
+<h2 id="afterglow">Afterglow</h2>
+
+<p>
+	Opens in a luminous, homogeneous incandescent fill, cools gently across the filmic shoulder into a
+	rich tapestry, then locks decay to zero. Moving the cursor stirs and accelerates the locked fluid
+	without spawning new splats or decaying further, kept sharp by 2nd-order MacCormack dye advection.
+	Accepts optional <code>variant="marbling" | "thermal"</code>, <code>pointerMode</code>, and
+	<code>ambientDrift</code> props.
+</p>
+
+<p><strong>Container shape:</strong> none (full canvas).</p>
+
+<PresetReference id="Afterglow" />
 
 <hr />
 

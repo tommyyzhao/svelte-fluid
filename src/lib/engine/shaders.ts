@@ -419,6 +419,30 @@ ${DYE_GEOMETRY_GLSL}
 #ifdef SPECULAR
     uniform float uSpecular;
 #endif
+#ifdef COLOR_RAMP
+    uniform vec3 uColorRamp[8];
+    uniform int uColorRampCount;
+    uniform vec2 uColorRampRange;
+
+    vec3 sampleColorRamp(float t) {
+        float clamped = clamp(t, 0.0, 1.0);
+        int maxSeg = uColorRampCount - 1;
+        if (maxSeg <= 0) return uColorRamp[0];
+        float scaled = clamped * float(maxSeg);
+        int idx = int(floor(scaled));
+        if (idx >= maxSeg) idx = maxSeg - 1;
+        float frac = clamp(scaled - float(idx), 0.0, 1.0);
+        vec3 c0 = uColorRamp[0];
+        vec3 c1 = uColorRamp[1];
+        for (int i = 0; i < 7; i++) {
+            if (i == idx) {
+                c0 = uColorRamp[i];
+                c1 = uColorRamp[i + 1];
+            }
+        }
+        return mix(c0, c1, frac);
+    }
+#endif
 #ifdef REFRACTION
     uniform float uRefraction;
 #endif
@@ -499,6 +523,12 @@ ${DYE_GEOMETRY_GLSL}
     void main () {
         vec4 dye = texture2D(uTexture, vUv);
         vec3 c = dye.rgb;
+
+    #ifdef COLOR_RAMP
+        float rampInput = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float rampT = clamp((rampInput - uColorRampRange.x) / max(uColorRampRange.y - uColorRampRange.x, 0.0001), 0.0, 1.0);
+        c = sampleColorRamp(rampT);
+    #endif
 
     #if defined(SHADING) || defined(SPECULAR) || defined(REFRACTION)
         vec3 n = dyeNormal(vUv);
@@ -3297,5 +3327,244 @@ export const jumpFloodDistanceShader: string = `
         // No seed anywhere (empty or full mask): clamp to a large finite value.
         float d = abs(s.x) > 5000.0 ? 1.0e4 : length(s);
         gl_FragColor = vec4(texture2D(uSource, vUv).r >= 0.5 ? -d : d, 0.0, 0.0, 1.0);
+    }
+`;
+
+/**
+ * Single-pass procedural opening fill ("Big Bang" homogeneous start -> rich tapestry).
+ * uOutputKind == 0 writes dye (palette RGB marbling or scalar energy) + height dose;
+ * uOutputKind == 1 writes aligned divergence-free curl velocity from the same streamfunction.
+ */
+export const initialFillShader: string = `
+    precision highp float;
+    precision highp sampler2D;
+
+    varying vec2 vUv;
+    uniform float uSeed;
+    uniform float uFieldAspect;
+    uniform int uOutputKind;
+    uniform int uFillMode;
+    uniform float uIntensity;
+    uniform float uScale;
+    uniform float uContrast;
+    uniform float uSwirl;
+    uniform vec3 uHotColor;
+    uniform vec3 uPalette[6];
+    uniform int uPaletteCount;
+${inlineMaskGLSL}
+
+    float fillHash(vec2 p, float s) {
+        return fract(sin(dot(p, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453123);
+    }
+
+    float fillNoise(vec2 p, float s) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        float a = fillHash(i, s);
+        float b = fillHash(i + vec2(1.0, 0.0), s);
+        float c = fillHash(i + vec2(0.0, 1.0), s);
+        float d = fillHash(i + vec2(1.0, 1.0), s);
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    }
+
+    float fillFbm(vec2 p, float s) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 4; i++) {
+            v += a * fillNoise(p, s + float(i) * 19.31);
+            p = rot * p * 2.02 + vec2(13.7, 7.3);
+            a *= 0.5;
+        }
+        return v;
+    }
+
+    float streamPsi(vec2 p, float s) {
+        vec2 q = vec2(fillFbm(p, s), fillFbm(p + vec2(5.2, 1.3), s + 31.7));
+        return fillFbm(p + 1.25 * q, s + 67.1);
+    }
+
+    vec3 sampleFillPalette(float t) {
+        float clamped = clamp(t, 0.0, 1.0);
+        int maxSeg = uPaletteCount - 1;
+        if (maxSeg <= 0) return uPalette[0];
+        float scaled = clamped * float(maxSeg);
+        int idx = int(floor(scaled));
+        if (idx >= maxSeg) idx = maxSeg - 1;
+        float frac = clamp(scaled - float(idx), 0.0, 1.0);
+        vec3 c0 = uPalette[0];
+        vec3 c1 = uPalette[1];
+        for (int i = 0; i < 5; i++) {
+            if (i == idx) {
+                c0 = uPalette[i];
+                c1 = uPalette[i + 1];
+            }
+        }
+        return mix(c0, c1, frac);
+    }
+
+    void main () {
+        float im = inlineMaskValue(vUv);
+        vec2 p = vec2((vUv.x - 0.5) * uFieldAspect + 0.5, vUv.y) * max(uScale, 0.1);
+        float s = mod(uSeed, 4096.0);
+
+        if (uOutputKind == 1) {
+            float eps = 0.015;
+            float dPsiDy = (streamPsi(p + vec2(0.0, eps), s) - streamPsi(p - vec2(0.0, eps), s)) / (2.0 * eps);
+            float dPsiDx = (streamPsi(p + vec2(eps, 0.0), s) - streamPsi(p - vec2(eps, 0.0), s)) / (2.0 * eps);
+            vec2 vel = vec2(dPsiDy, -dPsiDx) * uSwirl * im;
+            gl_FragColor = vec4(clamp(vel, -1000.0, 1000.0), 0.0, 1.0);
+            return;
+        }
+
+        vec2 q = vec2(fillFbm(p, s), fillFbm(p + vec2(5.2, 1.3), s + 31.7));
+        float f1 = fillFbm(p + 1.25 * q, s + 67.1);
+        float f2 = fillFbm(p * 1.65 + 1.9 * q, s + 113.9);
+        float fold = clamp(0.62 * f1 + 0.38 * f2, 0.0, 1.0);
+        float contrast = clamp(uContrast, 0.0, 1.0);
+        float amp = mix(1.0 - 0.52 * contrast, 1.0 + 0.52 * contrast, fold);
+
+        vec3 rgb;
+        if (uFillMode == 1) {
+            float energy = max(0.02, uIntensity * amp);
+            rgb = vec3(energy);
+        } else {
+            vec3 pal = sampleFillPalette(clamp(0.72 * f1 + 0.28 * f2, 0.0, 1.0));
+            // Subtle hot-color lift gives dark channels finite HDR headroom so high
+            // intensity reads homogeneously white/hot under AgX without washing out once cooled.
+            vec3 tinted = mix(pal, uHotColor, 0.14);
+            rgb = max(vec3(0.0), tinted * uIntensity * amp);
+        }
+        float h = clamp(${DYE_HEIGHT_CEILING} * (0.28 + 0.44 * fold), 0.0, ${DYE_HEIGHT_CEILING});
+        gl_FragColor = vec4(rgb * im, h * im);
+    }
+`;
+
+/**
+ * 2-pass Selle-limited MacCormack advection for ordinary RGBA dye.
+ * Pass 0 (uCorrection == 0): forward semi-Lagrangian estimate into scratch FBO.
+ * Pass 1 (uCorrection == 1): reverse trace + 2x2 donor min/max limiter + dissipation.
+ */
+export const dyeAdvectionMacCormackShader: string = `
+    precision highp float;
+    precision highp sampler2D;
+
+    varying vec2 vUv;
+    uniform sampler2D uVelocity;
+    uniform sampler2D uSource;
+    uniform sampler2D uPhiHat;
+    uniform vec2 texelSize;
+    uniform vec2 uDyeTexelSize;
+    uniform float dt;
+    uniform float dissipation;
+    uniform float uCorrection;
+    uniform float uHeightCeiling;
+    uniform float uMultiplicative;
+    uniform sampler2D uStickyMask;
+    uniform float uStickyStrength;
+${inlineMaskGLSL}
+
+    void main () {
+        float im = inlineMaskValue(vUv);
+        vec2 vel = texture2D(uVelocity, vUv).xy;
+        vec2 disp = dt * vel * texelSize;
+        vec2 coordFwd = vUv - disp;
+
+        if (uCorrection < 0.5) {
+            vec4 fwd = texture2D(uSource, coordFwd);
+            gl_FragColor = fwd * im;
+            return;
+        }
+
+        vec4 phiHat = texture2D(uPhiHat, vUv);
+        vec2 coordRev = vUv + disp;
+        vec4 phiN = texture2D(uSource, vUv);
+        vec4 phiBar = texture2D(uPhiHat, coordRev);
+        vec4 result = phiHat + 0.5 * (phiN - phiBar);
+
+        // Selle 2008 2x2 donor limiter keeps filaments sharp with zero ringing or negative dye.
+        vec2 st = coordFwd / uDyeTexelSize - 0.5;
+        vec2 iuv = floor(st);
+        vec4 s00 = texture2D(uSource, (iuv + vec2(0.5, 0.5)) * uDyeTexelSize);
+        vec4 s10 = texture2D(uSource, (iuv + vec2(1.5, 0.5)) * uDyeTexelSize);
+        vec4 s01 = texture2D(uSource, (iuv + vec2(0.5, 1.5)) * uDyeTexelSize);
+        vec4 s11 = texture2D(uSource, (iuv + vec2(1.5, 1.5)) * uDyeTexelSize);
+        vec4 lo = min(min(s00, s10), min(s01, s11));
+        vec4 hi = max(max(s00, s10), max(s01, s11));
+        result = clamp(result, lo, hi);
+
+        if (im < 0.5 || inlineMaskValue(coordFwd) < 0.5 || inlineMaskValue(coordRev) < 0.5) {
+            result = phiHat;
+        }
+
+        float m = texture2D(uStickyMask, vec2(vUv.x, 1.0 - vUv.y)).r;
+        float dt60 = dt * 60.0;
+        if (uMultiplicative > 0.5) {
+            float effectiveDisp = mix(dissipation, 1.0, m * uStickyStrength);
+            float baseMul = clamp(effectiveDisp, 0.0, 1.0);
+            float mul = abs(dt60 - 1.0) < 0.001 ? baseMul : pow(baseMul, dt60);
+            result *= mul;
+        } else {
+            float effectiveDisp = dissipation * (1.0 - m * uStickyStrength);
+            float decay = 1.0 + effectiveDisp * dt;
+            result /= decay;
+        }
+        if (uHeightCeiling > 0.0) {
+            result.a = min(result.a, uHeightCeiling);
+        }
+        gl_FragColor = result * im;
+    }
+`;
+
+/**
+ * Truly divergence-free analytic curl-noise drift + soft velocity ceiling so a
+ * locked tapestry can breathe continuously while cursor strokes accelerate and relax cleanly.
+ */
+export const ambientDriftShader: string = `
+    precision highp float;
+    precision highp sampler2D;
+
+    varying vec2 vUv;
+    uniform sampler2D uVelocity;
+    uniform float dt;
+    uniform float uTime;
+    uniform float uDriftStrength;
+    uniform float uSeed;
+    uniform float uFieldAspect;
+${inlineMaskGLSL}
+
+    void main () {
+        float im = inlineMaskValue(vUv);
+        vec2 velocity = texture2D(uVelocity, vUv).xy;
+        vec2 p = vec2((vUv.x - 0.5) * uFieldAspect, vUv.y - 0.5) * 3.14159265;
+        float ph = mod(uSeed, 628.3185) * 0.13;
+        float t = uTime * 0.24;
+
+        // Analytic curl of a smooth 4-wave streamfunction: (dPsi/dy, -dPsi/dx), div = 0.
+        vec2 k1 = vec2(1.15, 0.85);
+        vec2 k2 = vec2(-0.92, 1.38);
+        vec2 k3 = vec2(1.78, -1.24);
+        vec2 k4 = vec2(-1.52, -1.66);
+
+        float g1 = cos(dot(k1, p) + t * 0.9 + ph);
+        float g2 = cos(dot(k2, p) - t * 0.7 + ph * 1.7);
+        float g3 = cos(dot(k3, p) + t * 1.3 + ph * 2.3) * 0.55;
+        float g4 = cos(dot(k4, p) - t * 1.1 + ph * 3.1) * 0.45;
+
+        vec2 grad = k1 * g1 + k2 * g2 + k3 * g3 + k4 * g4;
+        vec2 curlForce = vec2(grad.y, -grad.x) * 0.55;
+
+        velocity += curlForce * uDriftStrength * dt;
+
+        // Soft speed ceiling prevents runaway kinetic energy when cursor pumps a low-damping field.
+        float speed = length(velocity);
+        float softCap = max(140.0, uDriftStrength * 8.0);
+        if (speed > softCap) {
+            float damped = softCap + (speed - softCap) * exp(-2.5 * dt);
+            velocity *= damped / speed;
+        }
+        velocity *= im;
+        gl_FragColor = vec4(clamp(velocity, -1000.0, 1000.0), 0.0, 1.0);
     }
 `;

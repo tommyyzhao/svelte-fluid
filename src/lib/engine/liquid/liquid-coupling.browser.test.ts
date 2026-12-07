@@ -126,13 +126,15 @@ describe.skipIf(softwareGL)('one-way air coupling', () => {
 			paint(s, rect(62, 0, 2, 44));
 			s.fills = [{ species: 1, rect: rect(2, 28, 60, 16), markers: 3840 }];
 			engine.load(s);
+			let lastFrame: Awaited<ReturnType<typeof finish>>[number] | undefined;
 			for (let tick = 0; tick < 600; tick++) {
 				engine.step({ tick, emit: [], edits: [] });
 				if (tick % 8 === 7) await yieldGpu();
-				engine.pollSensors();
+				const frames = engine.pollSensors();
+				if (frames.length) lastFrame = frames[frames.length - 1];
 			}
 			const before = centroid(engine);
-			const f0 = (await finish(engine, gl)).at(-1)!;
+			const f0 = (await finish(engine, gl)).at(-1) ?? lastFrame!;
 			const level0 = surface(f0, 64, rect(5, 0, 54, 44));
 			let maxLevelChange = 0,
 				maxDrift = 0;
