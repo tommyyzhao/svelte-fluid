@@ -427,9 +427,25 @@ describe('forwardFluidHandle', () => {
 	it('delegates to live handle and falls back safely when unmounted', () => {
 		let paused = false;
 		const calls: string[] = [];
+		let decayLocked = false;
 		const inner = {
 			splat: () => {
 				calls.push('splat');
+			},
+			stir: () => {
+				calls.push('stir');
+			},
+			lockDecay: () => {
+				decayLocked = true;
+			},
+			unlockDecay: () => {
+				decayLocked = false;
+			},
+			get isDecayLocked() {
+				return decayLocked;
+			},
+			reseed: () => {
+				calls.push('reseed');
 			},
 			randomSplats: (n: number) => {
 				calls.push(`random:${n}`);

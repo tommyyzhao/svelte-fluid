@@ -751,12 +751,94 @@ export const TESLA_VALVE_CONFIG: PresetConfig = {
 	backColor: { r: 0, g: 0, b: 0 }
 };
 
+export const AFTERGLOW_CONFIG: PresetConfig = {
+	initialSplatCount: 0,
+	initialFill: {
+		mode: 'palette',
+		hotColor: { r: 1.0, g: 0.98, b: 0.94 },
+		colors: [
+			{ r: 0.08, g: 0.14, b: 0.48 },
+			{ r: 0.1, g: 0.56, b: 0.86 },
+			{ r: 0.68, g: 0.22, b: 0.66 },
+			{ r: 0.96, g: 0.54, b: 0.22 },
+			{ r: 1.0, g: 0.92, b: 0.78 }
+		],
+		intensity: 3.1,
+		scale: 2.3,
+		contrast: 0.48,
+		swirl: 22
+	},
+	densityDissipation: 0,
+	initialDensityDissipation: 1.65,
+	initialDensityDissipationDuration: 2.1,
+	initialDensityDissipationCurve: 'easeOut',
+	densityLockTarget: 1.25,
+	dyeAdvection: 'maccormack',
+	velocityDissipation: 0.45,
+	ambientDrift: 0,
+	curl: 14,
+	vorticityAdaptive: 0.5,
+	pressure: 0.8,
+	pressureIterations: 16,
+	pointerInput: true,
+	pointerMode: 'stir',
+	splatOnHover: true,
+	splatRadius: 0.18,
+	stirRadius: 0.18,
+	splatForce: 2600,
+	stirForce: 2600,
+	shading: true,
+	specular: 0.18,
+	colorful: true,
+	toneMapping: 'agx',
+	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
+	bloomIntensity: 0.55,
+	bloomThreshold: 0.85,
+	bloomSoftKnee: 0.7,
+	sunrays: false,
+	simResolution: 128,
+	dyeResolution: 512,
+	backColor: { r: 8, g: 7, b: 14 }
+};
+
+export const AFTERGLOW_THERMAL_CONFIG: PresetConfig = {
+	...AFTERGLOW_CONFIG,
+	initialFill: {
+		mode: 'energy',
+		hotColor: { r: 1.0, g: 0.98, b: 0.92 },
+		intensity: 2.4,
+		scale: 2.2,
+		contrast: 0.52,
+		swirl: 22
+	},
+	initialDensityDissipation: 1.65,
+	densityLockTarget: 1.05,
+	colorRamp: [
+		{ r: 0.03, g: 0.02, b: 0.08 },
+		{ r: 0.18, g: 0.05, b: 0.34 },
+		{ r: 0.68, g: 0.12, b: 0.32 },
+		{ r: 0.98, g: 0.46, b: 0.1 },
+		{ r: 1.15, g: 0.88, b: 0.45 },
+		{ r: 1.65, g: 1.58, b: 1.48 }
+	],
+	colorRampRange: [0.42, 1.02]
+};
+
 // ----------------------------------------------------------------------------
 // Aggregate
 // ----------------------------------------------------------------------------
 
 /** Ordered preset definitions: classic → container → flow. */
 export const PRESETS: readonly PresetDefinition[] = [
+	{
+		id: 'Afterglow',
+		name: 'Afterglow',
+		category: 'classic',
+		blurb: 'Homogeneous incandescent opening that cools into a locked tapestry you stir without decaying or spawning splats.',
+		config: AFTERGLOW_CONFIG
+	},
 	{ id: 'LavaLamp', name: 'Lava Lamp', category: 'classic', blurb: 'Warm buoyant blobs rising in a glass vessel.', config: LAVA_LAMP_CONFIG },
 	{
 		id: 'Plasma',

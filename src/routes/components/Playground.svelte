@@ -16,15 +16,21 @@
 		MetaballButton,
 		TeslaValve,
 		Venturi,
+		type DissipationCurve,
+		type DyeAdvection,
 		type FlowConfig,
+		type FluidHandle,
+		type InitialFillConfig,
 		type MetaballButtonSize,
 		type MetaballCursorMode,
 		type MetaballLook,
 		type MetaballMaterial,
 		type MetaballShape,
 		type MetaballTone,
+		type PointerMode,
 		type RevealCoverFit,
-		type RGB
+		type RGB,
+		type ToneMapping
 	} from '$lib/index.js';
 	import {
 		METABALL_MATERIALS,
@@ -93,6 +99,106 @@
 	let autoSplatRate = $state(0.45);
 	let autoSplatCount = $state(1);
 	let autoSplatSwirl = $state(350);
+
+	// Afterglow / lock-in / stir controls
+	type ColorRampPreset = 'none' | 'thermal' | 'aurora' | 'obsidian';
+	const COLOR_RAMP_PRESETS: Record<Exclude<ColorRampPreset, 'none'>, { label: string; stops: RGB[]; range: [number, number] }> = {
+		thermal: {
+			label: 'Thermal (white -> gold -> crimson -> indigo)',
+			stops: [
+				{ r: 0.03, g: 0.02, b: 0.08 },
+				{ r: 0.18, g: 0.05, b: 0.34 },
+				{ r: 0.68, g: 0.12, b: 0.32 },
+				{ r: 0.98, g: 0.46, b: 0.1 },
+				{ r: 1.15, g: 0.88, b: 0.45 },
+				{ r: 1.65, g: 1.58, b: 1.48 }
+			],
+			range: [0.42, 1.02]
+		},
+		aurora: {
+			label: 'Aurora (white -> cyan -> violet -> navy)',
+			stops: [
+				{ r: 0.02, g: 0.03, b: 0.1 },
+				{ r: 0.07, g: 0.18, b: 0.45 },
+				{ r: 0.14, g: 0.62, b: 0.78 },
+				{ r: 0.56, g: 0.32, b: 0.86 },
+				{ r: 0.95, g: 0.72, b: 0.96 },
+				{ r: 1.6, g: 1.6, b: 1.65 }
+			],
+			range: [0.42, 1.02]
+		},
+		obsidian: {
+			label: 'Obsidian Silk (pearl -> champagne -> slate)',
+			stops: [
+				{ r: 0.04, g: 0.04, b: 0.06 },
+				{ r: 0.16, g: 0.18, b: 0.24 },
+				{ r: 0.44, g: 0.46, b: 0.54 },
+				{ r: 0.86, g: 0.78, b: 0.66 },
+				{ r: 1.55, g: 1.52, b: 1.46 }
+			],
+			range: [0.42, 1.02]
+		}
+	};
+	let fluidStageRef = $state<{ handle: FluidHandle } | undefined>(undefined);
+	let presetStageRef = $state<{ handle: FluidHandle } | undefined>(undefined);
+	let pointerMode = $state<PointerMode>('splat');
+	let initialFillMode = $state<'none' | 'palette' | 'energy'>('none');
+	let initialFillIntensity = $state(3.1);
+	let initialFillHotHex = $state('#fffaf0');
+	let initialFillSwirl = $state(22);
+	let initialDensityDissipation = $state(1.0);
+	let initialDensityDissipationDuration = $state(0);
+	let initialDensityDissipationCurve = $state<DissipationCurve>('linear');
+	let densityLockTarget = $state(0);
+	let dyeAdvection = $state<DyeAdvection>('semilagrangian');
+	let colorRampPreset = $state<ColorRampPreset>('none');
+	let ambientDrift = $state(0);
+	let toneMapping = $state<ToneMapping>('none');
+	let decayManuallyLocked = $state(false);
+	let fluidKey = $state(0);
+
+	const activeColorRamp = $derived<ReadonlyArray<RGB> | null>(
+		colorRampPreset === 'none' ? null : COLOR_RAMP_PRESETS[colorRampPreset].stops
+	);
+	const activeColorRampRange = $derived<[number, number]>(
+		colorRampPreset === 'none' ? [0, 1] : COLOR_RAMP_PRESETS[colorRampPreset].range
+	);
+	const activeInitialFill = $derived.by<InitialFillConfig | null>(() => {
+		if (initialFillMode === 'none') return null;
+		const hot255 = hexToRgb(initialFillHotHex);
+		const hotColor: RGB = { r: hot255.r / 255, g: hot255.g / 255, b: hot255.b / 255 };
+		return {
+			mode: initialFillMode,
+			hotColor,
+			intensity: initialFillIntensity,
+			scale: 2.3,
+			contrast: initialFillMode === 'energy' ? 0.55 : 0.48,
+			swirl: initialFillSwirl
+		};
+	});
+
+	function activeFluidHandle(): FluidHandle | undefined {
+		return presetView ? presetStageRef?.handle : fluidStageRef?.handle;
+	}
+
+	function reigniteStage() {
+		decayManuallyLocked = false;
+		const h = activeFluidHandle();
+		if (h) h.reseed();
+		else fluidKey++;
+	}
+
+	function toggleDecayLock() {
+		const h = activeFluidHandle();
+		if (!h) return;
+		if (decayManuallyLocked || h.isDecayLocked) {
+			h.unlockDecay();
+			decayManuallyLocked = false;
+		} else {
+			h.lockDecay();
+			decayManuallyLocked = true;
+		}
+	}
 
 	// Visual toggles
 	let bloom = $state(true);
@@ -343,6 +449,21 @@
 		flowScene?: FlowScene;
 		distortionField?: 'pressure' | 'acceleration' | 'velocity';
 		autoAnimate?: boolean;
+		pointerMode?: PointerMode;
+		initialFillMode?: 'none' | 'palette' | 'energy';
+		initialFillIntensity?: number;
+		initialFillHotHex?: string;
+		initialFillSwirl?: number;
+		initialDensityDissipation?: number;
+		initialDensityDissipationDuration?: number;
+		initialDensityDissipationCurve?: DissipationCurve;
+		densityLockTarget?: number;
+		dyeAdvection?: DyeAdvection;
+		colorRampPreset?: ColorRampPreset;
+		ambientDrift?: number;
+		toneMapping?: ToneMapping;
+		autoSplatRate?: number;
+		backColor?: RGB;
 	};
 
 	const QUICK_PRESETS: Record<string, QuickPreset> = {
@@ -362,6 +483,38 @@
 			splatOnHover: true,
 			containerType: 'none',
 			glass: false
+		},
+		Afterglow: {
+			mode: 'fluid',
+			curl: 14,
+			splatRadius: 0.18,
+			splatForce: 2600,
+			densityDissipation: 0,
+			initialDensityDissipation: 1.65,
+			initialDensityDissipationDuration: 2.1,
+			initialDensityDissipationCurve: 'easeOut',
+			densityLockTarget: 1.25,
+			velocityDissipation: 0.45,
+			pressure: 0.8,
+			pressureIterations: 16,
+			autoSplatRate: 0,
+			bloom: true,
+			shading: true,
+			sunrays: false,
+			colorful: true,
+			splatOnHover: true,
+			containerType: 'none',
+			glass: false,
+			pointerMode: 'stir',
+			initialFillMode: 'palette',
+			initialFillIntensity: 3.1,
+			initialFillHotHex: '#fffaf0',
+			initialFillSwirl: 22,
+			dyeAdvection: 'maccormack',
+			colorRampPreset: 'none',
+			ambientDrift: 0,
+			toneMapping: 'agx',
+			backColor: { r: 8, g: 7, b: 14 }
 		},
 		Glass: {
 			mode: 'fluid',
@@ -458,6 +611,20 @@
 		autoSplatRate = 0.45;
 		autoSplatCount = 1;
 		autoSplatSwirl = 350;
+		pointerMode = 'splat';
+		initialFillMode = 'none';
+		initialFillIntensity = 3.1;
+		initialFillHotHex = '#fffaf0';
+		initialFillSwirl = 22;
+		initialDensityDissipation = 1.0;
+		initialDensityDissipationDuration = 0;
+		initialDensityDissipationCurve = 'linear';
+		densityLockTarget = 0;
+		dyeAdvection = 'semilagrangian';
+		colorRampPreset = 'none';
+		ambientDrift = 0;
+		toneMapping = 'none';
+		decayManuallyLocked = false;
 		bloom = d.bloom!;
 		shading = d.shading!;
 		sunrays = d.sunrays!;
@@ -504,6 +671,9 @@
 		if (sc.autoSplatRate !== undefined) autoSplatRate = sc.autoSplatRate;
 		if (sc.autoSplatCount !== undefined) autoSplatCount = sc.autoSplatCount;
 		if (sc.autoSplatSwirl !== undefined) autoSplatSwirl = sc.autoSplatSwirl;
+		if (sc.initialDensityDissipation !== undefined) initialDensityDissipation = sc.initialDensityDissipation;
+		if (sc.initialDensityDissipationDuration !== undefined) initialDensityDissipationDuration = sc.initialDensityDissipationDuration;
+		if (sc.ambientDrift !== undefined) ambientDrift = sc.ambientDrift;
 		const bo = s.bools;
 		if (bo.bloom !== undefined) bloom = bo.bloom;
 		if (bo.shading !== undefined) shading = bo.shading;
@@ -539,11 +709,30 @@
 		if (p.flowScene !== undefined) flowScene = p.flowScene;
 		if (p.distortionField !== undefined) distortionField = p.distortionField;
 		if (p.autoAnimate !== undefined) revealAutoReveal = p.autoAnimate;
+		if (p.autoSplatRate !== undefined) autoSplatRate = p.autoSplatRate;
+		if (p.pointerMode !== undefined) pointerMode = p.pointerMode;
+		if (p.initialFillMode !== undefined) initialFillMode = p.initialFillMode;
+		if (p.initialFillIntensity !== undefined) initialFillIntensity = p.initialFillIntensity;
+		if (p.initialFillHotHex !== undefined) initialFillHotHex = p.initialFillHotHex;
+		if (p.initialFillSwirl !== undefined) initialFillSwirl = p.initialFillSwirl;
+		if (p.initialDensityDissipation !== undefined) initialDensityDissipation = p.initialDensityDissipation;
+		if (p.initialDensityDissipationDuration !== undefined) initialDensityDissipationDuration = p.initialDensityDissipationDuration;
+		if (p.initialDensityDissipationCurve !== undefined) initialDensityDissipationCurve = p.initialDensityDissipationCurve;
+		if (p.densityLockTarget !== undefined) densityLockTarget = p.densityLockTarget;
+		if (p.dyeAdvection !== undefined) dyeAdvection = p.dyeAdvection;
+		if (p.colorRampPreset !== undefined) colorRampPreset = p.colorRampPreset;
+		if (p.ambientDrift !== undefined) ambientDrift = p.ambientDrift;
+		if (p.toneMapping !== undefined) toneMapping = p.toneMapping;
+		if (p.backColor !== undefined) {
+			backColor = { ...p.backColor };
+			backColorCustom = true;
+		}
 		activeQuick = name;
 		if (container !== undefined) {
 			containerType = container;
 			activeQuick = null;
 		}
+		if (mode === 'fluid') fluidKey++;
 		if (mode === 'sticky') stickyKey++;
 		if (mode === 'distortion') distortKey++;
 		if (mode === 'reveal') revealKey++;
@@ -559,6 +748,16 @@
 		mode = s.mode;
 		if (s.flowScene) flowScene = s.flowScene;
 		applyEditorState(s);
+		if (def.config.pointerMode) pointerMode = def.config.pointerMode;
+		if (def.config.dyeAdvection) dyeAdvection = def.config.dyeAdvection;
+		if (def.config.toneMapping) toneMapping = def.config.toneMapping;
+		if (def.config.initialDensityDissipationCurve) initialDensityDissipationCurve = def.config.initialDensityDissipationCurve;
+		if (def.config.densityLockTarget) densityLockTarget = def.config.densityLockTarget;
+		if (def.config.initialFill) {
+			initialFillMode = def.config.initialFill.mode ?? 'palette';
+			if (def.config.initialFill.intensity !== undefined) initialFillIntensity = def.config.initialFill.intensity;
+			if (def.config.initialFill.swirl !== undefined) initialFillSwirl = def.config.initialFill.swirl;
+		}
 		activeQuick = null;
 		presetView = id;
 		if (scroll) document.getElementById('playground')?.scrollIntoView({ behavior: 'smooth' });
@@ -933,7 +1132,28 @@
 		num('pressure', pressure);
 		num('pressureIterations', pressureIterations);
 		if (mode === 'fluid') {
-			lines.push('\tinitialSplatCount={20}', '\tautoSplatBandHeight={1.6}');
+			if (activeInitialFill) {
+				lines.push('\tinitialSplatCount={0}');
+				lines.push(`\tinitialFill={${configValueLiteral(activeInitialFill, 1)}}`);
+			} else {
+				lines.push('\tinitialSplatCount={20}', '\tautoSplatBandHeight={1.6}');
+			}
+			if (initialDensityDissipationDuration > 0) {
+				lines.push(`\tinitialDensityDissipation={${fmt(initialDensityDissipation)}}`);
+				lines.push(`\tinitialDensityDissipationDuration={${fmt(initialDensityDissipationDuration)}}`);
+				if (initialDensityDissipationCurve !== 'linear') {
+					lines.push(`\tinitialDensityDissipationCurve="${initialDensityDissipationCurve}"`);
+				}
+			}
+			if (densityLockTarget > 0) lines.push(`\tdensityLockTarget={${fmt(densityLockTarget)}}`);
+			if (dyeAdvection !== 'semilagrangian') lines.push(`\tdyeAdvection="${dyeAdvection}"`);
+			if (pointerMode !== 'splat') lines.push(`\tpointerMode="${pointerMode}"`);
+			if (ambientDrift > 0) lines.push(`\tambientDrift={${fmt(ambientDrift)}}`);
+			if (toneMapping !== 'none') lines.push(`\ttoneMapping="${toneMapping}"`);
+			if (activeColorRamp) {
+				lines.push(`\tcolorRamp={${configValueLiteral(activeColorRamp, 1)}}`);
+				lines.push(`\tcolorRampRange={[${fmt(activeColorRampRange[0])}, ${fmt(activeColorRampRange[1])}]}`);
+			}
 			num('autoSplatRate', autoSplatRate);
 			num('autoSplatCount', autoSplatCount);
 			num('autoSplatSwirl', autoSplatSwirl);
@@ -1065,6 +1285,7 @@
 							<TeslaValve lazy="once" maxPixelRatio={1.5} seed={4242} aria-label="TeslaValve preset" />
 						{:else}
 							<Fluid
+								bind:this={presetStageRef}
 								{...PRESET_BY_ID[presetView].config}
 								lazy="once"
 								maxPixelRatio={1.5}
@@ -1246,39 +1467,53 @@
 						{/if}
 					{/key}
 				{:else}
-					<Fluid
-						lazy="once"
-						maxPixelRatio={1.5}
-						seed={4242}
-						initialSplatCount={20}
-						autoSplatRate={stickyAutoAnimate ? autoSplatRate : 0}
-						{autoSplatCount}
-						{autoSplatSwirl}
-						autoSplatBandHeight={1.6}
-						{curl}
-						{splatRadius}
-						{splatForce}
-						{densityDissipation}
-						{velocityDissipation}
-						{maxTimeStep}
-						{substeps}
-						{viscosity}
-						{viscosityIterations}
-						{wallFriction}
-						{wallFrictionWidth}
-						{pressure}
-						{pressureIterations}
-						{bloom}
-						{shading}
-						{sunrays}
-						{colorful}
-						{splatOnHover}
-						{transparent}
-						{backColor}
-						containerShape={containerType !== 'none' ? containerShape : undefined}
-						{glass}
-						aria-label="Interactive playground"
-					/>
+					{#key fluidKey}
+						<Fluid
+							bind:this={fluidStageRef}
+							lazy="once"
+							maxPixelRatio={1.5}
+							seed={4242}
+							initialSplatCount={activeInitialFill ? 0 : 20}
+							initialFill={activeInitialFill}
+							autoSplatRate={stickyAutoAnimate ? autoSplatRate : 0}
+							{autoSplatCount}
+							{autoSplatSwirl}
+							autoSplatBandHeight={1.6}
+							{curl}
+							{splatRadius}
+							{splatForce}
+							{densityDissipation}
+							{initialDensityDissipation}
+							{initialDensityDissipationDuration}
+							{initialDensityDissipationCurve}
+							densityLockTarget={densityLockTarget > 0 ? densityLockTarget : null}
+							{dyeAdvection}
+							colorRamp={activeColorRamp}
+							colorRampRange={activeColorRampRange}
+							{pointerMode}
+							{ambientDrift}
+							{toneMapping}
+							{velocityDissipation}
+							{maxTimeStep}
+							{substeps}
+							{viscosity}
+							{viscosityIterations}
+							{wallFriction}
+							{wallFrictionWidth}
+							{pressure}
+							{pressureIterations}
+							{bloom}
+							{shading}
+							{sunrays}
+							{colorful}
+							{splatOnHover}
+							{transparent}
+							{backColor}
+							containerShape={containerType !== 'none' ? containerShape : undefined}
+							{glass}
+							aria-label="Interactive playground"
+						/>
+					{/key}
 				{/if}
 			</div>
 		</div>
@@ -1534,6 +1769,147 @@
 				</div>
 
 				{#if mode === 'fluid'}
+					<div class="knob-group">
+						<div class="knob-group-title">Afterglow &amp; Lock-In</div>
+						<div class="quick-chips" style="margin-bottom: 0.25rem;">
+							<button type="button" class="pill-btn" onclick={reigniteStage}>Re-ignite</button>
+							<button
+								type="button"
+								class="pill-btn"
+								class:is-active={decayManuallyLocked}
+								onclick={toggleDecayLock}
+							>
+								{decayManuallyLocked ? 'Unlock decay' : 'Lock decay'}
+							</button>
+						</div>
+						<label class="knob-row">
+							<span class="knob-label">pointerMode</span>
+							<select bind:value={pointerMode} onchange={markCustom} class="select">
+								<option value="splat">splat (paint)</option>
+								<option value="stir">stir (velocity only)</option>
+							</select>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">initialFill</span>
+							<select
+								bind:value={initialFillMode}
+								onchange={() => {
+									markCustom();
+									if (initialFillMode === 'energy' && colorRampPreset === 'none') {
+										colorRampPreset = 'thermal';
+									}
+									fluidKey++;
+								}}
+								class="select"
+							>
+								<option value="none">off (random splats)</option>
+								<option value="palette">palette (RGB marbling)</option>
+								<option value="energy">energy (color ramp)</option>
+							</select>
+						</label>
+						{#if initialFillMode !== 'none'}
+							<label class="knob-row">
+								<span class="knob-label">fillIntensity</span>
+								<input
+									type="range"
+									min="0.8"
+									max="4.5"
+									step="0.1"
+									bind:value={initialFillIntensity}
+									onchange={() => {
+										markCustom();
+										reigniteStage();
+									}}
+								/>
+								<span class="knob-value">{initialFillIntensity.toFixed(1)}</span>
+							</label>
+							<label class="color-row">
+								<span class="knob-label">hotColor</span>
+								<input
+									type="color"
+									class="color-picker"
+									bind:value={initialFillHotHex}
+									onchange={() => {
+										markCustom();
+										reigniteStage();
+									}}
+									aria-label="Pick hottest opening color"
+								/>
+								<input
+									type="text"
+									class="text-input color-text"
+									bind:value={initialFillHotHex}
+									onchange={() => {
+										markCustom();
+										reigniteStage();
+									}}
+									maxlength="7"
+									spellcheck="false"
+									aria-label="Hottest opening color hex"
+								/>
+							</label>
+						{/if}
+						<label class="knob-row">
+							<span class="knob-label">colorRamp</span>
+							<select bind:value={colorRampPreset} onchange={markCustom} class="select">
+								<option value="none">off (RGB dye)</option>
+								{#each Object.entries(COLOR_RAMP_PRESETS) as [id, preset] (id)}
+									<option value={id}>{preset.label}</option>
+								{/each}
+							</select>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">initialDecay</span>
+							<input type="range" min="0" max="2.5" step="0.05" bind:value={initialDensityDissipation} oninput={markCustom} />
+							<span class="knob-value">{initialDensityDissipation.toFixed(2)}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">coolDuration</span>
+							<input type="range" min="0" max="5" step="0.1" bind:value={initialDensityDissipationDuration} oninput={markCustom} />
+							<span class="knob-value">{initialDensityDissipationDuration.toFixed(1)}s</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">decayCurve</span>
+							<select bind:value={initialDensityDissipationCurve} onchange={markCustom} class="select">
+								<option value="linear">linear</option>
+								<option value="easeOut">easeOut</option>
+								<option value="step">step</option>
+							</select>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">lockTarget</span>
+							<input type="range" min="0" max="2" step="0.05" bind:value={densityLockTarget} oninput={markCustom} />
+							<span class="knob-value">{densityLockTarget > 0 ? densityLockTarget.toFixed(2) : 'off'}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">ambientDrift</span>
+							<input type="range" min="0" max="60" step="1" bind:value={ambientDrift} oninput={markCustom} />
+							<span class="knob-value">{ambientDrift}</span>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">toneMapping</span>
+							<select bind:value={toneMapping} onchange={markCustom} class="select">
+								<option value="none">none</option>
+								<option value="neutral">neutral</option>
+								<option value="agx">agx</option>
+							</select>
+						</label>
+						<div class="toggle-grid">
+							<label class="toggle-row">
+								<input
+									type="checkbox"
+									checked={dyeAdvection === 'maccormack'}
+									onchange={(e) => {
+										dyeAdvection = (e.currentTarget as HTMLInputElement).checked ? 'maccormack' : 'semilagrangian';
+										markCustom();
+									}}
+								/>
+								<span class="toggle-pill" aria-hidden="true"></span>
+								<span>MacCormack dye</span>
+							</label>
+						</div>
+					</div>
+
 					<div class="knob-group">
 						<div class="knob-group-title">Ambient Motion</div>
 						<label class="knob-row">

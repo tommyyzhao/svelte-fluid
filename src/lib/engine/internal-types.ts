@@ -4,7 +4,19 @@
  * `src/lib/index.ts` or any root-exported declaration.
  */
 
-import type { ContainerShape, FlowConfig, Obstruction, RevealCoverFit, RGB, StickyMask, ToneMapping } from './engine-types.js';
+import type {
+	ContainerShape,
+	DissipationCurve,
+	DyeAdvection,
+	FlowConfig,
+	InitialFillConfig,
+	Obstruction,
+	PointerMode,
+	RevealCoverFit,
+	RGB,
+	StickyMask,
+	ToneMapping
+} from './engine-types.js';
 
 /**
  * Internal, fully resolved configuration. Uses the original SCREAMING_CASE
@@ -16,6 +28,16 @@ export interface ResolvedConfig {
 	DENSITY_DISSIPATION: number;
 	INITIAL_DENSITY_DISSIPATION: number;
 	INITIAL_DENSITY_DISSIPATION_DURATION: number;
+	INITIAL_DENSITY_DISSIPATION_CURVE: DissipationCurve;
+	DENSITY_LOCK_TARGET: number | null;
+	DYE_ADVECTION: DyeAdvection;
+	COLOR_RAMP: ReadonlyArray<RGB> | null;
+	COLOR_RAMP_RANGE: [number, number];
+	POINTER_MODE: PointerMode;
+	STIR_RADIUS: number | null;
+	STIR_FORCE: number | null;
+	AMBIENT_DRIFT: number;
+	INITIAL_FILL: InitialFillConfig | null;
 	VELOCITY_DISSIPATION: number;
 	ADVECTION_SCHEME: 'semilagrangian' | 'maccormack';
 	MAX_TIME_STEP: number;

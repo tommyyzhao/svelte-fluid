@@ -102,6 +102,37 @@ fluidRef.handle.splat(0.5, 0.5, 500, 0, {LB} r: 1.5, g: 0.1, b: 0.1 {RB});</code
 	<code>splatForce</code>. Typical values range from 100 (gentle) to 1000 (forceful).
 </p>
 
+<h3>stir(x, y, dx, dy, radius?)</h3>
+
+<p>
+	Injects a velocity-only impulse without adding any dye or thickness dose — ideal for stirring a
+	locked-in tapestry programmatically. <code>radius</code> defaults to <code>stirRadius ?? splatRadius</code>.
+</p>
+
+<pre><code>fluidRef.handle.stir(0.5, 0.5, 420, -180, 0.22);</code></pre>
+
+<h3>lockDecay() / unlockDecay() / isDecayLocked</h3>
+
+<p>
+	<code>lockDecay()</code> freezes dye dissipation at zero immediately while leaving velocity and
+	stirring live. <code>unlockDecay()</code> releases a manual or <code>densityLockTarget</code> lock.
+	<code>isDecayLocked</code> is a readonly boolean reflecting the current lock state.
+</p>
+
+<pre><code>fluidRef.handle.lockDecay();
+if (fluidRef.handle.isDecayLocked) {LB}
+  fluidRef.handle.unlockDecay();
+{RB}</code></pre>
+
+<h3>reseed()</h3>
+
+<p>
+	Clears live fields and replays the opening scene (<code>initialFill</code>, <code>initialSplatCount</code>,
+	<code>presetSplats</code>, and the initial dissipation ramp) without tearing down WebGL resources.
+</p>
+
+<pre><code>fluidRef.handle.reseed();</code></pre>
+
 <h3>randomSplats(count)</h3>
 
 <p>

@@ -37,6 +37,8 @@ import type { DoubleFBO, ExtInfo, FBO, ResolvedConfig } from './internal-types.j
 import { flowDyeAt, flowPulseGain, validateFlowSourceClock } from './flow-source-clock.js';
 import type {
 	ContainerShape,
+	DissipationCurve,
+	DyeAdvection,
 	FlowConfig,
 	FlowForce,
 	FlowGridField,
@@ -45,9 +47,11 @@ import type {
 	FlowSource,
 	FluidConfig,
 	FluidHandle,
+	InitialFillConfig,
 	PerformanceAction,
 	PerformanceState,
 	PerformanceTier,
+	PointerMode,
 	PresetSplat,
 	PrescribedFlowField,
 	RGB
@@ -228,6 +232,9 @@ const OPTIONAL_PROGRAM_NAMES = [
 	'sunraysMask',
 	'sunrays',
 	'advectionMacCormack',
+	'dyeAdvectionMacCormack',
+	'initialFill',
+	'ambientDrift',
 	'flowSource',
 	'thermalAdvection',
 	'thermalAdvectionMrt',
@@ -330,6 +337,16 @@ export const DEFAULTS: ResolvedConfig = {
 	DENSITY_DISSIPATION: 1,
 	INITIAL_DENSITY_DISSIPATION: 1,
 	INITIAL_DENSITY_DISSIPATION_DURATION: 0,
+	INITIAL_DENSITY_DISSIPATION_CURVE: 'linear' as const,
+	DENSITY_LOCK_TARGET: null,
+	DYE_ADVECTION: 'semilagrangian' as const,
+	COLOR_RAMP: null,
+	COLOR_RAMP_RANGE: [0, 1] as [number, number],
+	POINTER_MODE: 'splat' as const,
+	STIR_RADIUS: null,
+	STIR_FORCE: null,
+	AMBIENT_DRIFT: 0,
+	INITIAL_FILL: null,
 	VELOCITY_DISSIPATION: 0.2,
 	ADVECTION_SCHEME: 'semilagrangian' as const,
 	MAX_TIME_STEP: 1 / 60,
@@ -458,6 +475,83 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	if (input.initialDensityDissipation !== undefined) out.INITIAL_DENSITY_DISSIPATION = input.initialDensityDissipation;
 	if (input.initialDensityDissipationDuration !== undefined)
 		out.INITIAL_DENSITY_DISSIPATION_DURATION = input.initialDensityDissipationDuration;
+	if (
+		input.initialDensityDissipationCurve === 'linear' ||
+		input.initialDensityDissipationCurve === 'easeOut' ||
+		input.initialDensityDissipationCurve === 'step'
+	) {
+		out.INITIAL_DENSITY_DISSIPATION_CURVE = input.initialDensityDissipationCurve;
+	}
+	if (input.densityLockTarget !== undefined) {
+		out.DENSITY_LOCK_TARGET =
+			input.densityLockTarget === null || !(input.densityLockTarget > 0) ? null : input.densityLockTarget;
+	}
+	if (input.dyeAdvection === 'maccormack' || input.dyeAdvection === 'semilagrangian') {
+		out.DYE_ADVECTION = input.dyeAdvection;
+	}
+	if (input.colorRamp !== undefined) {
+		if (input.colorRamp === null || input.colorRamp.length === 0) {
+			out.COLOR_RAMP = null;
+		} else {
+			const clean: RGB[] = [];
+			for (let i = 0; i < Math.min(8, input.colorRamp.length); i++) {
+				const c = input.colorRamp[i];
+				if (c && Number.isFinite(c.r) && Number.isFinite(c.g) && Number.isFinite(c.b)) {
+					clean.push({ r: Math.max(0, c.r), g: Math.max(0, c.g), b: Math.max(0, c.b) });
+				}
+			}
+			out.COLOR_RAMP = clean.length >= 2 ? clean : null;
+		}
+	}
+	if (
+		input.colorRampRange !== undefined &&
+		Array.isArray(input.colorRampRange) &&
+		input.colorRampRange.length === 2 &&
+		Number.isFinite(input.colorRampRange[0]) &&
+		Number.isFinite(input.colorRampRange[1])
+	) {
+		out.COLOR_RAMP_RANGE = [input.colorRampRange[0], input.colorRampRange[1]];
+	}
+	if (input.pointerMode === 'splat' || input.pointerMode === 'stir') {
+		out.POINTER_MODE = input.pointerMode;
+	}
+	if (input.stirRadius !== undefined) {
+		out.STIR_RADIUS = input.stirRadius === null || !(input.stirRadius > 0) ? null : input.stirRadius;
+	}
+	if (input.stirForce !== undefined) {
+		out.STIR_FORCE = input.stirForce === null || !(input.stirForce >= 0) ? null : input.stirForce;
+	}
+	if (input.ambientDrift !== undefined) {
+		out.AMBIENT_DRIFT = Math.max(0, input.ambientDrift);
+	}
+	if (input.initialFill !== undefined) {
+		if (input.initialFill === null) {
+			out.INITIAL_FILL = null;
+		} else {
+			const fill = input.initialFill;
+			const cleanColors = fill.colors
+				?.slice(0, 6)
+				.filter((c) => c && Number.isFinite(c.r) && Number.isFinite(c.g) && Number.isFinite(c.b))
+				.map((c) => ({ r: Math.max(0, c.r), g: Math.max(0, c.g), b: Math.max(0, c.b) }));
+			const hot =
+				fill.hotColor &&
+				Number.isFinite(fill.hotColor.r) &&
+				Number.isFinite(fill.hotColor.g) &&
+				Number.isFinite(fill.hotColor.b)
+					? { r: Math.max(0, fill.hotColor.r), g: Math.max(0, fill.hotColor.g), b: Math.max(0, fill.hotColor.b) }
+					: undefined;
+			out.INITIAL_FILL = {
+				mode: fill.mode === 'energy' ? 'energy' : 'palette',
+				hotColor: hot,
+				colors: cleanColors && cleanColors.length > 0 ? cleanColors : undefined,
+				intensity:
+					fill.intensity !== undefined && Number.isFinite(fill.intensity) ? Math.max(0.05, fill.intensity) : undefined,
+				scale: fill.scale !== undefined && Number.isFinite(fill.scale) ? Math.max(0.1, fill.scale) : undefined,
+				contrast: fill.contrast !== undefined && Number.isFinite(fill.contrast) ? clamp01(fill.contrast) : undefined,
+				swirl: fill.swirl !== undefined && Number.isFinite(fill.swirl) ? Math.max(0, fill.swirl) : undefined
+			};
+		}
+	}
 	if (input.velocityDissipation !== undefined) out.VELOCITY_DISSIPATION = input.velocityDissipation;
 	if (input.advectionScheme !== undefined)
 		out.ADVECTION_SCHEME = input.advectionScheme === 'maccormack' ? 'maccormack' : 'semilagrangian';
@@ -936,6 +1030,9 @@ export class FluidEngine implements FluidHandle {
 	private splatProgram!: ProgramWrap;
 	private advectionProgram!: ProgramWrap;
 	private advectionMacCormackProgram!: ProgramWrap;
+	private dyeAdvectionMacCormackProgram!: ProgramWrap;
+	private initialFillProgram!: ProgramWrap;
+	private ambientDriftProgram!: ProgramWrap;
 	private divergenceProgram!: ProgramWrap;
 	private curlProgram!: ProgramWrap;
 	private vorticityProgram!: ProgramWrap;
@@ -1074,6 +1171,16 @@ export class FluidEngine implements FluidHandle {
 	private settlePixels = new Float32Array(8);
 	private settleBytes = new Uint8Array(8);
 	private settleByteTargets = new WeakSet<FBO>();
+	private lockProbe: { sync: WebGLSync | null; epoch: number; dyeLevel: number; bytes: boolean; scale: number; ready?: boolean } | null = null;
+	private lockPbo: WebGLBuffer | null = null;
+	private lockPixels = new Float32Array(4);
+	private lockBytes = new Uint8Array(4);
+	private lockEpoch = 0;
+	private lockCheckFrames = 0;
+	private manualDecayLock = false;
+	private targetDecayLock = false;
+	private colorRampBuffer = new Float32Array(24);
+	private initialFillPaletteBuffer = new Float32Array(18);
 	/** Internal capability seam; re-evaluated for every snapshot, including after restore. */
 	private canReadSettleFloat(): boolean {
 		return this.ext.isWebGL2 && this.gl.getExtension('EXT_color_buffer_float') !== null;
@@ -1393,25 +1500,31 @@ export class FluidEngine implements FluidHandle {
 	}
 
 	/**
-	 * Compute the density dissipation for this frame. If
-	 * `INITIAL_DENSITY_DISSIPATION_DURATION > 0`, linearly interpolate
-	 * from `INITIAL_DENSITY_DISSIPATION` toward `DENSITY_DISSIPATION`
-	 * over the duration; afterwards (and always when duration ≤ 0),
-	 * return the steady-state value.
+	 * Compute the density dissipation for this frame.
 	 *
-	 * The clock starts when the engine begins ticking, so the ramp
-	 * survives `setConfig` updates and matches the user's perception
-	 * of "since the canvas appeared".
+	 * Manual or target-triggered decay locks immediately freeze dissipation to
+	 * its zero-decay value (0 in additive mode; 1 in multiplicative reveal/sticky
+	 * mode). Otherwise, when `INITIAL_DENSITY_DISSIPATION_DURATION > 0`,
+	 * interpolate from `INITIAL_DENSITY_DISSIPATION` toward `DENSITY_DISSIPATION`
+	 * on simulation time (`simTime`) using `INITIAL_DENSITY_DISSIPATION_CURVE`
+	 * so paused/hidden tabs never skip the opening cool-down.
 	 */
 	private currentDensityDissipation(): number {
+		if (this.manualDecayLock || this.targetDecayLock) {
+			return this.config.REVEAL || this.config.STICKY ? 1 : 0;
+		}
 		const duration = this.config.INITIAL_DENSITY_DISSIPATION_DURATION;
 		if (duration <= 0) return this.config.DENSITY_DISSIPATION;
-		const elapsed = this.deterministicMode
-			? this.simTime
-			: (performance.now() - this.engineStartTime) / 1000;
+		const elapsed = this.simTime;
 		if (elapsed >= duration) return this.config.DENSITY_DISSIPATION;
-		const t = elapsed / duration;
-		return this.config.INITIAL_DENSITY_DISSIPATION * (1 - t) + this.config.DENSITY_DISSIPATION * t;
+		const t = Math.max(0, Math.min(1, elapsed / duration));
+		let eased = t;
+		if (this.config.INITIAL_DENSITY_DISSIPATION_CURVE === 'easeOut') {
+			eased = 1 - (1 - t) * (1 - t);
+		} else if (this.config.INITIAL_DENSITY_DISSIPATION_CURVE === 'step') {
+			eased = 0;
+		}
+		return this.config.INITIAL_DENSITY_DISSIPATION * (1 - eased) + this.config.DENSITY_DISSIPATION * eased;
 	}
 
 	private splatTo(target: DoubleFBO, x: number, y: number, color: RGB, radius: number, stickyAmplify = 0, dose = 0): void {
@@ -1436,6 +1549,87 @@ export class FluidEngine implements FluidHandle {
 
 	splat(x: number, y: number, dx: number, dy: number, color: RGB): void {
 		this.splatWithDose(x, y, dx, dy, color, S.DYE_SPLAT_DOSE);
+	}
+
+	stir(x: number, y: number, dx: number, dy: number, radius?: number): void {
+		if (this.disposed || this.contextLost || this.failed) return;
+		if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+		const rawRadius =
+			radius !== undefined && Number.isFinite(radius) && radius > 0
+				? radius
+				: (this.config.STIR_RADIUS ?? this.config.SPLAT_RADIUS);
+		const normalizedRadius = rawRadius / 100.0;
+		if (!Number.isFinite(normalizedRadius) || normalizedRadius <= 0) return;
+		this.wake();
+		this.cancelSettleProbe();
+		this.solverMayContainContent = true;
+		this.withGl(() => {
+			this.splatTo(this.velocity, x, y, { r: dx, g: dy, b: 0 }, normalizedRadius, 0);
+		});
+		this.invalidateRender();
+	}
+
+	lockDecay(): void {
+		if (this.disposed) return;
+		this.manualDecayLock = true;
+		this.cancelLockProbe();
+		this.invalidateRender();
+	}
+
+	unlockDecay(): void {
+		if (this.disposed) return;
+		this.manualDecayLock = false;
+		this.targetDecayLock = false;
+		this.cancelLockProbe();
+		this.cancelSettleProbe();
+		this.wake();
+		this.invalidateRender();
+	}
+
+	get isDecayLocked(): boolean {
+		if (this.manualDecayLock || this.targetDecayLock) return true;
+		const zeroDecay = this.config.REVEAL || this.config.STICKY ? 1 : 0;
+		return (
+			this.config.DENSITY_DISSIPATION === zeroDecay &&
+			(this.config.INITIAL_DENSITY_DISSIPATION_DURATION <= 0 ||
+				this.simTime >= this.config.INITIAL_DENSITY_DISSIPATION_DURATION)
+		);
+	}
+
+	reseed(): void {
+		if (this.disposed || this.contextLost || this.failed) return;
+		this.cancelSettleProbe();
+		this.cancelLockProbe();
+		this.manualDecayLock = false;
+		this.targetDecayLock = false;
+		this.wake();
+		this.withGl(() => {
+			const gl = this.gl;
+			gl.disable(gl.BLEND);
+			const clearTarget = (fbo: DoubleFBO | null) => {
+				if (!fbo) return;
+				this.clearProgram.bind();
+				gl.uniform1i(this.clearProgram.uniforms.uTexture, fbo.read.attach(0));
+				gl.uniform1f(this.clearProgram.uniforms.value, 0.0);
+				this.blit(fbo.write);
+				fbo.swap();
+				gl.uniform1i(this.clearProgram.uniforms.uTexture, fbo.read.attach(0));
+				gl.uniform1f(this.clearProgram.uniforms.value, 0.0);
+				this.blit(fbo.write);
+				fbo.swap();
+			};
+			clearTarget(this.velocity);
+			clearTarget(this.pressure);
+			clearTarget(this.dye);
+			clearTarget(this.scalar);
+			this.replayOpeningScene();
+		});
+		if (this.still) {
+			this.withGl(() => {
+				this.settleSteps();
+				this.renderOnce();
+			});
+		}
 	}
 
 	private splatWithDose(x: number, y: number, dx: number, dy: number, color: RGB, dyeDose: number): void {
@@ -1513,8 +1707,14 @@ export class FluidEngine implements FluidHandle {
 		const deterministic = this.deterministicMode;
 		this.deterministicMode = true;
 		this.simTime = 0;
+		// When an opening cool-down ramp is paired with initialFill, advance past the
+		// ramp so prefers-reduced-motion lands on the cooled tapestry instead of the hot flash.
+		const steps =
+			this.config.INITIAL_FILL && this.config.INITIAL_DENSITY_DISSIPATION_DURATION > 0
+				? Math.min(240, Math.max(STILL_STEPS, Math.ceil((this.config.INITIAL_DENSITY_DISSIPATION_DURATION + 0.15) / STILL_DT)))
+				: STILL_STEPS;
 		try {
-			this.advance(STILL_STEPS, STILL_DT);
+			this.advance(steps, STILL_DT);
 		} finally {
 			this.deterministicMode = deterministic;
 		}
@@ -2028,7 +2228,8 @@ export class FluidEngine implements FluidHandle {
 			emissionActive(a) !== emissionActive(b) ||
 			concentrationDyeActive(a) !== concentrationDyeActive(b) ||
 			hasThermalFlow(a.FLOW) !== hasThermalFlow(b.FLOW) ||
-			canUseThermalMrt(this.ext, a) !== canUseThermalMrt(this.ext, b);
+			canUseThermalMrt(this.ext, a) !== canUseThermalMrt(this.ext, b) ||
+			this.useMacCormackDye(a) !== this.useMacCormackDye(b);
 		const prescribedChanged = !prescribedFlowEqual(a.FLOW?.prescribed, b.FLOW?.prescribed) || (a.FLOW?.visualization?.scalar ?? a.FLOW?.scalarFields?.[0]?.name) !== (b.FLOW?.visualization?.scalar ?? b.FLOW?.scalarFields?.[0]?.name);
 		const displayChanged = this.displayKeywords(a).join(',') !== this.displayKeywords(b).join(',');
 		const solidDefinitionChanged = shapeChanged || obstructionsChanged || openBoundaryChanged;
@@ -2088,6 +2289,10 @@ export class FluidEngine implements FluidHandle {
 			this.tracers?.commitDepth(preparedTracerDepth);
 		});
 		if (a.PAUSED && !b.PAUSED) this.presentationGate.reset();
+		if (a.DENSITY_LOCK_TARGET !== b.DENSITY_LOCK_TARGET) {
+			this.targetDecayLock = false;
+			this.cancelLockProbe();
+		}
 		this.cancelSettleProbe();
 		this.wake();
 		if (performanceResetChanged) this.resetPerformanceGovernor();
@@ -2312,16 +2517,24 @@ export class FluidEngine implements FluidHandle {
 		this.settleDyeChain = [];
 		this.settlePbo = null;
 		this.settleProbe = null;
+		this.lockPbo = null;
+		this.lockProbe = null;
 	}
 
 	/** Rebuild the configured deterministic opening after construction/restore. */
 	private replayOpeningScene(): void {
 		this.invalidateVelocitySnapshots();
+		this.cancelLockProbe();
+		this.manualDecayLock = false;
+		this.targetDecayLock = false;
 		this.rng = mulberry32(this.config.SEED);
 		this.colorUpdateTimer = 0;
 		this.autoSplatTimer = 0;
 		this.dyeMayContainContent = false;
 		this.solverMayContainContent = false;
+		if (this.config.INITIAL_FILL) {
+			this.applyInitialFill(this.config.INITIAL_FILL);
+		}
 		this.multipleSplats(this.initialRandomSplatCount());
 		for (const s of this.openingPresetSplats) {
 			this.splat(s.x, s.y, s.dx, s.dy, s.color);
@@ -2335,6 +2548,7 @@ export class FluidEngine implements FluidHandle {
 	dispose(): void {
 		if (this.disposed) return;
 		this.cancelSettleProbe();
+		this.cancelLockProbe();
 		this.invalidateVelocitySnapshots(true);
 		this.withGl(() => {
 			if (!this.host && this.velocitySnapshotProgram) this.gl.deleteProgram(this.velocitySnapshotProgram.program);
@@ -2393,6 +2607,9 @@ export class FluidEngine implements FluidHandle {
 		if (this.settlePbo) gl.deleteBuffer(this.settlePbo);
 		this.settleProbe = null;
 		this.settlePbo = null;
+		if (this.lockPbo) gl.deleteBuffer(this.lockPbo);
+		this.lockProbe = null;
+		this.lockPbo = null;
 		disposeDoubleFBO(gl, this.pressure);
 		if (this.scalar) {
 			disposeDoubleFBO(gl, this.scalar);
@@ -2513,6 +2730,9 @@ export class FluidEngine implements FluidHandle {
 			this.splatProgram,
 			this.advectionProgram,
 			this.advectionMacCormackProgram,
+			this.dyeAdvectionMacCormackProgram,
+			this.initialFillProgram,
+			this.ambientDriftProgram,
 			this.divergenceProgram,
 			this.curlProgram,
 			this.vorticityProgram,
@@ -2866,6 +3086,9 @@ export class FluidEngine implements FluidHandle {
 			selected.add('sunrays');
 		}
 		if (this.useMacCormack) selected.add('advectionMacCormack');
+		if (config.DYE_ADVECTION === 'maccormack' && this.ext.supportLinearFiltering) selected.add('dyeAdvectionMacCormack');
+		if (config.INITIAL_FILL) selected.add('initialFill');
+		if (config.AMBIENT_DRIFT > 0) selected.add('ambientDrift');
 		if (config.GLASS && config.CONTAINER_SHAPE) selected.add('glass');
 
 		const flow = config.FLOW;
@@ -2906,6 +3129,10 @@ export class FluidEngine implements FluidHandle {
 			selected.add('solidNeighborsFromMask');
 		}
 		return selected;
+	}
+
+	private useMacCormackDye(config = this.config): boolean {
+		return config.DYE_ADVECTION === 'maccormack' && this.ext.supportLinearFiltering;
 	}
 
 	private canUseGpuSvgMask(config = this.config): boolean {
@@ -2983,6 +3210,9 @@ export class FluidEngine implements FluidHandle {
 			case 'splat': return S.splatShader;
 			case 'advection': return S.advectionShader;
 			case 'advectionMacCormack': return S.advectionMacCormackShader;
+			case 'dyeAdvectionMacCormack': return S.dyeAdvectionMacCormackShader;
+			case 'initialFill': return S.initialFillShader;
+			case 'ambientDrift': return S.ambientDriftShader;
 			case 'divergence': return S.divergenceShader;
 			case 'curl': return S.curlShader;
 			case 'vorticity': return S.vorticityShader;
@@ -3059,6 +3289,9 @@ export class FluidEngine implements FluidHandle {
 			case 'sunraysMask': return this.sunraysMaskProgram;
 			case 'sunrays': return this.sunraysProgram;
 			case 'advectionMacCormack': return this.advectionMacCormackProgram;
+			case 'dyeAdvectionMacCormack': return this.dyeAdvectionMacCormackProgram;
+			case 'initialFill': return this.initialFillProgram;
+			case 'ambientDrift': return this.ambientDriftProgram;
 			case 'thermalAdvection': return this.thermalAdvectionProgram;
 			case 'thermalAdvectionMrt': return this.thermalAdvectionMrtProgram;
 			case 'thermalCopy': return this.thermalCopyProgram;
@@ -3096,6 +3329,9 @@ export class FluidEngine implements FluidHandle {
 			case 'splat': this.splatProgram = program; break;
 			case 'advection': this.advectionProgram = program; break;
 			case 'advectionMacCormack': this.advectionMacCormackProgram = program; break;
+			case 'dyeAdvectionMacCormack': this.dyeAdvectionMacCormackProgram = program; break;
+			case 'initialFill': this.initialFillProgram = program; break;
+			case 'ambientDrift': this.ambientDriftProgram = program; break;
 			case 'divergence': this.divergenceProgram = program; break;
 			case 'curl': this.curlProgram = program; break;
 			case 'vorticity': this.vorticityProgram = program; break;
@@ -3137,6 +3373,9 @@ export class FluidEngine implements FluidHandle {
 		this.sunraysMaskProgram = undefined!;
 		this.sunraysProgram = undefined!;
 		this.advectionMacCormackProgram = undefined!;
+		this.dyeAdvectionMacCormackProgram = undefined!;
+		this.initialFillProgram = undefined!;
+		this.ambientDriftProgram = undefined!;
 		this.thermalAdvectionProgram = undefined!;
 		this.thermalAdvectionMrtProgram = undefined!;
 		this.thermalCopyProgram = undefined!;
@@ -3312,7 +3551,9 @@ export class FluidEngine implements FluidHandle {
 		}
 		this.scalarAdvected = sync(this.scalarAdvected, this.useMacCormack && (hasThermalFlow(this.config.FLOW) || concentrationDyeActive(this.config)));
 		const useMrt = canUseThermalMrt(this.ext, this.config);
-		this.dyeAdvected = sync(this.dyeAdvected, this.useMacCormack && useMrt);
+		const needThermalMrtDye = this.useMacCormack && useMrt;
+		const needMacCormackDye = this.useMacCormackDye();
+		this.dyeAdvected = sync(this.dyeAdvected, needThermalMrtDye || needMacCormackDye, needThermalMrtDye);
 		if (!useMrt && this.thermalMrtFbo) {
 			gl.deleteFramebuffer(this.thermalMrtFbo);
 			this.thermalMrtFbo = null;
@@ -4379,10 +4620,31 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		);
 	}
 
+	private colorRampActive(config = this.config): boolean {
+		return (
+			!!config.COLOR_RAMP &&
+			config.COLOR_RAMP.length >= 2 &&
+			!config.REVEAL &&
+			!config.DISTORTION &&
+			!absorptionActive(config) &&
+			!emissionActive(config)
+		);
+	}
+
 	private displayKeywords(config: ResolvedConfig): string[] {
 		const keywords: string[] = [];
 		if (emissionActive(config)) keywords.push('EMISSION');
 		if (absorptionActive(config)) keywords.push('ABSORPTION');
+		if (
+			config.COLOR_RAMP &&
+			config.COLOR_RAMP.length >= 2 &&
+			!config.REVEAL &&
+			!config.DISTORTION &&
+			!absorptionActive(config) &&
+			!emissionActive(config)
+		) {
+			keywords.push('COLOR_RAMP');
+		}
 		if (config.SHADING && !concentrationDyeActive(config)) keywords.push('SHADING');
 		if (config.SPECULAR > 0 && !config.REVEAL && !concentrationDyeActive(config)) keywords.push('SPECULAR');
 		if (config.REFRACTION > 0 && config.DISTORTION) keywords.push('REFRACTION');
@@ -4441,7 +4703,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 	/** Seconds on the same clock as currentDensityDissipation(). */
 	private elapsedSeconds(): number {
-		return this.deterministicMode ? this.simTime : (performance.now() - this.engineStartTime) / 1000;
+		return this.simTime;
 	}
 
 	private wake(): void {
@@ -4462,6 +4724,8 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	private trackSettle(): void {
 		if (
 			!this.autoStart || this.deterministicMode || this.config.PAUSED || this.hasPendingFrameInput() ||
+			this.lockProbe !== null ||
+			(this.config.DENSITY_LOCK_TARGET !== null && this.config.DENSITY_LOCK_TARGET > 0 && !this.manualDecayLock && !this.targetDecayLock && this.currentDensityDissipation() > 0 && !this.config.REVEAL && !this.config.STICKY) ||
 			this.pointers.some((p) => p.down) || hasContinuousDriver(this.config, this.elapsedSeconds()) || !!this.tracers ||
 			// ponytail: field-aware flow convergence needs pressure/scalar probes; dye cannot prove it.
 			(this.flowVisualizationActive() && this.solverMayContainContent)
@@ -4516,6 +4780,137 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	}
 
 	/** Forget a snapshot before input or lifecycle changes can make it stale. */
+	private cancelLockProbe(): void {
+		this.lockEpoch++;
+		this.lockCheckFrames = 0;
+		if (this.lockProbe?.sync && !this.contextLost) {
+			this.withGl(() => (this.gl as WebGL2RenderingContext).deleteSync(this.lockProbe!.sync));
+		}
+		this.lockProbe = null;
+	}
+
+	/**
+	 * Monitor peak dye RGB against `densityLockTarget` and latch `targetDecayLock`
+	 * once the opening glow cools to or below the target. Uses non-blocking async PBO
+	 * readback in live RAF and synchronous exact reduction in deterministic mode.
+	 */
+	private checkDensityLockTarget(): void {
+		const target = this.config.DENSITY_LOCK_TARGET;
+		if (
+			target === null ||
+			!(target > 0) ||
+			this.manualDecayLock ||
+			this.targetDecayLock ||
+			!this.dyeMayContainContent ||
+			this.config.REVEAL ||
+			this.config.STICKY ||
+			this.currentDensityDissipation() <= 0 ||
+			this.disposed ||
+			this.contextLost ||
+			this.failed
+		) {
+			return;
+		}
+		if (this.settleProbe) return;
+
+		const gl = this.gl;
+		const bytes = !this.canReadSettleFloat();
+		const scale = bytes ? Math.max(1, target * 2) : 1;
+
+		if (this.deterministicMode) {
+			this.cancelLockProbe();
+			this.prepareSettleChain(this.dye.read, this.settleDyeChain, bytes);
+			this.settleReducePass(this.dye.read, this.settleDyeChain[0], 1, 1, 1, 0, 0, 1 / scale, false);
+			for (let i = 1; i < this.settleDyeChain.length; i++) {
+				this.settleReducePass(this.settleDyeChain[i - 1], this.settleDyeChain[i], 1, 0, 0, 0);
+			}
+			const last = this.settleDyeChain[this.settleDyeChain.length - 1];
+			if (this.ext.isWebGL2) (gl as WebGL2RenderingContext).bindBuffer((gl as WebGL2RenderingContext).PIXEL_PACK_BUFFER, null);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, last.fbo);
+			let peak: number;
+			if (bytes) {
+				gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.lockBytes);
+				peak = (this.lockBytes[0] / 255) * scale;
+			} else {
+				gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, this.lockPixels);
+				peak = this.lockPixels[0];
+			}
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			if (Number.isFinite(peak) && peak <= target) {
+				this.targetDecayLock = true;
+			}
+			return;
+		}
+
+		// Live RAF: poll an in-flight probe, advance one reduction tail level per frame,
+		// or start a fresh reduction every 4 frames.
+		const probe = this.lockProbe;
+		if (probe) {
+			if (probe.epoch !== this.lockEpoch) {
+				this.cancelLockProbe();
+				return;
+			}
+			if (probe.ready && probe.bytes) {
+				this.lockProbe = null;
+				const peak = (this.lockBytes[0] / 255) * probe.scale;
+				if (Number.isFinite(peak) && peak <= target) this.targetDecayLock = true;
+				return;
+			}
+			if (probe.sync) {
+				const gl2 = gl as WebGL2RenderingContext;
+				const status = gl2.getSyncParameter(probe.sync, gl2.SYNC_STATUS);
+				if (status === gl2.UNSIGNALED) return;
+				gl2.deleteSync(probe.sync);
+				this.lockProbe = null;
+				if (status !== gl2.SIGNALED || probe.epoch !== this.lockEpoch) return;
+				this.lockPixels.fill(NaN);
+				gl2.bindBuffer(gl2.PIXEL_PACK_BUFFER, this.lockPbo);
+				gl2.getBufferSubData(gl2.PIXEL_PACK_BUFFER, 0, this.lockPixels);
+				gl2.bindBuffer(gl2.PIXEL_PACK_BUFFER, null);
+				const peak = this.lockPixels[0];
+				if (Number.isFinite(peak) && peak <= target) this.targetDecayLock = true;
+				return;
+			}
+			if (probe.dyeLevel < this.settleDyeChain.length) {
+				const i = probe.dyeLevel++;
+				this.settleReducePass(this.settleDyeChain[i - 1], this.settleDyeChain[i], 1, 0, 0, 0);
+				return;
+			}
+			const last = this.settleDyeChain[this.settleDyeChain.length - 1];
+			if (probe.bytes) {
+				if (this.ext.isWebGL2) (gl as WebGL2RenderingContext).bindBuffer((gl as WebGL2RenderingContext).PIXEL_PACK_BUFFER, null);
+				gl.bindFramebuffer(gl.FRAMEBUFFER, last.fbo);
+				gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.lockBytes);
+				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+				probe.ready = true;
+				return;
+			}
+			const gl2 = gl as WebGL2RenderingContext;
+			if (!this.lockPbo) {
+				this.lockPbo = gl2.createBuffer();
+				if (!this.lockPbo) { this.cancelLockProbe(); return; }
+				gl2.bindBuffer(gl2.PIXEL_PACK_BUFFER, this.lockPbo);
+				gl2.bufferData(gl2.PIXEL_PACK_BUFFER, this.lockPixels.byteLength, gl2.STREAM_READ);
+			}
+			gl2.bindBuffer(gl2.PIXEL_PACK_BUFFER, this.lockPbo);
+			gl2.bindFramebuffer(gl2.FRAMEBUFFER, last.fbo);
+			gl2.readPixels(0, 0, 1, 1, gl2.RGBA, gl2.FLOAT, 0);
+			gl2.bindBuffer(gl2.PIXEL_PACK_BUFFER, null);
+			gl2.bindFramebuffer(gl2.FRAMEBUFFER, null);
+			const sync = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
+			if (!sync) { this.cancelLockProbe(); return; }
+			probe.sync = sync;
+			gl2.flush();
+			return;
+		}
+
+		if (++this.lockCheckFrames < 4) return;
+		this.lockCheckFrames = 0;
+		this.prepareSettleChain(this.dye.read, this.settleDyeChain, bytes);
+		this.settleReducePass(this.dye.read, this.settleDyeChain[0], 1, 1, 1, 0, 0, 1 / scale, false);
+		this.lockProbe = { sync: null, epoch: this.lockEpoch, dyeLevel: 1, bytes, scale };
+	}
+
 	private cancelSettleProbe(): void {
 		this.settleEpoch++;
 		this.settleQuietChecks = 0;
@@ -4667,7 +5062,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			if (probe.inert) return this.settlePixels[0] === 0;
 			// Arbitrary image frequency/power and reveal curves can amplify any nonzero dye.
 			if (this.config.DISTORTION || this.config.REVEAL) return this.settlePixels[4] === 0;
-			return isQuiet(this.settlePixels[0], this.settlePixels[4], this.config.DENSITY_DISSIPATION);
+			return isQuiet(this.settlePixels[0], this.settlePixels[4], this.currentDensityDissipation());
 		}); } catch (error) {
 			this.withGl(() => {
 				const gl = this.gl as WebGL2RenderingContext;
@@ -5506,12 +5901,118 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.velocity.swap();
 	}
 
+	private applyInitialFill(fill: InitialFillConfig): void {
+		const gl = this.gl;
+		if (!this.initialFillProgram) this.ensureProgramsFor(this.config);
+		const p = this.initialFillProgram;
+		if (!p) return;
+
+		const defaultPalette: ReadonlyArray<RGB> = [
+			{ r: 0.08, g: 0.14, b: 0.48 },
+			{ r: 0.1, g: 0.56, b: 0.86 },
+			{ r: 0.68, g: 0.22, b: 0.66 },
+			{ r: 0.96, g: 0.54, b: 0.22 },
+			{ r: 1.0, g: 0.92, b: 0.78 }
+		];
+		const palette = fill.colors && fill.colors.length > 0 ? fill.colors : defaultPalette;
+		const count = Math.min(6, palette.length);
+		const buf = this.initialFillPaletteBuffer;
+		buf.fill(0);
+		for (let i = 0; i < count; i++) {
+			buf[3 * i] = palette[i].r;
+			buf[3 * i + 1] = palette[i].g;
+			buf[3 * i + 2] = palette[i].b;
+		}
+		const hot = fill.hotColor ?? { r: 1, g: 1, b: 1 };
+		const intensity = fill.intensity ?? 2.6;
+		const scale = fill.scale ?? 2.2;
+		const contrast = fill.contrast ?? 0.45;
+		const swirl = fill.swirl ?? 18;
+		const aspect = this.bufferWidth() / Math.max(1, this.bufferHeight());
+
+		gl.disable(gl.BLEND);
+		p.bind();
+		this.bindInlineMaskUniforms(p.uniforms, 2, 3);
+		gl.uniform1f(p.uniforms.uSeed, this.config.SEED % 65536);
+		gl.uniform1f(p.uniforms.uFieldAspect, aspect);
+		gl.uniform1i(p.uniforms.uFillMode, fill.mode === 'energy' ? 1 : 0);
+		gl.uniform1f(p.uniforms.uIntensity, intensity);
+		gl.uniform1f(p.uniforms.uScale, scale);
+		gl.uniform1f(p.uniforms.uContrast, contrast);
+		gl.uniform1f(p.uniforms.uSwirl, swirl);
+		gl.uniform3f(p.uniforms.uHotColor, hot.r, hot.g, hot.b);
+		gl.uniform3fv(this.arrayUniform(p.uniforms, 'uPalette'), buf);
+		gl.uniform1i(p.uniforms.uPaletteCount, count);
+
+		// Pass 0: seed full-canvas dye + height field.
+		gl.uniform1i(p.uniforms.uOutputKind, 0);
+		this.blit(this.dye.write);
+		this.dye.swap();
+
+		// Pass 1: seed aligned divergence-free curl velocity.
+		if (swirl > 0) {
+			gl.uniform1i(p.uniforms.uOutputKind, 1);
+			this.blit(this.velocity.write);
+			this.velocity.swap();
+		}
+
+		this.dyeMayContainContent = true;
+		this.solverMayContainContent = true;
+	}
+
+	private applyAmbientDrift(dt: number): void {
+		const strength = this.config.AMBIENT_DRIFT;
+		if (!(strength > 0)) return;
+		if (!this.ambientDriftProgram) this.ensureProgramsFor(this.config);
+		const p = this.ambientDriftProgram;
+		if (!p) return;
+		const gl = this.gl;
+		p.bind();
+		this.bindInlineMaskUniforms(p.uniforms, 2, 3);
+		gl.uniform1i(p.uniforms.uVelocity, this.velocity.read.attach(0));
+		gl.uniform1f(p.uniforms.dt, dt);
+		gl.uniform1f(p.uniforms.uTime, this.simTime);
+		gl.uniform1f(p.uniforms.uDriftStrength, strength);
+		gl.uniform1f(p.uniforms.uSeed, this.config.SEED % 65536);
+		gl.uniform1f(p.uniforms.uFieldAspect, this.bufferWidth() / Math.max(1, this.bufferHeight()));
+		this.blit(this.velocity.write);
+		this.velocity.swap();
+	}
+
 	private advectDye(dt: number): void {
 		if (concentrationDyeActive(this.config) && !this.config.STICKY) {
 			this.advectThermalScalar(dt, this.dye);
 			return;
 		}
 		const gl = this.gl;
+		if (this.useMacCormackDye() && this.dyeAdvected && this.dyeAdvectionMacCormackProgram) {
+			const p = this.dyeAdvectionMacCormackProgram;
+			p.bind();
+			this.bindInlineMaskUniforms(p.uniforms, 2, 3);
+			this.bindStickyMask();
+			gl.uniform1i(p.uniforms.uStickyMask, 7);
+			gl.uniform1f(p.uniforms.uStickyStrength, this.config.STICKY ? this.config.STICKY_STRENGTH : 0.0);
+			gl.uniform1f(p.uniforms.uMultiplicative, this.config.REVEAL || this.config.STICKY ? 1.0 : 0.0);
+			gl.uniform1f(p.uniforms.uHeightCeiling, S.DYE_HEIGHT_CEILING);
+			gl.uniform2f(p.uniforms.texelSize, this.velocity.texelSizeX, this.velocity.texelSizeY);
+			gl.uniform2f(p.uniforms.uDyeTexelSize, this.dye.texelSizeX, this.dye.texelSizeY);
+			gl.uniform1i(p.uniforms.uVelocity, this.velocity.read.attach(0));
+			gl.uniform1i(p.uniforms.uSource, this.dye.read.attach(1));
+			gl.uniform1f(p.uniforms.dt, dt);
+			gl.uniform1f(p.uniforms.dissipation, this.currentDensityDissipation());
+
+			// Pass 0: forward SL estimate into dyeAdvected (immutable for pass 1 reverse trace).
+			gl.uniform1i(p.uniforms.uPhiHat, 1);
+			gl.uniform1f(p.uniforms.uCorrection, 0.0);
+			this.blit(this.dyeAdvected);
+
+			// Pass 1: reverse trace + Selle 2x2 donor limiter + dissipation.
+			gl.uniform1i(p.uniforms.uPhiHat, this.dyeAdvected.attach(4));
+			gl.uniform1f(p.uniforms.uCorrection, 1.0);
+			this.blit(this.dye.write);
+			this.dye.swap();
+			return;
+		}
 		this.advectionProgram.bind();
 		gl.uniform1f(this.advectionProgram.uniforms.uHeightCeiling, S.DYE_HEIGHT_CEILING);
 		this.bindInlineMaskUniforms(this.advectionProgram.uniforms, 2, 3);
@@ -6134,7 +6635,10 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.simTime += dt;
 		this.lastStepDt = dt;
 		if (!this.solverMayContainContent) {
-			if (!flowCanDriveSolver(this.config.FLOW)) { this.advanceTracers(dt); return; }
+			if (!flowCanDriveSolver(this.config.FLOW) && !(this.config.AMBIENT_DRIFT > 0)) {
+				this.advanceTracers(dt);
+				return;
+			}
 			this.solverMayContainContent = true;
 		}
 		if (this.fps) this.fps.s++;
@@ -6149,6 +6653,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 		this.applyFlowSources(dt, !prescribedOnly);
 		if (!prescribedOnly) this.applyFlowForces(dt);
+		if (!prescribedOnly && this.config.AMBIENT_DRIFT > 0) this.applyAmbientDrift(dt);
 		if (!prescribedOnly) this.applyFlowOutlets(['velocity'], dt);
 
 		if (prescribedOnly) {
@@ -6207,6 +6712,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.advectScalar(dt);
 		this.applyScalarTransport(dt);
 		this.applyFlowOutlets(simulateDye ? ['dye', 'scalar'] : ['scalar'], dt);
+		if (simulateDye) this.checkDensityLockTarget();
 	}
 
 	private renderProfiled(target: FBO | null): void {
@@ -6363,6 +6869,24 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const bg = backgroundColor ?? { r: 0, g: 0, b: 0 };
 		gl.uniform3f(this.displayMaterial.uniforms.uBackColor, bg.r, bg.g, bg.b);
 		gl.uniform1i(this.displayMaterial.uniforms.uTexture, (this.emission ?? this.dye.read).attach(0));
+		if (this.colorRampActive()) {
+			const ramp = this.config.COLOR_RAMP!;
+			const count = Math.min(8, ramp.length);
+			const buf = this.colorRampBuffer;
+			buf.fill(0);
+			for (let i = 0; i < count; i++) {
+				buf[3 * i] = ramp[i].r;
+				buf[3 * i + 1] = ramp[i].g;
+				buf[3 * i + 2] = ramp[i].b;
+			}
+			gl.uniform3fv(this.arrayUniform(this.displayMaterial.uniforms, 'uColorRamp'), buf);
+			gl.uniform1i(this.displayMaterial.uniforms.uColorRampCount, count);
+			gl.uniform2f(
+				this.displayMaterial.uniforms.uColorRampRange,
+				this.config.COLOR_RAMP_RANGE[0],
+				this.config.COLOR_RAMP_RANGE[1]
+			);
+		}
 		if (absorptionActive(this.config)) {
 			const absorption = this.config.FLOW!.visualization!.absorption!;
 			const [a, b, c] = absorption.absorbance;
@@ -6727,6 +7251,16 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	private splatPointer(pointer: Pointer): void {
 		const n = pointer.sampleCount;
 		if (n <= 0) return;
+		const s = pointer.samples;
+		if (this.config.POINTER_MODE === 'stir') {
+			const force = (this.config.STIR_FORCE ?? this.config.SPLAT_FORCE) * pointer.pressureScale;
+			const radius = this.config.STIR_RADIUS ?? this.config.SPLAT_RADIUS;
+			for (let i = 0; i < n; i++) {
+				this.stir(s[4 * i], s[4 * i + 1], s[4 * i + 2] * force, s[4 * i + 3] * force, radius);
+			}
+			pointer.sampleCount = 0;
+			return;
+		}
 		const force = this.config.SPLAT_FORCE * pointer.pressureScale;
 		// Normalize per-sample dye and thickness dose by coalesced event count so high-polling-rate
 		// mice/trackpads don't over-deposit 2x-16x dye brightness and inflate visible splat width.
@@ -6735,7 +7269,6 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 				? { r: pointer.color.r / n, g: pointer.color.g / n, b: pointer.color.b / n }
 				: pointer.color;
 		const dose = S.DYE_SPLAT_DOSE / n;
-		const s = pointer.samples;
 		for (let i = 0; i < n; i++) {
 			this.splatWithDose(s[4 * i], s[4 * i + 1], s[4 * i + 2] * force, s[4 * i + 3] * force, color, dose);
 		}

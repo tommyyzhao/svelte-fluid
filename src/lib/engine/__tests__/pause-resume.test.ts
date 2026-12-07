@@ -28,6 +28,11 @@ describe('FluidHandle interface shape', () => {
 			get _rafRunning() { return rafRunning; },
 			get _disposed() { return disposed; },
 			splat(_x: number, _y: number, _dx: number, _dy: number, _color: RGB) {},
+			stir(_x: number, _y: number, _dx: number, _dy: number, _radius?: number) {},
+			lockDecay() {},
+			unlockDecay() {},
+			get isDecayLocked() { return false; },
+			reseed() {},
 			randomSplats(_count: number) {},
 			pause() {
 				if (!rafRunning || disposed) return;

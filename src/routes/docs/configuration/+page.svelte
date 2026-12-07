@@ -53,7 +53,67 @@
 			<td><code>initialDensityDissipationDuration</code></td>
 			<td><code>number</code></td>
 			<td><code>0</code></td>
-			<td>Seconds over which to ramp from initial to steady dissipation. 0 disables the ramp.</td>
+			<td>Simulation-time seconds over which to ramp from initial to steady dissipation. 0 disables the ramp.</td>
+		</tr>
+		<tr>
+			<td><code>initialDensityDissipationCurve</code></td>
+			<td><code>'linear' | 'easeOut' | 'step'</code></td>
+			<td><code>'linear'</code></td>
+			<td>Easing curve for the initial dissipation ramp. <code>'easeOut'</code> decelerates smoothly into lock-in.</td>
+		</tr>
+		<tr>
+			<td><code>densityLockTarget</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code></td>
+			<td>Optional peak-dye brightness target (linear RGB). When positive, automatically locks decay to <code>0</code> once the opening cools to or below this threshold.</td>
+		</tr>
+		<tr>
+			<td><code>dyeAdvection</code></td>
+			<td><code>'semilagrangian' | 'maccormack'</code></td>
+			<td><code>'semilagrangian'</code></td>
+			<td>Ordinary dye advection scheme. <code>'maccormack'</code> applies Selle-limited 2nd-order advection so locked tapestries stay sharp under prolonged stirring.</td>
+		</tr>
+		<tr>
+			<td><code>colorRamp</code></td>
+			<td><code>ReadonlyArray&lt;RGB&gt; | null</code></td>
+			<td><code>null</code></td>
+			<td>Optional 2–8 stop linear/HDR RGB display ramp mapping dye luminance from cool shadow to hottest peak (immune to grey mudding).</td>
+		</tr>
+		<tr>
+			<td><code>colorRampRange</code></td>
+			<td><code>[number, number]</code></td>
+			<td><code>[0, 1]</code></td>
+			<td>Input dye-luminance range mapped onto <code>colorRamp</code>.</td>
+		</tr>
+		<tr>
+			<td><code>pointerMode</code></td>
+			<td><code>'splat' | 'stir'</code></td>
+			<td><code>'splat'</code></td>
+			<td><code>'splat'</code> injects velocity + dye; <code>'stir'</code> injects velocity only (accelerates fluid without adding splats or thickness).</td>
+		</tr>
+		<tr>
+			<td><code>stirRadius</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code></td>
+			<td>Optional brush radius override used when <code>pointerMode === 'stir'</code>. Falls back to <code>splatRadius</code>.</td>
+		</tr>
+		<tr>
+			<td><code>stirForce</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code></td>
+			<td>Optional impulse force override used when <code>pointerMode === 'stir'</code>. Falls back to <code>splatForce</code>.</td>
+		</tr>
+		<tr>
+			<td><code>ambientDrift</code></td>
+			<td><code>number</code></td>
+			<td><code>0</code></td>
+			<td>Gentle, bounded divergence-free curl drift (texels/s²). <code>0</code> settles cleanly on idle (0% idle GPU); <code>&gt; 0</code> keeps locked tapestries slowly breathing.</td>
+		</tr>
+		<tr>
+			<td><code>initialFill</code></td>
+			<td><code>InitialFillConfig | null</code></td>
+			<td><code>null</code></td>
+			<td>Single-pass procedural opening fill (<code>'palette'</code> RGB marbling or <code>'energy'</code> scalar field) with aligned initial curl swirl.</td>
 		</tr>
 			<tr>
 				<td><code>velocityDissipation</code></td>

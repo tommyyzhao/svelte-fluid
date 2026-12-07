@@ -51,10 +51,12 @@ export function hasContinuousDriver(
 		FLOW: FlowConfig | null | undefined;
 		COLORFUL: boolean;
 		INITIAL_DENSITY_DISSIPATION_DURATION: number;
+		AMBIENT_DRIFT?: number;
 	},
 	elapsedSec: number
 ): boolean {
 	if (c.AUTO_SPLAT_RATE > 0) return true;
+	if ((c.AMBIENT_DRIFT ?? 0) > 0) return true;
 	if (flowCanDriveSolver(c.FLOW)) return true;
 	const p = c.FLOW?.prescribed;
 	if (p && (p.velocity || Object.values(p.scalars ?? {}).some((f) => f !== undefined))) return true;
@@ -79,7 +81,7 @@ export function isQuiet(maxVelocity: number, maxDye: number, dissipation: number
  * including manual bilerp; other grids need a separate numerical proof.
  */
 export function isInertSolver(c: ResolvedConfig, elapsedSec: number, dimensions: readonly number[]): boolean {
-	return c.FLOW === null && c.AUTO_SPLAT_RATE === 0 && c.CONTAINER_SHAPE === null &&
+	return c.FLOW === null && c.AUTO_SPLAT_RATE === 0 && (c.AMBIENT_DRIFT ?? 0) === 0 && c.CONTAINER_SHAPE === null &&
 		c.OBSTRUCTIONS === null && c.STICKY_MASK === null && !c.REVEAL && !c.STICKY &&
 		c.DENSITY_DISSIPATION === 0 && c.PRESSURE === 0 && c.CURL === 0 &&
 		c.VISCOSITY === 0 && c.WALL_FRICTION === 0 &&

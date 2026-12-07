@@ -53,6 +53,11 @@ export type {
 	PresetSplat,
 	RGB,
 	ToneMapping,
+	PointerMode,
+	DissipationCurve,
+	DyeAdvection,
+	InitialFillMode,
+	InitialFillConfig,
 	RevealCoverFit,
 	ContainerShape,
 	Obstruction,
@@ -138,6 +143,7 @@ export const normalizeColor: (input: RGB) => RGB = rngImpl.normalizeColor;
 
 // Preset wrapper components — opinionated, hard-coded `<Fluid />`
 // configurations for common visual themes. See `src/lib/presets/`.
+export { default as Afterglow, type AfterglowProps, type AfterglowVariant } from './presets/Afterglow.svelte';
 export { default as LavaLamp, type LavaLampProps } from './presets/LavaLamp.svelte';
 export { default as Plasma, type PlasmaProps } from './presets/Plasma.svelte';
 export { default as InkInWater, type InkInWaterProps } from './presets/InkInWater.svelte';
