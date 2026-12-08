@@ -70,7 +70,7 @@ yarn add svelte-fluid</code></pre>
 &lt;!-- Northern-lights ribbons --&gt;
 &lt;Aurora /&gt;</code></pre>
 
-<p>See all 14 presets on the <a href="{base}/docs/presets">Presets</a> page.</p>
+<p>See all 15 presets on the <a href="{base}/docs/presets">Presets</a> page.</p>
 
 <h2>Customize</h2>
 

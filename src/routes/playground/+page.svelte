@@ -106,18 +106,18 @@
 
 <style>
 	.pg-shell {
-		--paper: #f4ede0;
-		--card: #ebe3d2;
-		--surface: rgba(235, 227, 210, 0.72);
-		--code-bg: rgba(26, 24, 20, 0.04);
-		--ink: #1a1814;
-		--ink-soft: rgba(26, 24, 20, 0.62);
-		--ink-faint: rgba(26, 24, 20, 0.14);
-		--hairline: rgba(26, 24, 20, 0.11);
-		--rule: rgba(26, 24, 20, 0.18);
-		--hover: rgba(26, 24, 20, 0.045);
-		--accent: #8c2a1d;
-		--mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+		--paper: #f7f8fa;
+		--card: #ffffff;
+		--surface: rgba(255, 255, 255, 0.88);
+		--code-bg: rgba(17, 19, 24, 0.035);
+		--ink: #111318;
+		--ink-soft: rgba(17, 19, 24, 0.62);
+		--ink-faint: rgba(17, 19, 24, 0.14);
+		--hairline: rgba(17, 19, 24, 0.1);
+		--rule: rgba(17, 19, 24, 0.18);
+		--hover: rgba(17, 19, 24, 0.045);
+		--accent: #175cd3;
+		--mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 		min-height: 100vh;
 		background: var(--paper);
 		color: var(--ink);

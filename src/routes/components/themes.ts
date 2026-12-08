@@ -1,4 +1,4 @@
-// Unified demo-site theme registry: canonical Light (Paper Glass) and Dark (Velvet).
+// Unified demo-site theme registry: crisp neutral Light and Dark studio palettes.
 // Every demo page derives its CSS vars, fluid backColor, and reveal cover from the active theme.
 
 import type { RGB } from '$lib/index.js';
@@ -25,21 +25,21 @@ export const DARK_THEME_ID: DemoThemeId = 'velvet';
 export const THEMES: DemoTheme[] = [
 	{
 		id: 'paper-glass',
-		name: 'Paper Glass',
+		name: 'Light',
 		group: 'Light',
-		paper: '#f4ede0',
-		card: '#ebe3d2',
-		ink: '#1a1814',
-		accent: '#8c2a1d'
+		paper: '#f7f8fa',
+		card: '#ffffff',
+		ink: '#111318',
+		accent: '#175cd3'
 	},
 	{
 		id: 'velvet',
-		name: 'Velvet',
+		name: 'Dark',
 		group: 'Dark',
-		paper: '#3a1f2c',
-		card: '#4a2a37',
-		ink: '#f5e8d4',
-		accent: '#d4b896'
+		paper: '#0c0e12',
+		card: '#14171f',
+		ink: '#eceff4',
+		accent: '#60a5fa'
 	}
 ];
 

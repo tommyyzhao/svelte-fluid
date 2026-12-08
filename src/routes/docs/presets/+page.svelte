@@ -33,8 +33,7 @@
 </p>
 
 <p>
-	<strong>Show code</strong> gives the full <code>&lt;Fluid&gt;</code> recipe to fork. The tables
-	are generated from the preset registry.
+	Select <strong>Show code</strong> on any preset for the full <code>&lt;Fluid&gt;</code> config.
 </p>
 
 <hr />

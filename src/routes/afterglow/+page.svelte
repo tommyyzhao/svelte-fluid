@@ -212,9 +212,9 @@
 </script>
 
 <svelte:head>
-	<title>Afterglow Preview — svelte-fluid</title>
+	<title>Afterglow — svelte-fluid</title>
 	<meta name="robots" content="noindex, nofollow" />
-	<meta name="description" content="Unlisted interactive preview for the Afterglow Big Bang -> locked tapestry fluid engine capabilities." />
+	<meta name="description" content="Interactive preview for the Afterglow preset and fluid lock-in controls." />
 </svelte:head>
 
 <div class="preview-root">
@@ -261,11 +261,10 @@
 			>
 				{#if showOverlayCopy}
 					<div class="hero-copy">
-						<span class="eyebrow">Unlisted Preview · v1.9</span>
 						<h1>Afterglow</h1>
 						<p>
-							Homogeneous incandescent opening that cools into a locked tapestry. Move your cursor to stir
-							and accelerate the fluid without decaying or introducing new splats.
+							Starts saturated, cools into a steady field, then stops decaying. Move the cursor to stir
+							without adding splats.
 						</p>
 					</div>
 				{/if}
@@ -376,7 +375,7 @@
 				</div>
 
 				<div class="section">
-					<div class="section-title">Color &amp; Big Bang Opening</div>
+					<div class="section-title">Opening fill</div>
 					<label class="row">
 						<span>look</span>
 						<select
@@ -487,7 +486,7 @@
 								dyeAdvection = (e.currentTarget as HTMLInputElement).checked ? 'maccormack' : 'semilagrangian';
 							}}
 						/>
-						<span>MacCormack dye (anti-mudding)</span>
+						<span>MacCormack dye</span>
 					</label>
 				</div>
 			</aside>
@@ -501,7 +500,7 @@
 		min-height: 100vh;
 		background: #08070e;
 		color: #f6f4ef;
-		font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+		font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 	}
 	.hero-copy {
 		max-width: 34rem;
@@ -509,17 +508,9 @@
 		user-select: none;
 		text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55);
 	}
-	.eyebrow {
-		display: inline-block;
-		font-size: 0.72rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		opacity: 0.78;
-		margin-bottom: 0.65rem;
-	}
 	.hero-copy h1 {
-		margin: 0 0 0.75rem;
-		font-size: clamp(2.4rem, 5vw, 4rem);
+		margin: 0 0 0.65rem;
+		font-size: clamp(2.4rem, 5vw, 3.75rem);
 		font-weight: 600;
 		letter-spacing: -0.03em;
 		line-height: 1.04;
@@ -540,10 +531,10 @@
 	.card-stage {
 		width: min(860px, 92vw);
 		height: min(560px, 74vh);
-		border-radius: 22px;
+		border-radius: 16px;
 		overflow: hidden;
-		box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
-		border: 1px solid rgba(255, 255, 255, 0.12);
+		box-shadow: 0 20px 64px rgba(0, 0, 0, 0.5);
+		border: 1px solid rgba(255, 255, 255, 0.14);
 	}
 	.hud-anchor {
 		position: fixed;
@@ -565,9 +556,7 @@
 	.btn {
 		appearance: none;
 		border: 1px solid rgba(255, 255, 255, 0.18);
-		background: rgba(14, 13, 22, 0.72);
-		backdrop-filter: blur(16px);
-		-webkit-backdrop-filter: blur(16px);
+		background: rgba(14, 16, 22, 0.9);
 		color: #f6f4ef;
 		font-size: 0.78rem;
 		font-weight: 500;
@@ -577,32 +566,30 @@
 		transition: background 140ms ease, border-color 140ms ease;
 	}
 	.btn:hover {
-		background: rgba(28, 26, 42, 0.85);
+		background: rgba(26, 30, 40, 0.96);
 		border-color: rgba(255, 255, 255, 0.32);
 	}
 	.btn.primary {
-		background: rgba(255, 250, 240, 0.92);
-		color: #111018;
+		background: #f6f4ef;
+		color: #111318;
 		border-color: transparent;
 	}
 	.btn.primary:hover {
 		background: #ffffff;
 	}
 	.btn.active {
-		border-color: rgba(125, 211, 252, 0.65);
-		color: #bae6fd;
+		border-color: rgba(96, 165, 250, 0.7);
+		color: #bfdbfe;
 	}
 	.drawer {
 		width: min(310px, calc(100vw - 2.5rem));
 		max-height: calc(100vh - 5.5rem);
 		overflow-y: auto;
 		padding: 1rem;
-		border-radius: 16px;
-		background: rgba(12, 11, 20, 0.78);
-		backdrop-filter: blur(20px);
-		-webkit-backdrop-filter: blur(20px);
+		border-radius: 14px;
+		background: rgba(14, 16, 22, 0.92);
 		border: 1px solid rgba(255, 255, 255, 0.14);
-		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+		box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 		display: flex;
 		flex-direction: column;
 		gap: 0.9rem;
@@ -620,10 +607,8 @@
 		border-bottom: none;
 	}
 	.section-title {
-		font-size: 0.68rem;
-		text-transform: uppercase;
-		letter-spacing: 0.1em;
-		opacity: 0.65;
+		font-size: 0.78rem;
+		color: rgba(246, 244, 239, 0.86);
 		font-weight: 600;
 	}
 	.seg {

@@ -590,30 +590,30 @@
 <style>
 	:global(html),
 	:global(body) {
-		background: #f4ede0;
-		color: #1a1814;
+		background: #f7f8fa;
+		color: #111318;
 	}
 	:global(body) {
 		margin: 0;
 		overflow-x: clip;
-		font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+		font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 		-webkit-font-smoothing: antialiased;
 		text-rendering: optimizeLegibility;
 	}
 
 	.page {
-		--paper: #f4ede0;
-		--card: #ebe3d2;
-		--surface: rgba(235, 227, 210, 0.72);
-		--code-bg: rgba(26, 24, 20, 0.04);
-		--ink: #1a1814;
-		--ink-soft: rgba(26, 24, 20, 0.62);
-		--ink-faint: rgba(26, 24, 20, 0.14);
-		--hairline: rgba(26, 24, 20, 0.11);
-		--rule: rgba(26, 24, 20, 0.18);
-		--hover: rgba(26, 24, 20, 0.045);
-		--accent: #8c2a1d;
-		--mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+		--paper: #f7f8fa;
+		--card: #ffffff;
+		--surface: rgba(255, 255, 255, 0.88);
+		--code-bg: rgba(17, 19, 24, 0.035);
+		--ink: #111318;
+		--ink-soft: rgba(17, 19, 24, 0.62);
+		--ink-faint: rgba(17, 19, 24, 0.14);
+		--hairline: rgba(17, 19, 24, 0.1);
+		--rule: rgba(17, 19, 24, 0.18);
+		--hover: rgba(17, 19, 24, 0.045);
+		--accent: #175cd3;
+		--mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 		position: relative;
 		min-height: 100vh;
 		padding: 18px 24px 64px;
@@ -664,9 +664,7 @@
 		gap: 6px;
 		padding: 4px;
 		border-radius: 999px;
-		background: rgba(12, 12, 16, 0.46);
-		backdrop-filter: blur(8px);
-		-webkit-backdrop-filter: blur(8px);
+		background: rgba(14, 16, 22, 0.86);
 		opacity: 0;
 		pointer-events: none;
 		transition:
@@ -767,11 +765,8 @@
 		padding: 6px 10px 6px 16px;
 		background: var(--card);
 		border-bottom: 1px solid var(--hairline);
-		font-family: var(--mono);
-		font-size: 10.5px;
+		font-size: 12px;
 		font-weight: 500;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
 		color: var(--ink-soft);
 	}
 	.drawer-block pre {
@@ -851,11 +846,9 @@
 		padding: 38px 24px;
 		background-color: var(--paper);
 		background-image:
-			radial-gradient(ellipse 52% 85% at 18% 30%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%),
-			radial-gradient(ellipse 48% 80% at 82% 72%, rgba(28, 128, 168, 0.14), transparent 70%),
 			linear-gradient(var(--hairline) 1px, transparent 1px),
 			linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
-		background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+		background-size: 24px 24px, 24px 24px;
 	}
 	.button-showcase-foot {
 		display: flex;

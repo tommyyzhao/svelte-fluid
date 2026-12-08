@@ -21,7 +21,7 @@
 	} = $props();
 
 	const isDark = $derived(themeId === DARK_THEME_ID || theme?.group === 'Dark');
-	const contrastRgb = $derived(theme ? hexToRgb255(theme.card) : { r: 235, g: 227, b: 210 });
+	const contrastRgb = $derived(theme ? hexToRgb255(theme.card) : { r: 255, g: 255, b: 255 });
 
 	let brandEl = $state<HTMLAnchorElement | undefined>(undefined);
 	let brandFluid = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -149,12 +149,10 @@
 		justify-content: space-between;
 		gap: 20px;
 		padding: 7px 10px 7px 16px;
-		background: var(--card, #ebe3d2);
-		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
+		background: var(--card, #ffffff);
+		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
 		border-radius: 999px;
-		box-shadow:
-			0 1px 3px rgba(26, 24, 20, 0.05),
-			inset 0 1px 0 rgba(255, 255, 255, 0.5);
+		box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
 		width: 100%;
 		box-sizing: border-box;
 		align-self: stretch;
@@ -201,8 +199,8 @@
 	}
 	.nav-links a:hover,
 	.nav-links a.active {
-		color: var(--ink, #1a1814);
-		background: var(--hover, rgba(26, 24, 20, 0.06));
+		color: var(--ink, #111318);
+		background: var(--hover, rgba(17, 19, 24, 0.06));
 	}
 	.theme-toggle {
 		display: inline-flex;
@@ -211,20 +209,20 @@
 		width: 30px;
 		height: 30px;
 		padding: 0;
-		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
+		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
 		border-radius: 999px;
-		background: var(--paper, #f4ede0);
-		color: var(--ink-soft, rgba(26, 24, 20, 0.65));
+		background: var(--paper, #f7f8fa);
+		color: var(--ink-soft, rgba(17, 19, 24, 0.65));
 		cursor: pointer;
 		flex-shrink: 0;
 		transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 	}
 	.theme-toggle:hover {
-		color: var(--ink, #1a1814);
-		border-color: var(--rule, rgba(26, 24, 20, 0.18));
+		color: var(--ink, #111318);
+		border-color: var(--rule, rgba(17, 19, 24, 0.18));
 	}
 	.theme-toggle:focus-visible {
-		outline: 2px solid var(--accent, #8c2a1d);
+		outline: 2px solid var(--accent, #175cd3);
 		outline-offset: 2px;
 	}
 

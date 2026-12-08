@@ -104,7 +104,7 @@
 	type ColorRampPreset = 'none' | 'thermal' | 'aurora' | 'obsidian';
 	const COLOR_RAMP_PRESETS: Record<Exclude<ColorRampPreset, 'none'>, { label: string; stops: RGB[]; range: [number, number] }> = {
 		thermal: {
-			label: 'Thermal (white -> gold -> crimson -> indigo)',
+			label: 'Thermal',
 			stops: [
 				{ r: 0.03, g: 0.02, b: 0.08 },
 				{ r: 0.18, g: 0.05, b: 0.34 },
@@ -116,7 +116,7 @@
 			range: [0.42, 1.02]
 		},
 		aurora: {
-			label: 'Aurora (white -> cyan -> violet -> navy)',
+			label: 'Aurora',
 			stops: [
 				{ r: 0.02, g: 0.03, b: 0.1 },
 				{ r: 0.07, g: 0.18, b: 0.45 },
@@ -128,7 +128,7 @@
 			range: [0.42, 1.02]
 		},
 		obsidian: {
-			label: 'Obsidian Silk (pearl -> champagne -> slate)',
+			label: 'Obsidian',
 			stops: [
 				{ r: 0.04, g: 0.04, b: 0.06 },
 				{ r: 0.16, g: 0.18, b: 0.24 },
@@ -207,7 +207,7 @@
 	let colorful = $state(true);
 	let splatOnHover = $state(true);
 	let transparent = $state(false);
-	let backColor = $state<RGB>({ r: 244, g: 237, b: 224 });
+	let backColor = $state<RGB>({ r: 247, g: 248, b: 250 });
 	let backColorCustom = $state(false);
 	let containerType = $state<ContainerChoice>('none');
 	let glass = $state(false);
@@ -390,7 +390,7 @@
 	}
 
 	let backColorHex = $derived(rgbToHex(backColor));
-	let backColorInput = $state('#f4ede0');
+	let backColorInput = $state('#f7f8fa');
 
 	$effect(() => {
 		backColorInput = backColorHex;
@@ -2339,12 +2339,9 @@
 		gap: 8px;
 	}
 	.knob-group-title {
-		font-family: var(--mono);
-		font-size: 10px;
+		font-size: 12px;
 		font-weight: 600;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--ink-soft);
+		color: var(--ink);
 		padding-bottom: 5px;
 		border-bottom: 1px solid var(--hairline);
 	}
@@ -2478,11 +2475,8 @@
 		padding: 6px 8px 6px 12px;
 		border-bottom: 1px solid var(--hairline);
 		background: var(--paper);
-		font-family: var(--mono);
-		font-size: 10px;
-		font-weight: 600;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
+		font-size: 12px;
+		font-weight: 500;
 		color: var(--ink-soft);
 	}
 	.snippet-code {

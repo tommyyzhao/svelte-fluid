@@ -94,10 +94,10 @@
 		transform: scale(0.95);
 	}
 	.copy-icon-btn.is-copied {
-		color: var(--accent, #8c2a1d);
+		color: var(--accent, #175cd3);
 	}
 	.copy-icon-btn:focus-visible {
-		outline: 2px solid var(--accent, #8c2a1d);
+		outline: 2px solid var(--accent, #175cd3);
 		outline-offset: 2px;
 	}
 	.icon {

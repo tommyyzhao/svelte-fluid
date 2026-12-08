@@ -162,13 +162,11 @@ ${S_CLOSE}
 		gap: 28px 34px;
 		padding: 46px 28px;
 		overflow: visible;
-		background-color: var(--paper, #f4ede0);
+		background-color: var(--paper, #f7f8fa);
 		background-image:
-			radial-gradient(ellipse 52% 85% at 18% 30%, color-mix(in srgb, var(--accent, #8c2a1d) 14%, transparent), transparent 72%),
-			radial-gradient(ellipse 48% 80% at 82% 72%, rgba(28, 128, 168, 0.13), transparent 70%),
-			linear-gradient(var(--hairline, rgba(26, 24, 20, 0.11)) 1px, transparent 1px),
-			linear-gradient(90deg, var(--hairline, rgba(26, 24, 20, 0.11)) 1px, transparent 1px);
-		background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+			linear-gradient(var(--hairline, rgba(17, 19, 24, 0.1)) 1px, transparent 1px),
+			linear-gradient(90deg, var(--hairline, rgba(17, 19, 24, 0.1)) 1px, transparent 1px);
+		background-size: 24px 24px, 24px 24px;
 	}
 
 	.mb-item {
@@ -226,14 +224,11 @@ ${S_CLOSE}
 		align-items: center;
 		justify-content: space-between;
 		padding: 6px 10px 6px 16px;
-		background: var(--card, #ebe3d2);
-		border-bottom: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
-		font-family: var(--mono, ui-monospace, monospace);
-		font-size: 10.5px;
+		background: var(--card, #ffffff);
+		border-bottom: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
+		font-size: 12px;
 		font-weight: 500;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
+		color: var(--ink-soft, rgba(17, 19, 24, 0.62));
 	}
 
 	.mb-code pre {

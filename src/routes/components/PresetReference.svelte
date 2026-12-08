@@ -124,12 +124,12 @@
 		border-color: var(--rule, rgba(26, 24, 20, 0.18));
 	}
 	.ref-btn.is-active {
-		background: var(--ink, #1a1814);
-		border-color: var(--ink, #1a1814);
-		color: var(--paper, #f4ede0);
+		background: var(--ink, #111318);
+		border-color: var(--ink, #111318);
+		color: var(--paper, #f7f8fa);
 	}
 	.ref-btn:focus-visible {
-		outline: 2px solid var(--accent, #8c2a1d);
+		outline: 2px solid var(--accent, #175cd3);
 		outline-offset: 2px;
 	}
 	.preset-ref-code {
@@ -139,24 +139,21 @@
 		margin-bottom: 16px;
 	}
 	.code-card {
-		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
+		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
 		border-radius: 12px;
 		overflow: hidden;
-		background: var(--code-bg, rgba(26, 24, 20, 0.04));
+		background: var(--code-bg, rgba(17, 19, 24, 0.04));
 	}
 	.code-head {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		padding: 6px 10px 6px 14px;
-		border-bottom: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
-		background: var(--card, #ebe3d2);
-		font-family: var(--mono, ui-monospace, monospace);
-		font-size: 10.5px;
+		border-bottom: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
+		background: var(--card, #ffffff);
+		font-size: 12px;
 		font-weight: 500;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
+		color: var(--ink-soft, rgba(17, 19, 24, 0.62));
 	}
 	.code-card pre {
 		margin: 0 !important;

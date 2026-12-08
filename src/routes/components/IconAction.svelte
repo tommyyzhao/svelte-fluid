@@ -77,9 +77,9 @@
 		height: 30px;
 		padding: 0;
 		border-radius: 999px;
-		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
-		background: var(--paper, #f4ede0);
-		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
+		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
+		background: var(--paper, #f7f8fa);
+		color: var(--ink-soft, rgba(17, 19, 24, 0.62));
 		text-decoration: none;
 		cursor: pointer;
 		flex-shrink: 0;
@@ -90,20 +90,20 @@
 			transform 0.15s ease;
 	}
 	.icon-action:hover {
-		background: var(--hover, rgba(26, 24, 20, 0.045));
-		border-color: var(--rule, rgba(26, 24, 20, 0.18));
-		color: var(--ink, #1a1814);
+		background: var(--hover, rgba(17, 19, 24, 0.045));
+		border-color: var(--rule, rgba(17, 19, 24, 0.18));
+		color: var(--ink, #111318);
 	}
 	.icon-action:active {
 		transform: scale(0.95);
 	}
 	.icon-action.is-active {
-		background: var(--ink, #1a1814);
-		border-color: var(--ink, #1a1814);
-		color: var(--paper, #f4ede0);
+		background: var(--ink, #111318);
+		border-color: var(--ink, #111318);
+		color: var(--paper, #f7f8fa);
 	}
 	.icon-action:focus-visible {
-		outline: 2px solid var(--accent, #8c2a1d);
+		outline: 2px solid var(--accent, #175cd3);
 		outline-offset: 2px;
 	}
 	.icon {

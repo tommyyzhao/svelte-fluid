@@ -123,23 +123,23 @@
 	.card {
 		position: relative;
 		margin: 0;
-		background: var(--card, #ebe3d2);
-		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
+		background: var(--card, #ffffff);
+		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
 		border-radius: 14px;
 		overflow: hidden;
 		min-width: 0;
-		box-shadow: 0 1px 3px rgba(26, 24, 20, 0.04);
+		box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
 		transition: border-color 0.2s ease, box-shadow 0.2s ease;
 	}
 	.card:hover {
-		border-color: var(--rule, rgba(26, 24, 20, 0.18));
-		box-shadow: 0 6px 20px rgba(26, 24, 20, 0.06);
+		border-color: var(--rule, rgba(17, 19, 24, 0.18));
+		box-shadow: 0 4px 16px rgba(17, 19, 24, 0.06);
 	}
 	.card-fluid {
 		position: relative;
 		width: 100%;
 		display: block;
-		background: var(--card, #ebe3d2);
+		background: var(--card, #ffffff);
 	}
 	figcaption {
 		border-top: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
@@ -195,12 +195,9 @@
 		background: var(--card, #ebe3d2);
 	}
 	.snippet-label {
-		font-family: var(--mono, ui-monospace, monospace);
-		font-size: 10.5px;
+		font-size: 12px;
 		font-weight: 500;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
+		color: var(--ink-soft, rgba(17, 19, 24, 0.62));
 	}
 	pre {
 		margin: 0;
