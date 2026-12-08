@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import {
@@ -31,7 +32,7 @@
 	import MetaballButtonLab from './components/MetaballButtonLab.svelte';
 	import SiteNav from './components/SiteNav.svelte';
 	import { codePopups } from './components/codePopups.svelte.js';
-	import { revealOnScroll } from './components/revealOnScroll.js';
+	import { createMagneticChapters, type ChapterMeta } from './components/magneticSnap.svelte.js';
 	import {
 		DEFAULT_THEME_ID,
 		THEME_STORAGE_KEY,
@@ -91,11 +92,36 @@
 	});
 	const stickyAutoAnimate = $derived(!reducedMotion);
 
+	// ---- Magnetic single-section chapters ----
+	const CHAPTERS: ChapterMeta[] = [
+		{ id: 'hero', label: 'Overview' },
+		{ id: 'round-vessels', label: 'Round vessels' },
+		{ id: 'presets', label: 'Presets' },
+		{ id: 'flow-scenes', label: 'Flow scenes' },
+		{ id: 'shapes', label: 'Geometric & glyph shapes' },
+		{ id: 'buttons', label: 'Liquid Glass buttons' },
+		{ id: 'sticky-reveal', label: 'Sticky & reveal' },
+		{ id: 'distortion', label: 'Distortion' }
+	];
+
+	let pageEl = $state<HTMLElement | undefined>(undefined);
+	let activeChapter = $state(0);
+
+	const magnetic = createMagneticChapters(
+		() => (pageEl ? Array.from(pageEl.querySelectorAll<HTMLElement>('[data-chapter]')) : []),
+		(idx) => {
+			activeChapter = idx;
+		}
+	);
+
+	onMount(() => magnetic.mount());
+
 	const installCmd = 'npm install svelte-fluid';
 
 	let heroValveHover = $state(false);
 	let heroActionsEl = $state<HTMLDivElement | undefined>(undefined);
-	let buttonActionsEl = $state<HTMLDivElement | undefined>(undefined);
+	let buttonRowHover = $state(false);
+	let buttonHudEl = $state<HTMLDivElement | undefined>(undefined);
 
 	const heroCodeOpen = $derived(codePopups.isOpen('TeslaValve'));
 	const buttonCodeOpen = $derived(codePopups.isOpen('FluidButton'));
@@ -115,15 +141,6 @@
 			void goto(`${base}/playground${window.location.search}`, { replaceState: true });
 		}
 	});
-
-	function onHeroValveMove(e: PointerEvent) {
-		const el = e.currentTarget as HTMLElement;
-		const r = el.getBoundingClientRect();
-		if (r.height <= 0) return;
-		// TeslaValve viewBox (1220x257) letterboxes to 18.4%..81.6% vertically inside the 3:1 stage.
-		const yFrac = (e.clientY - r.top) / r.height;
-		heroValveHover = yFrac >= 0.18 && yFrac <= 0.82;
-	}
 
 	const S_OPEN = '<' + 'script>';
 	const S_CLOSE = '</' + 'script>';
@@ -156,7 +173,7 @@
 			id: 'FluidButton',
 			title: 'FluidButton',
 			snippet: SNIPPETS.fluidButtons,
-			anchorRect: buttonActionsEl?.getBoundingClientRect()
+			anchorRect: buttonHudEl?.getBoundingClientRect()
 		});
 	}
 </script>
@@ -170,7 +187,7 @@
 </svelte:head>
 
 <FluidBackground
-	exclude=".nav, .fluid-exclude-rect, .button-showcase, .mb-lab, .footer"
+	exclude=".nav, .fluid-exclude-rect, .footer"
 	excludeRadius={14}
 	excludePad={-1}
 	maxPixelRatio={1}
@@ -188,15 +205,35 @@
 	backColor={paperColor}
 	seed={777}
 >
-	<main class="page" style={themeStyle(theme)}>
-		<SiteNav {theme} {themeId} active="home" onSelectTheme={handleSelectTheme} />
+	<main bind:this={pageEl} class="page" style={themeStyle(theme)}>
+		<div class="nav-dock">
+			<SiteNav {theme} {themeId} active="home" onSelectTheme={handleSelectTheme} />
+		</div>
 
-		<!-- HERO: Edge-to-edge transparent-wall TeslaValve front and center -->
-		<section class="hero" aria-label="Featured fluid simulation">
+		<!-- Quiet right-edge chapter rail for magnetic navigation -->
+		<nav class="chapter-rail" aria-label="Page sections">
+			{#each CHAPTERS as ch, i (ch.id)}
+				<button
+					type="button"
+					class="rail-dot"
+					class:is-active={activeChapter === i}
+					aria-label={`Jump to ${ch.label}`}
+					aria-current={activeChapter === i ? 'step' : undefined}
+					title={ch.label}
+					onclick={() => magnetic.goTo(i)}
+				>
+					<span class="rail-label">{ch.label}</span>
+					<span class="rail-pip" aria-hidden="true"></span>
+				</button>
+			{/each}
+		</nav>
+
+		<!-- 0 · HERO: Edge-to-edge transparent-wall TeslaValve front and center -->
+		<section class="chapter hero" id="hero" data-chapter="0" aria-label="Featured fluid simulation">
 			<div
 				class="hero-valve"
 				role="presentation"
-				onpointermove={onHeroValveMove}
+				onpointerenter={() => (heroValveHover = true)}
 				onpointerleave={() => (heroValveHover = false)}
 			>
 				<TeslaValve seed={704} maxPixelRatio={1.5} aria-label="Interactive TeslaValve fluid simulation" />
@@ -258,9 +295,9 @@
 			</div>
 		</section>
 
-		<!-- ROUND VESSELS: all four circular & annular presets grouped in close proximity -->
-		<section class="section">
-			<header class="section-head" use:revealOnScroll>
+		<!-- 1 · ROUND VESSELS: all four circular & annular presets grouped together -->
+		<section class="chapter section" id="round-vessels" data-chapter="1">
+			<header class="section-head" class:is-active={activeChapter === 1}>
 				<h2>Round vessels</h2>
 			</header>
 			<div class="grid grid-4">
@@ -274,7 +311,7 @@
 					fullSnippet={presetScaffoldSnippet('Toroidal')}
 					playgroundHref="{base}/playground?preset=Toroidal"
 				>
-					<Toroidal seed={66} maxPixelRatio={1.5} transparent aria-label="Toroidal preset" />
+					<Toroidal seed={66} maxPixelRatio={1.5} backColor={paperColor} transparent aria-label="Toroidal preset" />
 				</Card>
 				<Card
 					title="FrozenSwirl"
@@ -286,7 +323,7 @@
 					fullSnippet={presetScaffoldSnippet('FrozenSwirl')}
 					playgroundHref="{base}/playground?preset=FrozenSwirl"
 				>
-					<FrozenSwirl seed={44} maxPixelRatio={1.5} transparent aria-label="FrozenSwirl preset" />
+					<FrozenSwirl seed={44} maxPixelRatio={1.5} backColor={paperColor} transparent aria-label="FrozenSwirl preset" />
 				</Card>
 				<Card
 					title="CircularFluid"
@@ -298,7 +335,7 @@
 					fullSnippet={presetScaffoldSnippet('CircularFluid')}
 					playgroundHref="{base}/playground?quick=Glass&container=circle"
 				>
-					<CircularFluid seed={81} maxPixelRatio={1.5} transparent aria-label="CircularFluid preset" />
+					<CircularFluid seed={81} maxPixelRatio={1.5} backColor={paperColor} transparent aria-label="CircularFluid preset" />
 				</Card>
 				<Card
 					title="AnnularFluid"
@@ -310,65 +347,65 @@
 					fullSnippet={presetScaffoldSnippet('AnnularFluid')}
 					playgroundHref="{base}/playground?quick=Glass&container=annulus"
 				>
-					<AnnularFluid seed={83} maxPixelRatio={1.5} transparent aria-label="AnnularFluid preset" />
+					<AnnularFluid seed={83} maxPixelRatio={1.5} backColor={paperColor} transparent aria-label="AnnularFluid preset" />
 				</Card>
 			</div>
 		</section>
 
-		<!-- ATMOSPHERIC PRESETS: full-bleed & optical-glass fields -->
-		<section class="section">
-			<header class="section-head" use:revealOnScroll>
+		<!-- 2 · ATMOSPHERIC PRESETS: theme-matched full-bleed & glass fields -->
+		<section class="chapter section" id="presets" data-chapter="2">
+			<header class="section-head" class:is-active={activeChapter === 2}>
 				<h2>Presets</h2>
 			</header>
 			<div class="grid grid-2">
 				<Card
 					title="Plasma"
-					height={295}
+					height={235}
 					snippet={presetUsageSnippet('Plasma')}
 					fullSnippet={presetScaffoldSnippet('Plasma')}
 					playgroundHref="{base}/playground?preset=Plasma"
 				>
-					<Plasma seed={22} maxPixelRatio={1.5} aria-label="Plasma preset" />
+					<Plasma seed={22} maxPixelRatio={1.5} backColor={paperColor} aria-label="Plasma preset" />
 				</Card>
 				<Card
 					title="InkInWater"
-					height={295}
+					height={235}
 					snippet={presetUsageSnippet('InkInWater')}
 					fullSnippet={presetScaffoldSnippet('InkInWater')}
 					playgroundHref="{base}/playground?preset=InkInWater"
 				>
-					<InkInWater seed={33} maxPixelRatio={1.5} aria-label="InkInWater preset" />
+					<InkInWater seed={33} maxPixelRatio={1.5} backColor={paperColor} aria-label="InkInWater preset" />
 				</Card>
 				<Card
 					title="Aurora"
-					height={295}
+					height={235}
 					snippet={presetUsageSnippet('Aurora')}
 					fullSnippet={presetScaffoldSnippet('Aurora')}
 					playgroundHref="{base}/playground?preset=Aurora"
 				>
-					<Aurora seed={55} maxPixelRatio={1.5} aria-label="Aurora preset" />
+					<Aurora seed={55} maxPixelRatio={1.5} backColor={paperColor} aria-label="Aurora preset" />
 				</Card>
 				<Card
 					title="LavaLamp"
-					height={295}
+					height={235}
 					snippet={presetUsageSnippet('LavaLamp')}
 					fullSnippet={presetScaffoldSnippet('LavaLamp')}
 					playgroundHref="{base}/playground?preset=LavaLamp"
 				>
-					<LavaLamp seed={11} maxPixelRatio={1.5} transparent aria-label="LavaLamp preset" />
+					<LavaLamp seed={11} maxPixelRatio={1.5} backColor={paperColor} transparent aria-label="LavaLamp preset" />
 				</Card>
 			</div>
 		</section>
 
-		<!-- FLOW SCENES (3-col, no duplicate TeslaValve) -->
-		<section class="section" id="flow-scenes">
-			<header class="section-head" use:revealOnScroll>
+		<!-- 3 · FLOW SCENES: dark thermal & CFD stages for emission/velocity contrast -->
+		<section class="chapter section" id="flow-scenes" data-chapter="3">
+			<header class="section-head" class:is-active={activeChapter === 3}>
 				<h2>Flow scenes</h2>
 			</header>
 			<div class="grid grid-3 grid-fill">
 				<Card
 					title="GasFlare"
-					height={280}
+					height={275}
 					snippet={presetUsageSnippet('GasFlare')}
 					fullSnippet={presetScaffoldSnippet('GasFlare')}
 					playgroundHref="{base}/playground?mode=flow&scene=GasFlare"
@@ -379,7 +416,7 @@
 					title="Venturi (velocity view)"
 					id="Venturi"
 					shape="free"
-					height={280}
+					height={275}
 					snippet={presetUsageSnippet('Venturi')}
 					fullSnippet={presetScaffoldSnippet('Venturi')}
 					playgroundHref="{base}/playground?mode=flow&scene=Venturi"
@@ -388,7 +425,7 @@
 				</Card>
 				<Card
 					title="Karman"
-					height={280}
+					height={275}
 					snippet={presetUsageSnippet('Karman')}
 					fullSnippet={presetScaffoldSnippet('Karman')}
 					playgroundHref="{base}/playground?mode=flow&scene=Karman"
@@ -398,9 +435,9 @@
 			</div>
 		</section>
 
-		<!-- GEOMETRIC & GLYPH SHAPES -->
-		<section class="section">
-			<header class="section-head" use:revealOnScroll>
+		<!-- 4 · GEOMETRIC & GLYPH SHAPES -->
+		<section class="chapter section" id="shapes" data-chapter="4">
+			<header class="section-head" class:is-active={activeChapter === 4}>
 				<h2>Geometric &amp; glyph shapes</h2>
 			</header>
 			<div class="grid grid-2 grid-shapes">
@@ -414,7 +451,7 @@
 					fullSnippet={presetScaffoldSnippet('FrameFluid')}
 					playgroundHref="{base}/playground?quick=Glass&container=frame"
 				>
-					<FrameFluid seed={82} maxPixelRatio={1.5} transparent aria-label="FrameFluid preset" />
+					<FrameFluid seed={82} maxPixelRatio={1.5} backColor={paperColor} transparent aria-label="FrameFluid preset" />
 				</Card>
 				<Card
 					title="SvgPathFluid"
@@ -424,59 +461,69 @@
 					fullSnippet={presetScaffoldSnippet('SvgPathFluid')}
 					playgroundHref="{base}/playground?preset=SvgPathFluid"
 				>
-					<SvgPathFluid seed={84} maxPixelRatio={1.5} transparent aria-label="SvgPathFluid preset" />
+					<SvgPathFluid seed={84} maxPixelRatio={1.5} backColor={paperColor} transparent aria-label="SvgPathFluid preset" />
 				</Card>
 			</div>
 		</section>
 
-		<!-- LIQUID GLASS BUTTONS -->
-		<section class="section">
-			<header class="section-head" use:revealOnScroll>
+		<!-- 5 · LIQUID GLASS BUTTONS: unified cardless showcase for FluidButton & MetaballButton -->
+		<section class="chapter section" id="buttons" data-chapter="5">
+			<header class="section-head" class:is-active={activeChapter === 5}>
 				<h2>Liquid Glass buttons that actually have Liquid</h2>
 				<p><code>&lt;FluidButton&gt;</code> &amp; <code>&lt;MetaballButton&gt;</code></p>
 			</header>
-			<div class="button-showcase">
-				<div class="button-showcase-stage">
-					<FluidButton variant="glass" motion="ambient" size="md" seed={400}>Liquid glass</FluidButton>
-					<FluidButton variant="primary" motion="ambient" size="md" seed={401}>Flamey</FluidButton>
-					<FluidButton variant="frosted" shape="squircle" motion="hover" size="md" seed={403}>
-						Frosted glass
-					</FluidButton>
-					<FluidButton variant="obsidian" palette="copper" motion="hover" size="md" seed={405}>
-						Obsidian
-					</FluidButton>
-					<FluidButton variant="prismatic" shape="squircle" motion="hover" size="md" seed={406}>
-						Prismatic
-					</FluidButton>
-					<FluidButton variant="glass" shape="circle" size="md" motion="hover" seed={408} aria-label="Add">
-						<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-							<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-						</svg>
-					</FluidButton>
-				</div>
-				<div class="button-showcase-foot">
-					<code class="showcase-tag">&lt;FluidButton&gt;</code>
-					<div bind:this={buttonActionsEl} class="card-actions">
-						<IconAction icon="docs" label="FluidButton docs" href="{base}/docs/components#fluidbutton" />
-						<span data-code-trigger>
-							<IconAction
-								icon="code"
-								label={buttonCodeOpen ? 'Close FluidButton code' : 'View FluidButton code'}
-								active={buttonCodeOpen}
-								expanded={buttonCodeOpen}
-								onclick={openButtonCode}
-							/>
-						</span>
+			<div class="buttons-stack">
+				<div
+					class="fb-row"
+					role="presentation"
+					onpointerenter={() => (buttonRowHover = true)}
+					onpointerleave={() => (buttonRowHover = false)}
+				>
+					<div class="fb-stage">
+						<FluidButton variant="glass" motion="ambient" size="md" seed={400}>Liquid glass</FluidButton>
+						<FluidButton variant="primary" motion="ambient" size="md" seed={401}>Flamey</FluidButton>
+						<FluidButton variant="frosted" shape="squircle" motion="hover" size="md" seed={403}>
+							Frosted glass
+						</FluidButton>
+						<FluidButton variant="obsidian" palette="copper" motion="hover" size="md" seed={405}>
+							Obsidian
+						</FluidButton>
+						<FluidButton variant="prismatic" shape="squircle" motion="hover" size="md" seed={406}>
+							Prismatic
+						</FluidButton>
+						<FluidButton variant="glass" shape="circle" size="md" motion="hover" seed={408} aria-label="Add">
+							<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+								<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+							</svg>
+						</FluidButton>
+					</div>
+
+					<div bind:this={buttonHudEl} class="row-hud-wrap" class:visible={buttonRowHover || buttonCodeOpen}>
+						<div class="row-hud">
+							<span class="row-name">&lt;FluidButton&gt;</span>
+							<div class="row-actions">
+								<IconAction icon="docs" label="FluidButton docs" href="{base}/docs/components#fluidbutton" />
+								<span data-code-trigger>
+									<IconAction
+										icon="code"
+										label={buttonCodeOpen ? 'Close FluidButton code' : 'View FluidButton code'}
+										active={buttonCodeOpen}
+										expanded={buttonCodeOpen}
+										onclick={openButtonCode}
+									/>
+								</span>
+							</div>
+						</div>
 					</div>
 				</div>
-			</div>
 
-			<MetaballButtonLab {themeTone} />
+				<MetaballButtonLab {themeTone} />
+			</div>
 		</section>
 
-		<!-- STICKY & REVEAL -->
-		<section class="section">
-			<header class="section-head" use:revealOnScroll>
+		<!-- 6 · STICKY & REVEAL -->
+		<section class="chapter section" id="sticky-reveal" data-chapter="6">
+			<header class="section-head" class:is-active={activeChapter === 6}>
 				<h2>Sticky &amp; reveal</h2>
 			</header>
 			<div class="grid grid-3">
@@ -484,7 +531,7 @@
 					title="FluidStick"
 					shape="free"
 					snippet={SNIPPETS.stickyFluid}
-					height={250}
+					height={260}
 					playgroundHref="{base}/playground?mode=sticky"
 				>
 					<FluidStick
@@ -505,7 +552,7 @@
 				<Card
 					title="FluidReveal"
 					snippet={SNIPPETS.revealCrisp}
-					height={250}
+					height={260}
 					playgroundHref="{base}/playground?mode=reveal"
 				>
 					<FluidReveal
@@ -524,7 +571,7 @@
 				<Card
 					title="FluidReveal · cover texture"
 					snippet={SNIPPETS.revealTexture}
-					height={250}
+					height={260}
 					playgroundHref="{base}/playground?mode=reveal"
 				>
 					<FluidReveal
@@ -544,85 +591,87 @@
 			</div>
 		</section>
 
-		<!-- DISTORTION -->
-		<section class="section">
-			<header class="section-head" use:revealOnScroll>
-				<h2>Distortion</h2>
-			</header>
-			<div class="grid grid-3 grid-fill">
-				<Card
-					title="Pressure"
-					snippet={SNIPPETS.distortPressure}
-					height={260}
-					playgroundHref="{base}/playground?mode=distortion&field=pressure"
-				>
-					<FluidDistortion
-						src="{base}/bosch-garden.jpg"
-						seed={311}
-						maxPixelRatio={1.5}
-						distortionField="pressure"
-						distortionPower={0.3}
-						intensity={20}
-						distortionScale={1.0}
-						distortionFit="cover"
-						initialSplats={6}
-					/>
-				</Card>
-				<Card
-					title="Acceleration"
-					snippet={SNIPPETS.distortAcceleration}
-					height={260}
-					playgroundHref="{base}/playground?mode=distortion&field=acceleration"
-				>
-					<FluidDistortion
-						src="{base}/bosch-garden.jpg"
-						seed={311}
-						maxPixelRatio={1.5}
-						distortionField="acceleration"
-						distortionPower={0.3}
-						intensity={20}
-						distortionScale={1.0}
-						distortionFit="cover"
-						initialSplats={6}
-					/>
-				</Card>
-				<Card
-					title="Velocity"
-					snippet={SNIPPETS.distortVelocity}
-					height={260}
-					playgroundHref="{base}/playground?mode=distortion&field=velocity"
-				>
-					<FluidDistortion
-						src="{base}/bosch-garden.jpg"
-						seed={311}
-						maxPixelRatio={1.5}
-						distortionField="velocity"
-						distortionPower={0.3}
-						intensity={20}
-						distortionScale={1.0}
-						distortionFit="cover"
-						initialSplats={6}
-					/>
-				</Card>
-			</div>
-		</section>
-
-		<footer class="footer">
-			<div class="footer-row">
-				<span>svelte-fluid</span>
-				<span class="footer-mid">
-					Based on Stam (1999, 2003) &amp;
-					<a
-						href="https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu"
-						target="_blank"
-						rel="noopener"
+		<!-- 7 · DISTORTION + FOOTER -->
+		<section class="chapter section chapter-last" id="distortion" data-chapter="7">
+			<div class="chapter-body">
+				<header class="section-head" class:is-active={activeChapter === 7}>
+					<h2>Distortion</h2>
+				</header>
+				<div class="grid grid-3 grid-fill">
+					<Card
+						title="Pressure"
+						snippet={SNIPPETS.distortPressure}
+						height={260}
+						playgroundHref="{base}/playground?mode=distortion&field=pressure"
 					>
-						Harris (GPU Gems Ch. 38, 2004)
-					</a>
-				</span>
-				<span>MIT · 2026</span>
+						<FluidDistortion
+							src="{base}/bosch-garden.jpg"
+							seed={311}
+							maxPixelRatio={1.5}
+							distortionField="pressure"
+							distortionPower={0.3}
+							intensity={20}
+							distortionScale={1.0}
+							distortionFit="cover"
+							initialSplats={6}
+						/>
+					</Card>
+					<Card
+						title="Acceleration"
+						snippet={SNIPPETS.distortAcceleration}
+						height={260}
+						playgroundHref="{base}/playground?mode=distortion&field=acceleration"
+					>
+						<FluidDistortion
+							src="{base}/bosch-garden.jpg"
+							seed={311}
+							maxPixelRatio={1.5}
+							distortionField="acceleration"
+							distortionPower={0.3}
+							intensity={20}
+							distortionScale={1.0}
+							distortionFit="cover"
+							initialSplats={6}
+						/>
+					</Card>
+					<Card
+						title="Velocity"
+						snippet={SNIPPETS.distortVelocity}
+						height={260}
+						playgroundHref="{base}/playground?mode=distortion&field=velocity"
+					>
+						<FluidDistortion
+							src="{base}/bosch-garden.jpg"
+							seed={311}
+							maxPixelRatio={1.5}
+							distortionField="velocity"
+							distortionPower={0.3}
+							intensity={20}
+							distortionScale={1.0}
+							distortionFit="cover"
+							initialSplats={6}
+						/>
+					</Card>
+				</div>
 			</div>
-		</footer>
+
+			<footer class="footer">
+				<div class="footer-row">
+					<span>svelte-fluid</span>
+					<span class="footer-mid">
+						Based on Stam (1999, 2003) &amp;
+						<a
+							href="https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu"
+							target="_blank"
+							rel="noopener"
+						>
+							Harris (GPU Gems Ch. 38, 2004)
+						</a>
+					</span>
+					<span>MIT · 2026</span>
+				</div>
+			</footer>
+		</section>
 
 		<CodePopupLayer />
 	</main>
@@ -656,68 +705,162 @@
 		--accent: #175cd3;
 		--mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 		position: relative;
-		min-height: 100vh;
-		padding: 18px 24px 64px;
+		padding: 0 24px;
 		max-width: 1160px;
 		margin: 0 auto;
-		display: flex;
-		flex-direction: column;
-		gap: 88px;
 		pointer-events: none;
 	}
-	/* :global(*) ensures child component roots (<SiteNav>, <CodePopupLayer>) stay clickable. */
 	.page > :global(*) {
 		pointer-events: auto;
 	}
 
-	/* ---- Hero ---- */
-	.hero {
+	/* ---- Fixed floating top navigation ---- */
+	.nav-dock {
+		position: fixed;
+		top: 14px;
+		left: 50%;
+		transform: translateX(-50%);
+		width: min(1112px, calc(100vw - 32px));
+		z-index: 30;
+		pointer-events: auto;
+	}
+
+	/* ---- Quiet right-edge magnetic chapter rail ---- */
+	.chapter-rail {
+		position: fixed;
+		right: 16px;
+		top: 50%;
+		transform: translateY(-50%);
+		z-index: 25;
 		display: flex;
 		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
+		pointer-events: auto;
+	}
+	.rail-dot {
+		position: relative;
+		display: inline-flex;
 		align-items: center;
+		gap: 8px;
+		padding: 4px 4px;
+		border: 0;
+		background: transparent;
+		cursor: pointer;
+		color: var(--ink-soft);
+	}
+	.rail-pip {
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--rule);
+		transition:
+			height 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+			background-color 0.2s ease,
+			transform 0.2s ease;
+	}
+	.rail-dot:hover .rail-pip {
+		background: var(--ink-soft);
+		transform: scale(1.25);
+	}
+	.rail-dot.is-active .rail-pip {
+		height: 18px;
+		background: var(--ink);
+	}
+	.rail-label {
+		position: absolute;
+		right: 20px;
+		padding: 3px 9px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline);
+		background: var(--card);
+		color: var(--ink);
+		font-size: 11.5px;
+		font-weight: 500;
+		white-space: nowrap;
+		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+		opacity: 0;
+		transform: translateX(4px);
+		pointer-events: none;
+		transition:
+			opacity 0.15s ease,
+			transform 0.16s ease;
+	}
+	.rail-dot:hover .rail-label,
+	.rail-dot:focus-visible .rail-label {
+		opacity: 1;
+		transform: translateX(0);
+	}
+	.rail-dot:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+		border-radius: 999px;
+	}
+
+	/* ---- Full-viewport centered chapters (one section in view at a time) ---- */
+	.chapter {
+		min-height: 100svh;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 84px 0 56px;
+		box-sizing: border-box;
+	}
+	.chapter-last {
+		justify-content: space-between;
+		padding-bottom: 28px;
+	}
+	.chapter-body {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
 		gap: 24px;
-		padding: 16px 0 96px;
+	}
+
+	/* ---- Hero ---- */
+	.hero {
+		align-items: center;
+		gap: 22px;
 	}
 	/* True edge-to-edge full bleed: SVG inlet/outlet align with literal viewport edges. */
 	.hero-valve {
 		width: 100vw;
 		margin-inline: calc(50% - 50vw);
-		margin-top: -20px;
-		margin-bottom: clamp(-44px, -3vw, -12px);
+		margin-bottom: clamp(-36px, -2.5vw, -8px);
 		aspect-ratio: 3 / 1;
+		max-height: 46svh;
 		min-height: 160px;
 		position: relative;
 	}
+	/* Top-right corner of the hero stage, completely clear of the TeslaValve glass tube. */
 	.hero-valve-actions {
-		--paper: rgba(20, 22, 28, 0.88);
-		--hover: rgba(42, 46, 56, 0.96);
-		--ink: #f2f4f8;
-		--ink-soft: rgba(242, 244, 248, 0.84);
-		--hairline: rgba(255, 255, 255, 0.18);
-		--rule: rgba(255, 255, 255, 0.34);
 		position: absolute;
-		top: 50%;
-		right: max(18px, calc(50vw - 560px));
-		transform: translateY(-50%) scale(0.96);
-		z-index: 4;
+		top: 8px;
+		right: max(18px, calc(50vw - 556px));
+		transform: translateY(-4px);
+		z-index: 6;
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
 		padding: 4px 5px 4px 12px;
 		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		background: rgba(14, 16, 22, 0.86);
-		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+		border: 1px solid var(--hairline);
+		background: var(--card);
+		color: var(--ink);
+		box-shadow:
+			0 6px 20px rgba(0, 0, 0, 0.08),
+			0 1px 3px rgba(0, 0, 0, 0.05);
 		opacity: 0;
 		pointer-events: none;
 		transition:
-			opacity 0.18s ease,
-			transform 0.18s ease;
+			opacity 0.16s ease,
+			transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 	.hero-valve-actions.visible,
 	.hero-valve-actions:focus-within {
 		opacity: 1;
-		transform: translateY(-50%) scale(1);
+		transform: translateY(0);
 		pointer-events: auto;
 	}
 	.hero-valve-name {
@@ -796,27 +939,25 @@
 		user-select: none;
 	}
 
-	/* ---- Sections & smooth scroll-into-view header reveals ---- */
+	/* ---- Exclusive active section headers (only the focused chapter's header appears) ---- */
 	.section {
-		display: flex;
-		flex-direction: column;
 		gap: 24px;
 	}
 	.section-head {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		transition:
-			opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-			transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-	:global(.section-head[data-reveal='waiting']) {
 		opacity: 0;
-		transform: translateY(14px);
+		transform: translateY(10px);
+		pointer-events: none;
+		transition:
+			opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+			transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	:global(.section-head[data-reveal='visible']) {
+	.section-head.is-active {
 		opacity: 1;
 		transform: translateY(0);
+		pointer-events: auto;
 	}
 	.section-head h2 {
 		margin: 0;
@@ -841,22 +982,20 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.section-head {
-			transition: none;
-		}
-		:global(.section-head[data-reveal='waiting']) {
-			opacity: 1;
 			transform: none;
+			transition: opacity 0.12s ease;
 		}
 	}
 
 	.grid {
 		display: grid;
-		gap: 20px;
+		column-gap: 22px;
+		row-gap: 44px;
 		align-items: start;
 	}
 	.grid-4 {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 24px;
+		column-gap: 24px;
 	}
 	.grid-3 {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -865,55 +1004,84 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	.grid-shapes {
-		max-width: 760px;
+		max-width: 680px;
 		margin-inline: auto;
 		width: 100%;
-		gap: 36px;
+		column-gap: 40px;
 	}
 	.grid-fill {
 		align-items: stretch;
 	}
 
-	/* ---- Liquid glass button showcase ---- */
-	.button-showcase {
-		border-radius: 14px;
-		border: 1px solid var(--hairline);
-		background: var(--card);
-		overflow: hidden;
+	/* ---- Unified cardless Liquid Glass buttons showcase ---- */
+	.buttons-stack {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 28px;
+		width: 100%;
+		overflow: visible;
 	}
-	.button-showcase-stage {
+	.fb-row {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 100%;
+		overflow: visible;
+	}
+	.fb-stage {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
 		gap: 14px;
-		padding: 38px 24px;
-		background-color: var(--paper);
-		background-image:
-			linear-gradient(var(--hairline) 1px, transparent 1px),
-			linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
-		background-size: 24px 24px, 24px 24px;
+		padding: 18px 16px;
+		overflow: visible;
 	}
-	.button-showcase-foot {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 10px 16px;
-		padding: 12px 16px;
-		border-top: 1px solid var(--hairline);
-		font-size: 12.5px;
-		color: var(--ink-soft);
+	.row-hud-wrap {
+		padding-top: 4px;
+		opacity: 0;
+		transform: translateY(-4px);
+		pointer-events: none;
+		transition:
+			opacity 0.16s ease,
+			transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	.showcase-tag {
-		font-family: var(--mono);
-		font-size: 12px;
-		color: var(--ink-soft);
+	.row-hud-wrap.visible,
+	.row-hud-wrap:focus-within {
+		opacity: 1;
+		transform: translateY(0);
+		pointer-events: auto;
 	}
-	.card-actions {
+	.row-hud {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: 8px;
+		padding: 4px 5px 4px 12px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline);
+		background: var(--card);
+		color: var(--ink);
+		box-shadow:
+			0 6px 20px rgba(0, 0, 0, 0.08),
+			0 1px 3px rgba(0, 0, 0, 0.05);
+	}
+	.row-name {
+		font-family: var(--mono);
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--ink);
+		white-space: nowrap;
+	}
+	.row-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.row-actions :global(.icon-action) {
+		width: 26px;
+		height: 26px;
 	}
 
 	.reveal-content {
@@ -925,8 +1093,9 @@
 
 	/* ---- Footer ---- */
 	.footer {
-		padding: 20px 4px 0;
+		padding: 18px 4px 0;
 		border-top: 1px solid var(--hairline);
+		margin-top: 32px;
 	}
 	.footer-row {
 		display: grid;
@@ -950,9 +1119,17 @@
 		text-align: right;
 	}
 
+	@media (max-width: 1220px) {
+		.chapter-rail {
+			right: 8px;
+		}
+	}
 	@media (max-width: 960px) {
 		.grid-4 {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.chapter-rail {
+			display: none;
 		}
 	}
 	@media (max-width: 860px) {
@@ -963,13 +1140,32 @@
 			grid-column: 1 / -1;
 		}
 	}
-	@media (max-width: 680px) {
+	@media (max-width: 760px) {
 		.page {
-			padding: 16px 14px 48px;
-			gap: 52px;
+			padding: 0 14px;
+		}
+		.nav-dock {
+			position: relative;
+			top: 0;
+			left: 0;
+			transform: none;
+			width: 100%;
+			padding-top: 14px;
+		}
+		.chapter {
+			min-height: auto;
+			padding: 40px 0 48px;
 		}
 		.hero {
-			padding: 8px 0 48px;
+			padding: 20px 0 48px;
+		}
+		.hero-valve-actions {
+			right: 12px;
+		}
+		.section-head {
+			opacity: 1;
+			transform: none;
+			pointer-events: auto;
 		}
 		.grid-4,
 		.grid-3,

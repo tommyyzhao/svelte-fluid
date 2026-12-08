@@ -5,8 +5,9 @@
     directly over `<FluidBackground>` (either via transparent-exterior cutout
     with optional `excludePath` so background fluid flows around/through holes,
     or as a clean frameless viewport for full-bleed scenes).
-  - Hovering, focusing, or short-clicking (< 6px drag) reveals a restrained
-    floating pill with the preset name, Playground link, and Code trigger.
+  - Hovering, focusing, or short-clicking (< 6px drag) reveals a theme-matched
+    floating pill centered cleanly BELOW the stage (zero overlap with the fluid)
+    with a seamless hover bridge so moving onto the pill never dismisses it.
   - Clicking Code opens a CK3/Gwern-style floating popover that can be pinned
     or dragged into a persistent multi-window via `CodePopupLayer`.
 -->
@@ -108,7 +109,7 @@
 		const onOutside = (e: PointerEvent) => {
 			if (!tapped) return;
 			const target = e.target as Node | null;
-			if (target && stageEl?.contains(target)) return;
+			if (target && stageEl?.parentElement?.contains(target)) return;
 			tapped = false;
 		};
 		window.addEventListener('pointerdown', onOutside, true);
@@ -138,7 +139,6 @@
 	class="stage"
 	class:is-free={shape === 'free'}
 	class:is-viewport={shape === 'viewport'}
-	class:fluid-exclude-rect={shape === 'viewport' && !excludePath}
 	onpointerenter={() => (hovered = true)}
 	onpointerleave={() => {
 		hovered = false;
@@ -150,6 +150,7 @@
 	<div
 		bind:this={stageEl}
 		class="stage-canvas"
+		class:fluid-exclude-rect={shape === 'viewport' && !excludePath}
 		style:height={aspectRatio ? undefined : `${height}px`}
 		style:aspect-ratio={aspectRatio}
 		data-fluid-exclude-path={excludePath}
@@ -160,28 +161,30 @@
 		{/if}
 	</div>
 
-	<figcaption bind:this={hudEl} class="stage-hud" class:visible={hudVisible}>
-		<span class="stage-name">{title}</span>
-		{#if playgroundHref || onCustomize || snippet}
-			<div class="stage-actions">
-				{#if playgroundHref}
-					<IconAction icon="playground" label="Open {title} in playground" href={playgroundHref} />
-				{:else if onCustomize}
-					<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
-				{/if}
-				{#if snippet}
-					<span data-code-trigger>
-						<IconAction
-							icon="code"
-							label={codeOpen ? `Close ${title} code` : `View ${title} code`}
-							active={codeOpen}
-							expanded={codeOpen}
-							onclick={handleOpenCode}
-						/>
-					</span>
-				{/if}
-			</div>
-		{/if}
+	<figcaption bind:this={hudEl} class="stage-hud-wrap" class:visible={hudVisible}>
+		<div class="stage-hud">
+			<span class="stage-name">{title}</span>
+			{#if playgroundHref || onCustomize || snippet}
+				<div class="stage-actions">
+					{#if playgroundHref}
+						<IconAction icon="playground" label="Open {title} in playground" href={playgroundHref} />
+					{:else if onCustomize}
+						<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
+					{/if}
+					{#if snippet}
+						<span data-code-trigger>
+							<IconAction
+								icon="code"
+								label={codeOpen ? `Close ${title} code` : `View ${title} code`}
+								active={codeOpen}
+								expanded={codeOpen}
+								onclick={handleOpenCode}
+							/>
+						</span>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</figcaption>
 </figure>
 
@@ -191,12 +194,6 @@
 		margin: 0;
 		min-width: 0;
 		background: transparent;
-	}
-	.stage.is-viewport {
-		border-radius: 14px;
-		overflow: hidden;
-	}
-	.stage.is-free {
 		overflow: visible;
 	}
 	.stage-canvas {
@@ -210,42 +207,48 @@
 		overflow: hidden;
 	}
 
-	/* Restrained floating HUD: hidden at rest, revealed on hover, click, focus, or open code window. */
-	.stage-hud {
-		--paper: rgba(20, 22, 28, 0.88);
-		--hover: rgba(42, 46, 56, 0.96);
-		--ink: #f2f4f8;
-		--ink-soft: rgba(242, 244, 248, 0.84);
-		--hairline: rgba(255, 255, 255, 0.16);
-		--rule: rgba(255, 255, 255, 0.32);
+	/*
+	 * Theme-matched floating pill anchored cleanly BELOW the fluid stage
+	 * (zero overlap with circles, rings, glyphs, or viewports). The wrapper's
+	 * top padding bridges the gap so moving the cursor from canvas to pill
+	 * never loses hover.
+	 */
+	.stage-hud-wrap {
 		position: absolute;
+		top: 100%;
 		left: 50%;
-		bottom: 12px;
-		z-index: 4;
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		max-width: calc(100% - 20px);
-		padding: 4px 5px 4px 12px;
-		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		background: rgba(14, 16, 22, 0.86);
-		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+		z-index: 8;
+		padding-top: 8px;
+		max-width: calc(100% + 16px);
 		opacity: 0;
-		transform: translate(-50%, 6px);
+		transform: translate(-50%, -4px);
 		pointer-events: none;
 		transition:
-			opacity 0.18s ease,
-			transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+			opacity 0.16s ease,
+			transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	.stage-hud.visible,
-	.stage-hud:focus-within {
+	.stage-hud-wrap.visible,
+	.stage-hud-wrap:focus-within {
 		opacity: 1;
 		transform: translate(-50%, 0);
 		pointer-events: auto;
 	}
+	.stage-hud {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		max-width: 100%;
+		padding: 4px 5px 4px 12px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
+		background: var(--card, #ffffff);
+		color: var(--ink, #111318);
+		box-shadow:
+			0 6px 20px rgba(0, 0, 0, 0.08),
+			0 1px 3px rgba(0, 0, 0, 0.05);
+	}
 	.stage-name {
-		color: var(--ink);
+		color: var(--ink, #111318);
 		font-size: 12.5px;
 		font-weight: 500;
 		letter-spacing: -0.01em;
@@ -265,7 +268,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.stage-hud {
+		.stage-hud-wrap {
 			transform: translate(-50%, 0);
 			transition: opacity 0.12s ease;
 		}

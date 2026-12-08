@@ -1,10 +1,14 @@
+<!--
+  Cardless MetaballButton showcase row for the unified Liquid Glass buttons
+  chapter. Zero duplicate heading, zero bordered card chrome, unified SVG plus
+  icons, and code trigger wired to the pinnable `CodePopupLayer`.
+-->
 <script lang="ts">
-	import { slide } from 'svelte/transition';
 	import { base } from '$app/paths';
 	import { MetaballButton } from '$lib/index.js';
 	import type { MetaballTone } from '$lib/index.js';
-	import CopyButton from './CopyButton.svelte';
 	import IconAction from './IconAction.svelte';
+	import { codePopups } from './codePopups.svelte.js';
 
 	let {
 		themeTone = 'light'
@@ -12,7 +16,9 @@
 		themeTone?: MetaballTone;
 	} = $props();
 
-	let showCode = $state(false);
+	let hovered = $state(false);
+	let hudEl = $state<HTMLDivElement | undefined>(undefined);
+	const codeOpen = $derived(codePopups.isOpen('MetaballButton'));
 
 	const S_OPEN = '<' + 'script>';
 	const S_CLOSE = '</' + 'script>';
@@ -27,219 +33,168 @@ ${S_CLOSE}
 <MetaballButton look="gel" material="water" shape="circle" accent="#2484f5" gravity aria-label="Water">+</MetaballButton>
 <MetaballButton look="gel" material="honey" shape="circle" accent="#e56822" gravity aria-label="Honey">+</MetaballButton>
 <MetaballButton look="mercury" material="water" cursorMode="repel" shape="circle" aria-label="Repel">+</MetaballButton>`;
+
+	function openCode() {
+		codePopups.open({
+			id: 'MetaballButton',
+			title: 'MetaballButton',
+			snippet,
+			playgroundHref: `${base}/playground?mode=buttons`,
+			anchorRect: hudEl?.getBoundingClientRect()
+		});
+	}
 </script>
 
-<div class="mb-lab">
-	<div class="mb-lab-top">
-		<h3>Liquid glass buttons that are actually Liquid</h3>
-	</div>
-
+<div
+	class="mb-row"
+	role="presentation"
+	onpointerenter={() => (hovered = true)}
+	onpointerleave={() => (hovered = false)}
+>
 	<div class="mb-stage">
-		<div class="mb-item">
-			<MetaballButton look="glass" material="water" shape="pill" tone={themeTone} pinchOff={false} size="md">
-				Liquid Glass
-			</MetaballButton>
-		</div>
-
-		<div class="mb-item">
-			<MetaballButton look="mercury" material="mercury" shape="pill" tone={themeTone} gravity size="md">
-				Chrome
-			</MetaballButton>
-		</div>
-
-		<div class="mb-item">
-			<MetaballButton look="fluid" material="jelly" shape="squircle" tone={themeTone} gravity size="md">
-				Fluid Core
-			</MetaballButton>
-		</div>
-
-		<div class="mb-item">
-			<MetaballButton
-				look="gel"
-				material="water"
-				shape="circle"
-				accent="#2484f5"
-				tone={themeTone}
-				gravity
-				size="md"
-				aria-label="Water gel"
-			>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M8 2.8v10.4M2.8 8h10.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-				</svg>
-			</MetaballButton>
-		</div>
-
-		<div class="mb-item">
-			<MetaballButton
-				look="gel"
-				material="honey"
-				shape="circle"
-				accent="#e56822"
-				tone={themeTone}
-				gravity
-				size="md"
-				aria-label="Honey gel"
-			>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M8 2.8v10.4M2.8 8h10.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-				</svg>
-			</MetaballButton>
-		</div>
-
-		<div class="mb-item">
-			<MetaballButton
-				look="mercury"
-				material="water"
-				cursorMode="repel"
-				shape="circle"
-				tone={themeTone}
-				size="md"
-				aria-label="Repel chrome"
-			>
-				<span class="mb-plus">+</span>
-			</MetaballButton>
-		</div>
+		<MetaballButton look="glass" material="water" shape="pill" tone={themeTone} pinchOff={false} size="md">
+			Liquid Glass
+		</MetaballButton>
+		<MetaballButton look="mercury" material="mercury" shape="pill" tone={themeTone} gravity size="md">
+			Chrome
+		</MetaballButton>
+		<MetaballButton look="fluid" material="jelly" shape="squircle" tone={themeTone} gravity size="md">
+			Fluid Core
+		</MetaballButton>
+		<MetaballButton
+			look="gel"
+			material="water"
+			shape="circle"
+			accent="#2484f5"
+			tone={themeTone}
+			gravity
+			size="md"
+			aria-label="Water gel"
+		>
+			<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+				<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+			</svg>
+		</MetaballButton>
+		<MetaballButton
+			look="gel"
+			material="honey"
+			shape="circle"
+			accent="#e56822"
+			tone={themeTone}
+			gravity
+			size="md"
+			aria-label="Honey gel"
+		>
+			<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+				<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+			</svg>
+		</MetaballButton>
+		<MetaballButton
+			look="mercury"
+			material="water"
+			cursorMode="repel"
+			shape="circle"
+			tone={themeTone}
+			size="md"
+			aria-label="Repel chrome"
+		>
+			<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+				<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+			</svg>
+		</MetaballButton>
 	</div>
 
-	<div class="mb-foot">
-		<code class="mb-foot-tag">&lt;MetaballButton&gt;</code>
-		<div class="mb-foot-actions">
-			<IconAction
-				icon="playground"
-				label="Open MetaballButton in playground"
-				href="{base}/playground?mode=buttons"
-			/>
-			<IconAction icon="docs" label="MetaballButton docs" href="{base}/docs/components#metaballbutton" />
-			<IconAction
-				icon="code"
-				label={showCode ? 'Hide MetaballButton code' : 'View MetaballButton code'}
-				active={showCode}
-				expanded={showCode}
-				onclick={() => (showCode = !showCode)}
-			/>
-		</div>
-	</div>
-
-	{#if showCode}
-		<div class="mb-code" transition:slide={{ duration: 180 }}>
-			<div class="mb-code-bar">
-				<span>Svelte</span>
-				<CopyButton text={snippet} label="Copy MetaballButton snippet" />
+	<div bind:this={hudEl} class="row-hud-wrap" class:visible={hovered || codeOpen}>
+		<div class="row-hud">
+			<span class="row-name">&lt;MetaballButton&gt;</span>
+			<div class="row-actions">
+				<IconAction
+					icon="playground"
+					label="Open MetaballButton in playground"
+					href="{base}/playground?mode=buttons"
+				/>
+				<IconAction icon="docs" label="MetaballButton docs" href="{base}/docs/components#metaballbutton" />
+				<span data-code-trigger>
+					<IconAction
+						icon="code"
+						label={codeOpen ? 'Close MetaballButton code' : 'View MetaballButton code'}
+						active={codeOpen}
+						expanded={codeOpen}
+						onclick={openCode}
+					/>
+				</span>
 			</div>
-			<pre><code>{snippet}</code></pre>
 		</div>
-	{/if}
+	</div>
 </div>
 
 <style>
-	.mb-lab {
-		margin-top: 1.15rem;
-		border: 1px solid var(--hairline, rgba(26, 24, 20, 0.14));
-		border-radius: 14px;
-		background: var(--card, rgba(248, 244, 236, 0.85));
+	.mb-row {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 100%;
 		overflow: visible;
 	}
-
-	.mb-lab-top {
-		padding: 0.9rem 1.2rem;
-		border-bottom: 1px solid var(--hairline, rgba(26, 24, 20, 0.1));
-		border-radius: 13px 13px 0 0;
-	}
-
-	.mb-lab-top h3 {
-		margin: 0;
-		font-size: 0.98rem;
-		font-weight: 650;
-		letter-spacing: -0.01em;
-	}
-
 	.mb-stage {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
-		gap: 28px 34px;
-		padding: 46px 28px;
-		overflow: visible;
-		background-color: var(--paper, #f7f8fa);
-		background-image:
-			linear-gradient(var(--hairline, rgba(17, 19, 24, 0.1)) 1px, transparent 1px),
-			linear-gradient(90deg, var(--hairline, rgba(17, 19, 24, 0.1)) 1px, transparent 1px);
-		background-size: 24px 24px, 24px 24px;
-	}
-
-	.mb-item {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
+		gap: 14px;
+		padding: 18px 16px;
 		overflow: visible;
 	}
-
-	.mb-item:hover,
-	.mb-item:focus-within {
-		z-index: 4;
+	.row-hud-wrap {
+		padding-top: 4px;
+		opacity: 0;
+		transform: translateY(-4px);
+		pointer-events: none;
+		transition:
+			opacity 0.16s ease,
+			transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-
-	.mb-plus {
-		font-size: 1.55rem;
-		font-weight: 500;
-		line-height: 1;
+	.row-hud-wrap.visible,
+	.row-hud-wrap:focus-within {
+		opacity: 1;
+		transform: translateY(0);
+		pointer-events: auto;
 	}
-
-	.mb-foot {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		padding: 12px 16px;
-		border-top: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
-		font-size: 12.5px;
-		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
-		border-radius: 0 0 13px 13px;
-	}
-
-	.mb-foot-tag {
-		font-family: var(--mono, ui-monospace, monospace);
-		font-size: 12px;
-		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
-	}
-
-	.mb-foot-actions {
+	.row-hud {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-	}
-
-	.mb-code {
-		border-top: 1px solid var(--hairline, rgba(26, 24, 20, 0.1));
-		background: var(--code-bg, rgba(26, 24, 20, 0.04));
-		border-radius: 0 0 13px 13px;
-		overflow: hidden;
-	}
-
-	.mb-code-bar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 6px 10px 6px 16px;
+		gap: 8px;
+		padding: 4px 5px 4px 12px;
+		border-radius: 999px;
+		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
 		background: var(--card, #ffffff);
-		border-bottom: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
+		color: var(--ink, #111318);
+		box-shadow:
+			0 6px 20px rgba(0, 0, 0, 0.08),
+			0 1px 3px rgba(0, 0, 0, 0.05);
+	}
+	.row-name {
+		font-family: var(--mono, ui-monospace, monospace);
 		font-size: 12px;
 		font-weight: 500;
-		color: var(--ink-soft, rgba(17, 19, 24, 0.62));
+		color: var(--ink, #111318);
+		white-space: nowrap;
+	}
+	.row-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.row-actions :global(.icon-action) {
+		width: 26px;
+		height: 26px;
 	}
 
-	.mb-code pre {
-		margin: 0;
-		padding: 12px 16px;
-		overflow-x: auto;
-		tab-size: 2;
-		-moz-tab-size: 2;
-		font-family: var(--mono, ui-monospace, monospace);
-		font-size: 11.5px;
-		line-height: 1.55;
-		color: var(--ink, #1a1814);
+	@media (prefers-reduced-motion: reduce) {
+		.row-hud-wrap {
+			transform: none;
+			transition: opacity 0.12s ease;
+		}
 	}
 </style>

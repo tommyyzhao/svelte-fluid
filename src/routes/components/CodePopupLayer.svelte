@@ -78,6 +78,7 @@
 				style:top={`${win.y}px`}
 				style:z-index={win.z}
 				role="dialog"
+				tabindex="-1"
 				aria-label={`${win.title} code`}
 				onpointerdown={() => codePopups.focus(win.id)}
 				transition:scale={{ duration: 140, start: 0.96, opacity: 0 }}
