@@ -1,21 +1,9 @@
-name: Deploy to GitHub Pages
+name: Deploy to GitHub Pages (manual fallback)
 
+# Primary deploys run locally via `bun run deploy:site` (pushes prebuilt `build/`
+# directly to `gh-pages` without running GitHub Actions). This workflow stays
+# manual-only (`workflow_dispatch`) as an optional cloud fallback.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '.changeset/**'
-      - '.githooks/**'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/release.yml'
-      - 'scripts/**'
-      - 'src/**/*.test.ts'
-      - 'src/**/*.browser.test.ts'
-      - 'AGENTS.md'
-      - 'CHANGELOG.md'
-      - 'CLAUDE.md'
-      - 'CONTRIBUTING.md'
-      - 'README.md'
   workflow_dispatch:
 
 permissions:

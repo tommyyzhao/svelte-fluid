@@ -83,6 +83,7 @@ async function runFastChecks(): Promise<number> {
 	const tasks: Array<Promise<StepResult>> = [
 		runStep('test (node)', ['bunx', 'vitest', 'run']),
 		runStep('check (svelte-check)', ['bunx', 'svelte-check', '--tsconfig', './tsconfig.json']),
+		runStep('browser-config', ['bun', 'scripts/check-browser-config.ts']),
 		runStep('build:site', ['bunx', 'vite', 'build']),
 		(async (): Promise<StepResult> => {
 			const start = performance.now();

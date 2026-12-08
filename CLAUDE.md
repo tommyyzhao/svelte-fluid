@@ -15,13 +15,16 @@ bun run test             # vitest (full node suite)
 bun run check            # svelte-check (0 errors expected)
 bun run prepack          # svelte-package + publint (must pass before publish)
 bun run build            # full demo site build + prepack
-bun run verify:fast      # parallel node test + check + site build + prepack (~8s)
+bun run verify:fast      # parallel node test + check + browser-config + site build + prepack (~8s)
+bun run ci               # alias for verify:fast (full local CI parity)
 bun run verify           # verify:fast + full parallel hardware-GPU browser suite
 bun run test:browser:fast # parallel hardware-GPU browser suite (accepts file filters)
+bun run deploy:site      # build static site and push directly to gh-pages (zero GH Actions)
+bun run release:local    # verified local npm release + git tag (optional --dry-run, --site)
 ```
 
-Always run `bun run verify:fast` (or `bun run test && bun run check`) after any code change.
-Run `bun run verify` locally before pushing engine/component/shader changes (GitHub CI runs fast checks only; heavy hardware WebGL2 browser tests run locally).
+Always run `bun run ci` (`verify:fast`) after any code change.
+Run `bun run verify` locally before pushing engine/component/shader changes (CI, site deploy, and releases are all local-first; GitHub Actions workflows stay optional for external PRs and manual dispatch).
 
 ## Architecture invariants — never break these
 
@@ -85,7 +88,7 @@ route as part of the same change — not as a follow-up.
 | `src/routes/docs/components/+page.svelte` | All 14 components (6 fluid, `FluidButton`, and 7 interface primitives) with props and live examples |
 | `src/routes/docs/configuration/+page.svelte` | Full FluidConfig prop reference (90+ props) |
 | `src/routes/docs/shapes/+page.svelte` | ContainerShape variants and fields |
-| `src/routes/docs/presets/+page.svelte` | All 14 presets (registry-driven tables via `PresetReference`) |
+| `src/routes/docs/presets/+page.svelte` | All 15 presets (registry-driven tables via `PresetReference`) |
 | `src/routes/docs/api/+page.svelte` | FluidHandle imperative API, RGB, PresetSplat |
 | `src/routes/for-agents/+page.svelte` | "For Agents" hub linking the generated agent docs |
 | `src/routes/agent-docs.ts` | Generates `/llms.txt`, `/llms-full.txt`, `/SKILL.md` from the preset registry |

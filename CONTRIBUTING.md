@@ -151,28 +151,25 @@ multiple PRs accumulate and are combined into the next release.
 Internal-only changes (refactors invisible to consumers, dev-doc updates,
 CI tweaks) don't need a changeset.
 
-### How releases happen
+### How releases and deploys happen
 
-Releases run automatically through `.github/workflows/release.yml`:
+CI, static site deploys, and releases are all **local-first** with zero dependency on GitHub Actions:
 
-1. When changesets are present on `main`, the workflow opens a
-   **"Version Packages"** PR that bumps `package.json`, regenerates the
-   relevant section of `CHANGELOG.md`, and removes the changeset files.
-2. Merging that PR triggers the workflow again. With no changesets left,
-   it runs `bun run release` — which calls `changeset publish` to push to
-   npm with **provenance** (verified GitHub Actions build attestation) and
-   creates a GitHub release.
+- **Local CI**: `bun run ci` (fast parallel checks, ~8s) and `bun run verify` (adds full hardware-GPU WebGL2 browser suite + stamps `HEAD` for `.githooks/pre-push`).
+- **Site deploy**: `bun run deploy:site` builds `build/` with `BASE_PATH=''`, writes `.nojekyll` and `CNAME`, and force-pushes directly to `origin/gh-pages` (serving `svelte-fluid.dev`).
+- **Local release**: `bun run release:local` verifies `HEAD`, applies pending `.changeset/*.md` files, runs `npm publish --access public`, tags `vX.Y.Z`, and pushes `--follow-tags` (pass `--dry-run` to preview or `--site` to also deploy the site).
 
-Do not publish manually. The initial `v0.1.0` bootstrap release is complete;
-all future releases should use the Changesets flow above so npm publishes
-include provenance.
+Optional GitHub Actions workflows remain available without running on normal `main` pushes:
+- `.github/workflows/ci.yml` runs on external pull requests and `workflow_dispatch`.
+- `.github/workflows/release.yml` is `workflow_dispatch`-only when you want GitHub OIDC Trusted Publishing (`--provenance`).
+- `.github/workflows/deploy.yml` is `workflow_dispatch`-only as a manual fallback.
 
 ## Verification checklist
 
 Before pushing or opening a PR, run the local verification suite:
 
 ```sh
-bun run verify:fast       # parallel node tests + svelte-check + site build + prepack (~8s)
+bun run ci                # fast local CI: node tests + svelte-check + browser-config + site build + prepack (~8s)
 bun run verify            # verify:fast + full parallel hardware-GPU WebGL2 browser suite
 bun run test:browser:fast # parallel browser suite only (pass file substrings to filter)
 bun run hooks:install     # optional pre-push hook (instant pass when HEAD is already stamped)
@@ -181,12 +178,8 @@ bun run hooks:install     # optional pre-push hook (instant pass when HEAD is al
 Pass `--report` (`bun run verify -- --report`) on a clean pushed commit to publish a
 `local/webgl2-browser` GitHub commit status alongside CI.
 
-GitHub Actions CI (`ci.yml`) runs the fast parallel check suite (`verify:fast` + browser
-config check) on every PR and push to `main` so feedback completes in under a minute.
-Heavy real-WebGL2 verification runs locally on hardware GPU (`bun run verify`), while
-cloud SwiftShader browser shards remain available on demand via `workflow_dispatch` or
-adding the `run-browser-ci` label to a PR. `release.yml` stays on `ubuntu-latest` so
-npm Trusted Publishing (`--provenance`) keeps its verified Sigstore attestation.
+Cloud SwiftShader browser shards remain available on demand via `workflow_dispatch` or
+adding the `run-browser-ci` label to a PR.
 
 If your change can move pixels (shaders, display pass, lighting, surfaces,
 presets), also do a before/after visual review. Tests prove invariants, not

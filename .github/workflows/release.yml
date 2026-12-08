@@ -1,8 +1,11 @@
-name: Release
+name: Release (manual OIDC fallback)
 
+# Primary releases can run completely locally via `bun run release:local`
+# (zero GitHub Actions dependency). Trigger this workflow manually via
+# `gh workflow run release.yml` when you specifically want GitHub OIDC
+# Trusted Publishing (`--provenance`).
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # One release attempt at a time.
 concurrency:
