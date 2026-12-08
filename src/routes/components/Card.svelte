@@ -1,53 +1,121 @@
 <!--
-  Demo-site showcase card: fluid canvas + minimalist caption bar with
-  liquid-glass FluidButton actions and cleanly formatted expandable code blocks
-  (proper flex header row + SVG CopyButton icon + tab-size: 2).
+  Cardless fluid showcase stage for the homepage.
+
+  - Zero card background, border, or permanent title chrome: fluid shapes sit
+    directly over `<FluidBackground>` (either via transparent-exterior cutout
+    with optional `excludePath` so background fluid flows around/through holes,
+    or as a clean frameless viewport for full-bleed scenes).
+  - Hovering, focusing, or short-clicking (< 6px drag) reveals a restrained
+    floating pill with the preset name, Playground link, and Code trigger.
+  - Clicking Code opens a CK3/Gwern-style floating popover that can be pinned
+    or dragged into a persistent multi-window via `CodePopupLayer`.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { slide } from 'svelte/transition';
 	import type { Snippet } from 'svelte';
 	import IconAction from './IconAction.svelte';
-	import CopyButton from './CopyButton.svelte';
+	import { codePopups } from './codePopups.svelte.js';
 
 	let {
+		id,
 		title,
-		blurb,
 		snippet,
 		fullSnippet,
 		height = 280,
+		aspectRatio,
+		shape = 'viewport',
+		excludePath,
+		excludeViewBox,
 		deferMount = true,
 		playgroundHref,
 		onCustomize,
 		children
 	}: {
+		/** Stable id for the floating code popup window (defaults to title). */
+		id?: string;
 		title: string;
-		blurb?: string;
 		snippet?: string;
-		/** Optional full recreate-from-scratch code shown alongside the quick snippet. */
+		/** Optional full recreate-from-scratch code shown in the second tab of the code window. */
 		fullSnippet?: string;
-		/** Canvas height in px. */
+		/** Stage height in px (ignored when `aspectRatio` is provided). */
 		height?: number;
+		/** Optional CSS aspect-ratio (e.g. `'1 / 1'` for round/square vessels). */
+		aspectRatio?: string;
 		/**
-		 * Mount the fluid simulation once when the card nears the viewport, then keep it
-		 * mounted so `<Fluid autoPause>` pauses off-screen at 0% GPU without WebGL context
-		 * teardown/recompilation churn on scroll.
+		 * - `'free'`: shaped transparent-exterior vessel (no rectangular border or exclude box).
+		 * - `'viewport'`: frameless rounded rectangular viewport excluded from `<FluidBackground>`.
 		 */
+		shape?: 'free' | 'viewport';
+		/** Optional SVG path published via `data-fluid-exclude-path` so `<FluidBackground>` flows around/through the shape. */
+		excludePath?: string;
+		/** Matching viewBox string for `excludePath` (e.g. `'0 0 100 100'`). */
+		excludeViewBox?: string;
+		/** Mount simulation once when nearing viewport, then stay mounted (`<Fluid autoPause>` idles offscreen). */
 		deferMount?: boolean;
-		/** Direct link to open this card's configuration on `/playground`. */
+		/** Direct link to open this configuration on `/playground`. */
 		playgroundHref?: string;
 		onCustomize?: () => void;
 		children: Snippet;
 	} = $props();
 
-	let showCode = $state(false);
+	const popupId = $derived(id ?? title);
+	const codeOpen = $derived(codePopups.isOpen(popupId));
+
 	let stageEl = $state<HTMLDivElement | undefined>(undefined);
+	let hudEl = $state<HTMLElement | undefined>(undefined);
 	let mounted = $state(false);
+	let hovered = $state(false);
+	let tapped = $state(false);
+
+	let downX = 0;
+	let downY = 0;
+	let downActive = false;
+
+	const hudVisible = $derived(hovered || tapped || codeOpen);
+
+	function onPointerDown(e: PointerEvent) {
+		const target = e.target as HTMLElement | null;
+		if (target?.closest('.stage-hud')) return;
+		downX = e.clientX;
+		downY = e.clientY;
+		downActive = true;
+	}
+
+	function onPointerUp(e: PointerEvent) {
+		if (!downActive) return;
+		downActive = false;
+		const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+		// Distinguish an intentional click/tap from a fluid-stirring drag.
+		if (dist < 6) {
+			tapped = !tapped;
+		}
+	}
+
+	function handleOpenCode() {
+		if (!snippet) return;
+		const rect = (hudEl ?? stageEl)?.getBoundingClientRect();
+		codePopups.open({
+			id: popupId,
+			title,
+			snippet,
+			fullSnippet,
+			playgroundHref,
+			anchorRect: rect
+		});
+	}
 
 	onMount(() => {
+		const onOutside = (e: PointerEvent) => {
+			if (!tapped) return;
+			const target = e.target as Node | null;
+			if (target && stageEl?.contains(target)) return;
+			tapped = false;
+		};
+		window.addEventListener('pointerdown', onOutside, true);
+
 		if (!deferMount || !stageEl || typeof IntersectionObserver === 'undefined') {
 			mounted = true;
-			return;
+			return () => window.removeEventListener('pointerdown', onOutside, true);
 		}
 		const io = new IntersectionObserver(
 			(entries) => {
@@ -59,173 +127,153 @@
 			{ rootMargin: '260px 0px' }
 		);
 		io.observe(stageEl);
-		return () => io.disconnect();
+		return () => {
+			io.disconnect();
+			window.removeEventListener('pointerdown', onOutside, true);
+		};
 	});
 </script>
 
-<figure class="card">
-	<div bind:this={stageEl} class="card-fluid" style:height={`${height}px`}>
+<figure
+	class="stage"
+	class:is-free={shape === 'free'}
+	class:is-viewport={shape === 'viewport'}
+	class:fluid-exclude-rect={shape === 'viewport' && !excludePath}
+	onpointerenter={() => (hovered = true)}
+	onpointerleave={() => {
+		hovered = false;
+		downActive = false;
+	}}
+	onpointerdown={onPointerDown}
+	onpointerup={onPointerUp}
+>
+	<div
+		bind:this={stageEl}
+		class="stage-canvas"
+		style:height={aspectRatio ? undefined : `${height}px`}
+		style:aspect-ratio={aspectRatio}
+		data-fluid-exclude-path={excludePath}
+		data-fluid-exclude-viewbox={excludePath ? excludeViewBox : undefined}
+	>
 		{#if !deferMount || mounted}
 			{@render children()}
 		{/if}
 	</div>
-	<figcaption>
-		<div class="caption-row">
-			<div class="caption-text">
-				<span class="card-name">{title}</span>
-				{#if blurb}
-					<span class="card-blurb">{blurb}</span>
+
+	<figcaption bind:this={hudEl} class="stage-hud" class:visible={hudVisible}>
+		<span class="stage-name">{title}</span>
+		{#if playgroundHref || onCustomize || snippet}
+			<div class="stage-actions">
+				{#if playgroundHref}
+					<IconAction icon="playground" label="Open {title} in playground" href={playgroundHref} />
+				{:else if onCustomize}
+					<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
 				{/if}
-			</div>
-			{#if playgroundHref || onCustomize || snippet}
-				<div class="card-actions">
-					{#if playgroundHref}
-						<IconAction icon="playground" label="Open {title} in playground" href={playgroundHref} />
-					{:else if onCustomize}
-						<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
-					{/if}
-					{#if snippet}
+				{#if snippet}
+					<span data-code-trigger>
 						<IconAction
 							icon="code"
-							label={showCode ? `Hide ${title} code` : `View ${title} code`}
-							active={showCode}
-							expanded={showCode}
-							onclick={() => (showCode = !showCode)}
+							label={codeOpen ? `Close ${title} code` : `View ${title} code`}
+							active={codeOpen}
+							expanded={codeOpen}
+							onclick={handleOpenCode}
 						/>
-					{/if}
-				</div>
-			{/if}
-		</div>
-
-		{#if snippet && showCode}
-			<div class="snippet-block" transition:slide={{ duration: 180 }}>
-				<div class="snippet-bar">
-					<span class="snippet-label">{fullSnippet ? 'Use the preset' : 'Svelte'}</span>
-					<CopyButton text={snippet} label="Copy {title} snippet" />
-				</div>
-				<pre><code>{snippet}</code></pre>
+					</span>
+				{/if}
 			</div>
-
-			{#if fullSnippet}
-				<div class="snippet-block" transition:slide={{ duration: 180 }}>
-					<div class="snippet-bar">
-						<span class="snippet-label">From scratch with &lt;Fluid&gt;</span>
-						<CopyButton text={fullSnippet} label="Copy full {title} recipe" />
-					</div>
-					<pre><code>{fullSnippet}</code></pre>
-				</div>
-			{/if}
 		{/if}
 	</figcaption>
 </figure>
 
 <style>
-	.card {
+	.stage {
 		position: relative;
 		margin: 0;
-		background: var(--card, #ffffff);
-		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
+		min-width: 0;
+		background: transparent;
+	}
+	.stage.is-viewport {
 		border-radius: 14px;
 		overflow: hidden;
-		min-width: 0;
-		box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
-		transition: border-color 0.2s ease, box-shadow 0.2s ease;
 	}
-	.card:hover {
-		border-color: var(--rule, rgba(17, 19, 24, 0.18));
-		box-shadow: 0 4px 16px rgba(17, 19, 24, 0.06);
+	.stage.is-free {
+		overflow: visible;
 	}
-	.card-fluid {
+	.stage-canvas {
 		position: relative;
 		width: 100%;
 		display: block;
-		background: var(--card, #ffffff);
+		background: transparent;
 	}
-	figcaption {
-		border-top: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
-		font-size: 13px;
+	.stage.is-viewport .stage-canvas {
+		border-radius: 14px;
+		overflow: hidden;
 	}
-	.caption-row {
-		display: flex;
+
+	/* Restrained floating HUD: hidden at rest, revealed on hover, click, focus, or open code window. */
+	.stage-hud {
+		--paper: rgba(20, 22, 28, 0.88);
+		--hover: rgba(42, 46, 56, 0.96);
+		--ink: #f2f4f8;
+		--ink-soft: rgba(242, 244, 248, 0.84);
+		--hairline: rgba(255, 255, 255, 0.16);
+		--rule: rgba(255, 255, 255, 0.32);
+		position: absolute;
+		left: 50%;
+		bottom: 12px;
+		z-index: 4;
+		display: inline-flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 10px 14px;
-		padding: 12px 14px 12px 16px;
-		flex-wrap: wrap;
+		gap: 8px;
+		max-width: calc(100% - 20px);
+		padding: 4px 5px 4px 12px;
+		border-radius: 999px;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		background: rgba(14, 16, 22, 0.86);
+		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+		opacity: 0;
+		transform: translate(-50%, 6px);
+		pointer-events: none;
+		transition:
+			opacity 0.18s ease,
+			transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	.caption-text {
-		display: flex;
-		align-items: baseline;
-		flex-wrap: wrap;
-		gap: 4px 10px;
-		flex: 1 1 14ch;
-		min-width: 0;
+	.stage-hud.visible,
+	.stage-hud:focus-within {
+		opacity: 1;
+		transform: translate(-50%, 0);
+		pointer-events: auto;
 	}
-	.card-name {
-		color: var(--ink, #1a1814);
-		font-weight: 600;
-		font-size: 13.5px;
-		letter-spacing: -0.015em;
-		white-space: nowrap;
-	}
-	.card-blurb {
-		color: var(--ink-soft, rgba(26, 24, 20, 0.62));
+	.stage-name {
+		color: var(--ink);
 		font-size: 12.5px;
-		line-height: 1.4;
-		min-width: 0;
-	}
-	.card-actions {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		flex-shrink: 0;
-		margin-left: auto;
-	}
-	.snippet-block {
-		border-top: 1px solid var(--hairline, rgba(26, 24, 20, 0.11));
-		background: var(--code-bg, rgba(26, 24, 20, 0.04));
-	}
-	.snippet-bar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		padding: 6px 10px 6px 16px;
-		border-bottom: 1px solid var(--hairline, rgba(26, 24, 20, 0.08));
-		background: var(--card, #ebe3d2);
-	}
-	.snippet-label {
-		font-size: 12px;
 		font-weight: 500;
-		color: var(--ink-soft, rgba(17, 19, 24, 0.62));
+		letter-spacing: -0.01em;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
-	pre {
-		margin: 0;
-		padding: 12px 16px;
-		max-width: 100%;
-		max-height: 320px;
-		box-sizing: border-box;
-		overflow: auto;
-		tab-size: 2;
-		-moz-tab-size: 2;
-		font-family: var(--mono, ui-monospace, monospace);
-		font-size: 11.5px;
-		line-height: 1.55;
-		color: var(--ink, #1a1814);
+	.stage-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex-shrink: 0;
 	}
-	pre code {
-		display: block;
-		width: max-content;
-		min-width: 100%;
+	.stage-actions :global(.icon-action) {
+		width: 26px;
+		height: 26px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.stage-hud {
+			transform: translate(-50%, 0);
+			transition: opacity 0.12s ease;
+		}
 	}
 
 	@media (max-width: 600px) {
-		.card-fluid {
-			height: 210px !important;
-		}
-		pre {
-			max-height: 260px;
-			font-size: 11px;
+		.stage:not(.is-free) .stage-canvas {
+			height: 215px !important;
 		}
 	}
 </style>

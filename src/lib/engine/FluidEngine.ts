@@ -1,21 +1,13 @@
 /*
  * svelte-fluid — FluidEngine
- * https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu
  *
- * MIT License
+ * GPU Eulerian stable-fluids solver following:
+ * - Jos Stam, "Stable Fluids", SIGGRAPH 1999.
+ * - Jos Stam, "Real-Time Fluid Dynamics for Games", GDC 2003.
+ * - Mark Harris, "Fast Fluid Dynamics Simulation on the GPU", GPU Gems Ch. 38, 2004.
+ *   https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu
  *
- *  * Copyright (c) 2026 svelte-fluid contributors  (Svelte 5 / TypeScript port)
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included
- * in all copies or substantial portions of the Software.
- *
+ * MIT License — Copyright (c) 2026 svelte-fluid contributors.
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
  *
  * --------------------------------------------------------------------------
@@ -372,6 +364,7 @@ export const DEFAULTS: ResolvedConfig = {
 	PAUSED: false,
 	BACK_COLOR: { r: 0, g: 0, b: 0 },
 	TRANSPARENT: false,
+	CLIP_BACK_COLOR: false,
 	MIN_CONTRAST: 0,
 	CONTRAST_MODE: 'floor',
 	CONTRAST_COLOR: null,
@@ -596,6 +589,7 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	if (input.paused !== undefined) out.PAUSED = input.paused;
 	if (input.backColor !== undefined) out.BACK_COLOR = input.backColor;
 	if (input.transparent !== undefined) out.TRANSPARENT = input.transparent;
+	if (input.clipBackColor !== undefined) out.CLIP_BACK_COLOR = input.clipBackColor;
 	if (input.minContrast !== undefined) out.MIN_CONTRAST = Number.isFinite(input.minContrast) ? Math.min(21, Math.max(0, input.minContrast)) : 0;
 	if (input.contrastMode === 'floor' || input.contrastMode === 'outline') out.CONTRAST_MODE = input.contrastMode;
 	if (input.contrastColor !== undefined) out.CONTRAST_COLOR = input.contrastColor ?? null;
@@ -6863,8 +6857,13 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 		this.displayMaterial.bind();
 		gl.uniform2f(this.displayMaterial.uniforms.texelSize, 1.0 / width, 1.0 / height);
-		gl.uniform1f(this.displayMaterial.uniforms.uCompositeBackground, backgroundColor ? 1.0 : 0.0);
-		const bg = backgroundColor ?? { r: 0, g: 0, b: 0 };
+		const clipBg =
+			!backgroundColor &&
+			this.config.TRANSPARENT &&
+			this.config.CLIP_BACK_COLOR &&
+			(this.config.CONTAINER_SHAPE != null || (this.config.OBSTRUCTIONS?.length ?? 0) > 0);
+		gl.uniform1f(this.displayMaterial.uniforms.uCompositeBackground, backgroundColor ? 1.0 : clipBg ? 2.0 : 0.0);
+		const bg = backgroundColor ?? (clipBg ? this.normalizedBackColor : { r: 0, g: 0, b: 0 });
 		gl.uniform3f(this.displayMaterial.uniforms.uBackColor, bg.r, bg.g, bg.b);
 		gl.uniform1i(this.displayMaterial.uniforms.uTexture, (this.emission ?? this.dye.read).attach(0));
 		if (this.colorRampActive()) {

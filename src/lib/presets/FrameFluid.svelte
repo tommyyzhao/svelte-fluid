@@ -35,7 +35,8 @@
 		innerCornerRadius,
 		outerCornerRadius,
 		splatOnHover = true,
-		backColor
+		backColor,
+		transparent
 	}: FrameFluidProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -63,4 +64,6 @@
 	{splatOnHover}
 	aria-label={ariaLabel}
 	backColor={backColor ?? FRAME_FLUID_CONFIG.backColor}
+	transparent={transparent ?? FRAME_FLUID_CONFIG.transparent}
+	clipBackColor={transparent ? true : undefined}
 />

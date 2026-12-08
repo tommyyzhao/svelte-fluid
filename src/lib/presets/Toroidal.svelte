@@ -35,7 +35,8 @@
 		lazy,
 		splatOnHover = true,
 		'aria-label': ariaLabel,
-		backColor
+		backColor,
+		transparent
 	}: ToroidalProps = $props();
 
 	let hostEl = $state<HTMLDivElement | undefined>(undefined);
@@ -91,6 +92,8 @@
 		{splatOnHover}
 		aria-label={ariaLabel}
 		backColor={backColor ?? TOROIDAL_CONFIG.backColor}
+		transparent={transparent ?? TOROIDAL_CONFIG.transparent}
+		clipBackColor={transparent ? true : undefined}
 	/>
 </div>
 

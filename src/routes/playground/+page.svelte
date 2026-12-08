@@ -88,15 +88,14 @@
 			<div class="footer-row">
 				<span>svelte-fluid</span>
 				<span class="footer-mid">
-					Derived from
+					Based on Stam (1999, 2003) &amp;
 					<a
 						href="https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu"
 						target="_blank"
 						rel="noopener"
 					>
-						GPU Gems Ch. 38 (Harris 2004)
+						Harris (GPU Gems Ch. 38, 2004)
 					</a>
-					· Jos Stam & Mark Harris (c) 2017
 				</span>
 				<span>MIT · 2026</span>
 			</div>

@@ -35,7 +35,8 @@
 		lazy,
 		'aria-label': ariaLabel,
 		splatOnHover = true,
-		backColor
+		backColor,
+		transparent
 	}: CircularFluidProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -57,4 +58,6 @@
 	{splatOnHover}
 	aria-label={ariaLabel}
 	backColor={backColor ?? CIRCULAR_FLUID_CONFIG.backColor}
+	transparent={transparent ?? CIRCULAR_FLUID_CONFIG.transparent}
+	clipBackColor={transparent ? true : undefined}
 />

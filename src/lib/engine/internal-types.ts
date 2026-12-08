@@ -65,6 +65,7 @@ export interface ResolvedConfig {
 	PAUSED: boolean;
 	BACK_COLOR: RGB;
 	TRANSPARENT: boolean;
+	CLIP_BACK_COLOR: boolean;
 	MIN_CONTRAST: number;
 	CONTRAST_COLOR: RGB | null;
 	CONTRAST_MODE: 'floor' | 'outline';

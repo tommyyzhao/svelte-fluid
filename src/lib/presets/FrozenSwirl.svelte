@@ -7,8 +7,8 @@
   curl on a deep navy backdrop.
 
   The pinned configuration lives in `registry.ts` (FROZEN_SWIRL_CONFIG); see
-  that file and ADR-0040. `velocityDissipation: 1.0` is the intentional point:
-  a snapshot rather than an animation.
+  that file and ADR-0040. High `velocityDissipation` with `densityDissipation: 0`
+  and MacCormack dye advection freezes the initial swirl cleanly in place.
 -->
 
 <script lang="ts" module>
@@ -32,7 +32,8 @@
 		lazy,
 		splatOnHover = true,
 		'aria-label': ariaLabel,
-		backColor
+		backColor,
+		transparent
 	}: FrozenSwirlProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -54,4 +55,6 @@
 	{splatOnHover}
 	aria-label={ariaLabel}
 	backColor={backColor ?? FROZEN_SWIRL_CONFIG.backColor}
+	transparent={transparent ?? FROZEN_SWIRL_CONFIG.transparent}
+	clipBackColor={transparent ? true : undefined}
 />

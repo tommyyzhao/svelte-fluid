@@ -3,7 +3,7 @@
 ## Identity
 
 WebGL Navier-Stokes fluid simulation as a Svelte 5 component library.
-MIT licensed, derived from Stam (1999, 2003) & Harris (GPU Gems Ch. 38, 2004).
+MIT licensed. Implements GPU Eulerian stable fluids (Stam 1999/2003, Harris GPU Gems Ch. 38 2004).
 Repo: github.com/tommyyzhao/svelte-fluid
 
 ## Commands

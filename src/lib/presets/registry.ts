@@ -152,26 +152,32 @@ export const INK_IN_WATER_CONFIG: PresetConfig = {
 
 export const FROZEN_SWIRL_CONFIG: PresetConfig = {
 	containerShape: { type: 'circle', cx: 0.5, cy: 0.5, radius: 0.49 },
-	curl: 50,
+	curl: 65,
 	densityDissipation: 0,
-	velocityDissipation: 1.0,
-	pressure: 0.95,
-	splatRadius: 0.5,
-	splatForce: 8000,
+	velocityDissipation: 1.5,
+	dyeAdvection: 'maccormack',
+	pressure: 0.92,
+	splatRadius: 0.34,
+	splatForce: 7500,
 	shading: true,
 	colorful: false,
+	toneMapping: 'neutral',
 	bloom: true,
 	bloomIterations: 5,
 	bloomResolution: 160,
-	bloomIntensity: 1.0,
+	bloomThreshold: 0.55,
+	bloomIntensity: 0.9,
 	sunrays: false,
 	dyeResolution: 512,
 	initialSplatCount: 0,
-	backColor: { r: 4, g: 8, b: 24 },
+	backColor: { r: 4, g: 10, b: 28 },
 	presetSplats: [
-		{ x: 0.5, y: 0.5, dx: 1100, dy: 0, color: { r: 0.4, g: 0.85, b: 1.6 } },
-		{ x: 0.35, y: 0.42, dx: -300, dy: 200, color: { r: 0.55, g: 0.95, b: 1.5 } },
-		{ x: 0.62, y: 0.58, dx: 400, dy: -150, color: { r: 0.7, g: 1.1, b: 1.7 } }
+		{ x: 0.5, y: 0.78, dx: -1250, dy: -160, color: { r: 0.06, g: 0.55, b: 2.4 } },
+		{ x: 0.74, y: 0.62, dx: -320, dy: 1180, color: { r: 0.04, g: 1.75, b: 2.35 } },
+		{ x: 0.72, y: 0.34, dx: 960, dy: 820, color: { r: 0.16, g: 0.28, b: 2.3 } },
+		{ x: 0.5, y: 0.22, dx: 1250, dy: 160, color: { r: 0.04, g: 1.45, b: 2.15 } },
+		{ x: 0.26, y: 0.38, dx: 320, dy: -1180, color: { r: 0.12, g: 2.1, b: 2.2 } },
+		{ x: 0.28, y: 0.66, dx: -960, dy: -820, color: { r: 0.42, g: 1.15, b: 2.45 } }
 	]
 };
 

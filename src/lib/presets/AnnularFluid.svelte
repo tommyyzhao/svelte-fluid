@@ -33,7 +33,8 @@
 		lazy,
 		'aria-label': ariaLabel,
 		splatOnHover = true,
-		backColor
+		backColor,
+		transparent
 	}: AnnularFluidProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -55,4 +56,6 @@
 	{splatOnHover}
 	aria-label={ariaLabel}
 	backColor={backColor ?? ANNULAR_FLUID_CONFIG.backColor}
+	transparent={transparent ?? ANNULAR_FLUID_CONFIG.transparent}
+	clipBackColor={transparent ? true : undefined}
 />

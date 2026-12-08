@@ -56,6 +56,7 @@ const rich: Required<FluidConfig> = {
 	paused: true,
 	backColor: c,
 	transparent: true,
+	clipBackColor: true,
 	minContrast: 4.5,
 	contrastColor: c,
 	contrastMode: 'outline',

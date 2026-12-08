@@ -33,7 +33,8 @@
 		lazy,
 		splatOnHover = true,
 		'aria-label': ariaLabel,
-		backColor
+		backColor,
+		transparent
 	}: LavaLampProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -56,4 +57,6 @@
 	{splatOnHover}
 	aria-label={ariaLabel}
 	backColor={backColor ?? LAVA_LAMP_CONFIG.backColor}
+	transparent={transparent ?? LAVA_LAMP_CONFIG.transparent}
+	clipBackColor={transparent ? true : undefined}
 />

@@ -342,7 +342,13 @@
 			<td><code>transparent</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
-			<td></td>
+			<td>Transparent canvas exterior (premultiplied alpha).</td>
+		</tr>
+		<tr>
+			<td><code>clipBackColor</code></td>
+			<td><code>boolean</code></td>
+			<td><code>false</code></td>
+			<td>When <code>transparent</code> is true alongside a <code>containerShape</code> or <code>obstructions</code>, paint <code>backColor</code> strictly inside the fluid region while leaving the exterior, holes, and obstructed zones transparent.</td>
 		</tr>
 		<tr>
 			<td><code>minContrast</code></td>

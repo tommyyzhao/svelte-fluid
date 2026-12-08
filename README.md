@@ -554,11 +554,13 @@ See [CONTRIBUTING.md](https://github.com/tommyyzhao/svelte-fluid/blob/main/CONTR
 rules, and common workflows. Please open an issue before starting large
 changes.
 
-## Acknowledgments
+## References
 
-Built on [Stam (1999, 2003) & Harris (GPU Gems Ch. 38, 2004)](https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu),
-GPU stable-fluids literature (Stam 1999/2003, Harris 2004). Core Navier–Stokes shaders are derived from it; everything else (components, container shapes, glass, flow scenes) is new. Both MIT-licensed.
+The core Eulerian Navier–Stokes solver follows the real-time GPU stable-fluids literature:
+
+- Jos Stam. *Stable Fluids*. In Proceedings of SIGGRAPH. 1999.
+- Jos Stam. *Real-Time Fluid Dynamics for Games*. Proceedings of the Game Developer Conference. 2003.
+- Mark Harris. [*Fast Fluid Dynamics Simulation on the GPU*](https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu). In *GPU Gems: Programming Techniques, Tips, and Tricks for Real-Time Graphics* (Chapter 38). 2004.
 
 The reveal and distortion effects were inspired by
-[Ksenia Kondrashova's](https://codepen.io/ksenia-k) creative WebGL
-demos built on the same fluid simulation.
+[Ksenia Kondrashova's](https://codepen.io/ksenia-k) creative WebGL demos.

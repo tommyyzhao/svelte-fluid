@@ -33,7 +33,8 @@
 		lazy,
 		'aria-label': ariaLabel,
 		splatOnHover = true,
-		backColor
+		backColor,
+		transparent
 	}: SvgPathFluidProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -55,4 +56,6 @@
 	{splatOnHover}
 	aria-label={ariaLabel}
 	backColor={backColor ?? SVG_PATH_FLUID_CONFIG.backColor}
+	transparent={transparent ?? SVG_PATH_FLUID_CONFIG.transparent}
+	clipBackColor={transparent ? true : undefined}
 />

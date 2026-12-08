@@ -1,10 +1,9 @@
 /*
  * svelte-fluid — shader sources
- * https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu
  *
- * All shader source strings ported verbatim from the original script.js
- * lines 440–913. The engine compiles them in `FluidEngine` — this module
- * touches no GL state.
+ * Eulerian GPU fluid solver shaders following Stam (1999, 2003) and
+ * Harris, "Fast Fluid Dynamics Simulation on the GPU" (GPU Gems Ch. 38, 2004).
+ * The engine compiles them in `FluidEngine` — this module touches no GL state.
  */
 
 /** Passive thickness: canvas-height units, identical for every pigment. */
@@ -862,7 +861,9 @@ ${DYE_GEOMETRY_GLSL}
         vec3 tau = concentration.r * uAbsorbance0 + concentration.g * uAbsorbance1 + concentration.b * uAbsorbance2;
         vec3 display = clamp(linearToSrgb(uBacklight * exp(-tau)), 0.0, 1.0) * cmask;
         float outAlpha = cmask;
-        if (uCompositeBackground > 0.5) {
+        if (uCompositeBackground > 1.5) {
+            display += uBackColor * max(cmask - outAlpha, 0.0);
+        } else if (uCompositeBackground > 0.5) {
             display += uBackColor * (1.0 - outAlpha);
             outAlpha = 1.0;
         }
@@ -883,7 +884,13 @@ ${DYE_GEOMETRY_GLSL}
         // colour, so opaque and transparent modes agree and light backColors
         // keep dye hue as in 0.8.0.
         float outAlpha = max(display.r, max(display.g, display.b));
-        if (uCompositeBackground > 0.5) {
+        if (uCompositeBackground > 1.5) {
+            // Container-only backdrop: paint backColor strictly inside cmask while
+            // leaving exterior, holes, and obstructed zones transparent. Preserves
+            // HDR dye darkening inside cmask = 1 and exact premultiplied AA on edges.
+            display = clamp(display + uBackColor * (cmask - outAlpha), 0.0, cmask);
+            outAlpha = cmask;
+        } else if (uCompositeBackground > 0.5) {
             display += uBackColor * (1.0 - outAlpha);
             outAlpha = 1.0;
         }

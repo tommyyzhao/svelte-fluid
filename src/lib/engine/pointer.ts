@@ -1,9 +1,8 @@
 /*
  * svelte-fluid — pointer state and update helpers
  *
- * The originals (script.js:87-98 and 1526-1563) closed over the global
- * `canvas` variable. Here every helper takes the current backbuffer
- * width / height as explicit arguments so multiple instances stay isolated.
+ * Every helper takes the current backbuffer width / height as explicit
+ * arguments so multiple instances stay isolated.
  */
 
 import { MAX_STROKE_SAMPLES_PER_FRAME, MAX_TOUCH_POINTERS } from './input-bounds.js';

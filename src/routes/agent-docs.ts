@@ -166,7 +166,7 @@ export function buildLlmsTxt(site = DEFAULT_SITE): string {
 		'',
 		'> WebGL Navier–Stokes fluid simulation as a Svelte 5 component library. Multi-instance, resize-stable, deterministic seeding. MIT licensed, zero runtime dependencies.',
 		'',
-		'svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapper around a framework-agnostic WebGL engine (a port of Jos Stam & Mark Harris\'s GPU Gems Ch. 38 (Harris 2004)). Six fluid components, FluidButton (a native button or link with a fluid core behind glass), seven interface primitives (InkPaper, LiquidSegmented, LiquidDropZone, LiquidCaustics, LiquidToggle, EnamelText, and the deprecated LiquidButton) and fourteen zero-config presets. Requires Svelte 5. For buttons, use FluidButton, not LiquidButton.',
+		'svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapper around a framework-agnostic WebGL Navier–Stokes engine (following Stam 1999/2003 and Harris, GPU Gems Ch. 38, 2004). Six fluid components, FluidButton (a native button or link with a fluid core behind glass), seven interface primitives (InkPaper, LiquidSegmented, LiquidDropZone, LiquidCaustics, LiquidToggle, EnamelText, and the deprecated LiquidButton) and fifteen zero-config presets. Requires Svelte 5. For buttons, use FluidButton, not LiquidButton.',
 		'',
 		'## Docs',
 		'',

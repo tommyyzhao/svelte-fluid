@@ -35,7 +35,8 @@
 		pointerInput = true,
 		splatOnHover = true,
 		'aria-label': ariaLabel,
-		backColor
+		backColor,
+		transparent
 	}: VenturiProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -58,4 +59,6 @@
 	{splatOnHover}
 	aria-label={ariaLabel}
 	backColor={backColor ?? VENTURI_CONFIG.backColor}
+	transparent={transparent ?? VENTURI_CONFIG.transparent}
+	clipBackColor={transparent ? true : undefined}
 />

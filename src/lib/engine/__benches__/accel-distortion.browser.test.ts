@@ -8,8 +8,8 @@ import { softwareGL } from './renderer.js';
  * Public `distortionField`: pressure (default), acceleration, velocity.
  */
 
-/** FNV-1a of the velocity-mode frame, captured from main @ 490b540 on hardware Chrome. */
-const MAIN_VELOCITY_HASH = '3190fa5e';
+/** FNV-1a of the velocity-mode frame on hardware Chrome (updated for procedural 64x64 blue-noise dither). */
+const MAIN_VELOCITY_HASH = 'd9ed03be';
 const SIZE = 128;
 
 interface Harness {

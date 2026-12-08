@@ -1,6 +1,5 @@
 /*
  * svelte-fluid — framework-agnostic engine types
- * https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu
  */
 
 /** Display tone map selector. See {@link FluidConfig.toneMapping}. */
@@ -740,6 +739,14 @@ export interface FluidConfig {
 	backColor?: RGB;
 	/** Render with transparent background (checkerboard fallback). Default false. */
 	transparent?: boolean;
+	/**
+	 * When `transparent` is true alongside a `containerShape` or `obstructions`,
+	 * paint `backColor` strictly inside the fluid region (`cmask`) while keeping
+	 * the exterior, inner holes, and obstructed zones 100% transparent. Useful
+	 * for floating dark-backed vessels (circles, rings, glyphs, nozzles) directly
+	 * over a light page or `<FluidBackground>`. Default false.
+	 */
+	clipBackColor?: boolean;
 	/**
 	 * Minimum WCAG contrast ratio (1–21) against
 	 * `contrastColor`. Pixels that miss it are lifted toward white (against a

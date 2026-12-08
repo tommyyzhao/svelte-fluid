@@ -1,6 +1,5 @@
 /*
  * svelte-fluid — Svelte component prop types (re-exports engine types)
- * https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu
  */
 
 import type { Snippet } from 'svelte';
@@ -794,7 +793,18 @@ export interface LiquidCausticsProps extends Omit<import('svelte/elements').HTML
  */
 export type PresetBaseProps = Pick<
 	FluidProps,
-	'width' | 'height' | 'maxPixelRatio' | 'maxFps' | 'class' | 'style' | 'seed' | 'lazy' | 'splatOnHover' | 'aria-label' | 'backColor'
+	| 'width'
+	| 'height'
+	| 'maxPixelRatio'
+	| 'maxFps'
+	| 'class'
+	| 'style'
+	| 'seed'
+	| 'lazy'
+	| 'splatOnHover'
+	| 'aria-label'
+	| 'backColor'
+	| 'transparent'
 >;
 
 /** {@link PresetBaseProps} plus `pointerInput`, for presets whose scene is interactive by default (default `true`). */

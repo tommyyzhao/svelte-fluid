@@ -8,8 +8,7 @@
   The canvas renders the distorted image directly — where there is
   velocity, the image UVs are offset, creating ripple / warp effects.
 
-  Inspired by Ksenia Kondrashova's "Liquid Distortion Effect (WebGL)"
-  CodePen, built on GPU stable-fluids simulation (Stam 1999/2003, Harris 2004).
+  Inspired by Ksenia Kondrashova's "Liquid Distortion Effect (WebGL)" CodePen.
 -->
 
 <script lang="ts" module>

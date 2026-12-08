@@ -64,7 +64,7 @@ svelte-fluid/
 │   │       ├── liquid-glass.ts    ← optical liquid-glass bezel SVG filter
 │   │       ├── shaders.ts         ← GLSL source strings
 │   │       ├── gl-utils.ts        ← compileShader, FBO helpers, blit, ...
-│   │       ├── dithering.ts       ← inlined procedural 64x64 blue-noise texture
+│   │       ├── dithering.ts       ← inlined 64x64 procedural blue-noise texture
 │   │       ├── rng.ts             ← mulberry32 + color helpers
 │   │       ├── pointer.ts         ← Pointer type + update helpers
 │   │       ├── internal-types.ts  ← ResolvedConfig, FBO, ExtInfo (internal)
