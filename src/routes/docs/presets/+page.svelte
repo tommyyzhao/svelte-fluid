@@ -57,8 +57,8 @@
 <h2 id="fuzzyliquid">FuzzyLiquid</h2>
 
 <p>
-	Soft, fuzzy, dynamically mixing liquid plumes with AgX highlight roll-off and bloom that cool gently
-	and lock at zero decay without fading to black. Hovering stirs velocity-only; click-dragging paints soft ribbons.
+	Macro-still, micro-diffusive fuzzy liquid with dreamy AgX bloom and subtle local motion
+	(no big curls or vortexes) that cools slowly from a warm glow and locks at zero decay.
 </p>
 
 <p><strong>Container shape:</strong> none (full canvas).</p>

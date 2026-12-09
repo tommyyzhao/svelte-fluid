@@ -496,22 +496,27 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		expect(tLocked.meanLum, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.3);
 	});
 
-	it('FuzzyLiquid mixes dynamically with soft fuzzy AgX bloom, locks after 3.2s, and never darkens to black', () => {
+	it('FuzzyLiquid stays macro-still with tiny micro-diffusion (no big vortexes), cools slowly over 5.5s, and locks without darkening to black', () => {
 		const { engine } = createEngine({ ...FUZZY_LIQUID_CONFIG, seed: 704 });
 		const s0 = dyeStats(engine);
-		expect(s0.meanLum).toBeGreaterThan(0.8);
+		expect(s0.meanLum).toBeGreaterThan(1.2);
+		// Macro-still opening: tiny micro-velocity only (no big cannon jets or vortexes).
+		const v0 = maxSpeed(engine);
+		expect(v0).toBeGreaterThan(0.5);
+		expect(v0).toBeLessThan(40);
 
-		// Locks cleanly after the 3.2s exponential cooling window.
-		engine.advance(210, 1 / 60);
+		// Slowly cools over 5.5s (340 steps at 60 Hz) then locks at exact zero decay.
+		engine.advance(340, 1 / 60);
 		expect(engine.isDecayLocked).toBe(true);
 		expect(engine.effectiveDensityDissipation).toBe(0);
 		const locked = dyeStats(engine);
+		expect(locked.meanLum).toBeLessThan(s0.meanLum * 0.55);
 		expect(locked.meanLum).toBeGreaterThan(0.4);
 
-		// Does not darken to black across 10+ subsequent seconds.
+		// Never darkens to black across 10+ subsequent seconds and glides cleanly to calm stillness.
 		engine.advance(600, 1 / 60);
 		const after10s = dyeStats(engine);
-		expect(Math.abs(after10s.meanLum - locked.meanLum) / locked.meanLum).toBeLessThan(0.05);
-		expect(maxSpeed(engine)).toBeLessThan(1.5);
+		expect(Math.abs(after10s.meanLum - locked.meanLum) / locked.meanLum).toBeLessThan(0.02);
+		expect(maxSpeed(engine)).toBeLessThan(0.5);
 	});
 });

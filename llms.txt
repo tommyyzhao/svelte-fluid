@@ -60,7 +60,7 @@ svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapp
 
 ## Presets (14)
 
-- FuzzyLiquid (classic): Soft, fuzzy, dynamically mixing liquid plumes with dreamy AgX roll-off and bloom that cool gently and lock without fading to black.
+- FuzzyLiquid (classic): Macro-still, micro-diffusive fuzzy liquid with dreamy AgX bloom and tiny calm motion (no big curls or vortexes) that cools slowly and locks.
 - LavaLamp (classic): Warm buoyant blobs rising in a glass vessel.
 - Plasma (classic): A visual fluid preset of full-spectrum jets churning at the center.
 - InkInWater (classic): Ink droplets sinking through dark water.
