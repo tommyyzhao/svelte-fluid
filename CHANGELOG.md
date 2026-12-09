@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.0
+
+### Minor Changes
+
+- [`a5fc6a4`](https://github.com/tommyyzhao/svelte-fluid/commit/a5fc6a4afe10a73dc858befb063eaa25a933ecdd) Thanks [@tommyyzhao](https://github.com/tommyyzhao)! - Transparent shaped vessels, procedural blue-noise dithering, tuned FrozenSwirl, and bundled agent docs:
+
+  - Add opt-in `clipBackColor` config prop (Bucket A) to keep `backColor` strictly inside `containerShape` when `transparent` is enabled, leaving the exterior transparent
+  - Forward `transparent` on `PresetBaseProps` across shaped vessel presets (`Toroidal`, `FrozenSwirl`, `CircularFluid`, `AnnularFluid`, `FrameFluid`, `SvgPathFluid`, `LavaLamp`, `Venturi`) with automatic interior-clipped backdrop
+  - Tune `FrozenSwirl` saturation and swirl dynamics with Neutral tone mapping and MacCormack dye advection
+  - Replace bundled dithering bitmap with a procedural 64×64 tileable blue-noise PNG (Ulichney void-and-cluster) and cite Stam (1999, 2003) and Harris (GPU Gems Ch. 38, 2004)
+  - Ship `llms.txt` and compact `SKILL.md` (`./llms.txt`, `./SKILL.md` exports) inside the npm package and enrich top-level JSDoc and package keywords for coding agents
+
 ## 1.9.0
 
 ### Minor Changes
