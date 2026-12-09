@@ -295,8 +295,8 @@ describe('buildLlmsTxt (Tier 1)', () => {
 		expect(out).toContain('\n> WebGL');
 		expect(out).toContain('## Pick the right component');
 	});
-	it('lists all 14 public presets and links all agent resources and Markdown mirrors', () => {
-		expect(PUBLIC_PRESETS).toHaveLength(14);
+	it('lists all 15 public presets and links all agent resources and Markdown mirrors', () => {
+		expect(PUBLIC_PRESETS).toHaveLength(15);
 		for (const p of PUBLIC_PRESETS) expect(out, p.id).toContain(`- ${p.id} (${p.category}):`);
 		expect(out).toContain(`${DEFAULT_SITE}/SKILL.md`);
 		expect(out).toContain(`${DEFAULT_SITE}/llms-full.txt`);

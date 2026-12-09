@@ -804,6 +804,56 @@ export const AFTERGLOW_CONFIG: PresetConfig = {
 	initialBackColorDuration: 3.5
 };
 
+/**
+ * Soft, fuzzy, dynamically mixing liquid plumes with AgX highlight roll-off and
+ * bloom. Broad stratified plumes diffuse smoothly through semi-Lagrangian
+ * advection and lively curl, cool gently over ~3.2s, then lock at exact zero
+ * decay without darkening to black.
+ */
+export const FUZZY_LIQUID_CONFIG: PresetConfig = {
+	initialSplatCount: 0,
+	initialSplatDensity: 28,
+	initialSplatRadius: 2.8,
+	initialSplatDistribution: 'stratified',
+	initialFill: null,
+	densityDissipation: 0,
+	initialDensityDissipation: 0.32,
+	initialDensityDissipationDuration: 3.2,
+	initialDensityDissipationCurve: 'exp',
+	interactionDensityDissipation: null,
+	densityLockTarget: null,
+	dyeAdvection: 'semilagrangian',
+	velocityDissipation: 0.72,
+	viscosity: 0.08,
+	viscosityIterations: 4,
+	ambientDrift: 0,
+	curl: 22,
+	vorticityAdaptive: 1,
+	pressure: 0.8,
+	pressureIterations: 24,
+	pointerInput: true,
+	pointerMode: 'hybrid',
+	splatOnHover: true,
+	splatRadius: 0.34,
+	stirRadius: 0.26,
+	splatForce: 4200,
+	stirForce: 3200,
+	shading: true,
+	specular: 0.14,
+	colorful: true,
+	toneMapping: 'agx',
+	bloom: true,
+	bloomIterations: 5,
+	bloomResolution: 160,
+	bloomIntensity: 0.45,
+	bloomThreshold: 0.9,
+	bloomSoftKnee: 0.7,
+	sunrays: false,
+	simResolution: 128,
+	dyeResolution: 512,
+	backColor: { r: 6, g: 6, b: 10 }
+};
+
 export const AFTERGLOW_MARBLING_CONFIG: PresetConfig = {
 	...AFTERGLOW_CONFIG,
 	initialSplatDensity: null,
@@ -871,6 +921,13 @@ export const PRESETS: readonly PresetDefinition[] = [
 		category: 'classic',
 		blurb: 'Homogeneous incandescent opening that cools into a locked tapestry you stir without decaying or spawning splats.',
 		config: AFTERGLOW_CONFIG
+	},
+	{
+		id: 'FuzzyLiquid',
+		name: 'Fuzzy Liquid',
+		category: 'classic',
+		blurb: 'Soft, fuzzy, dynamically mixing liquid plumes with dreamy AgX roll-off and bloom that cool gently and lock without fading to black.',
+		config: FUZZY_LIQUID_CONFIG
 	},
 	{ id: 'LavaLamp', name: 'Lava Lamp', category: 'classic', blurb: 'Warm buoyant blobs rising in a glass vessel.', config: LAVA_LAMP_CONFIG },
 	{

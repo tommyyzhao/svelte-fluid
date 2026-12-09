@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FluidEngine, _setContextTier } from '../FluidEngine.js';
-import { AFTERGLOW_CONFIG, AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG } from '../../presets/registry.js';
+import { AFTERGLOW_CONFIG, AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG, FUZZY_LIQUID_CONFIG } from '../../presets/registry.js';
 import type { FluidConfig } from '../types.js';
 
 const engines: FluidEngine[] = [];
@@ -494,5 +494,24 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		expect(tLocked.pureWhite, JSON.stringify({ t0, t05, tLocked })).toBeLessThan(0.25);
 		expect(tLocked.meanSat, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.35);
 		expect(tLocked.meanLum, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.3);
+	});
+
+	it('FuzzyLiquid mixes dynamically with soft fuzzy AgX bloom, locks after 3.2s, and never darkens to black', () => {
+		const { engine } = createEngine({ ...FUZZY_LIQUID_CONFIG, seed: 704 });
+		const s0 = dyeStats(engine);
+		expect(s0.meanLum).toBeGreaterThan(0.8);
+
+		// Locks cleanly after the 3.2s exponential cooling window.
+		engine.advance(210, 1 / 60);
+		expect(engine.isDecayLocked).toBe(true);
+		expect(engine.effectiveDensityDissipation).toBe(0);
+		const locked = dyeStats(engine);
+		expect(locked.meanLum).toBeGreaterThan(0.4);
+
+		// Does not darken to black across 10+ subsequent seconds.
+		engine.advance(600, 1 / 60);
+		const after10s = dyeStats(engine);
+		expect(Math.abs(after10s.meanLum - locked.meanLum) / locked.meanLum).toBeLessThan(0.05);
+		expect(maxSpeed(engine)).toBeLessThan(1.5);
 	});
 });

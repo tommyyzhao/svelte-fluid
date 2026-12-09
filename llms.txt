@@ -2,7 +2,7 @@
 
 > WebGL Navier–Stokes fluid simulation as a Svelte 5 component library. Multi-instance, resize-stable, deterministic seeding. MIT licensed, zero runtime dependencies.
 
-svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapper around a framework-agnostic WebGL Navier–Stokes engine (Stam 1999/2003; Harris, GPU Gems Ch. 38, 2004). Fifteen components (six fluid components, FluidButton, MetaballButton, and seven interface primitives on a shared WebGL2 host) and fourteen zero-config presets. Requires Svelte 5. For vanilla JS/TS without Svelte, import `FluidEngine` or `MetaballEngine` from `svelte-fluid/engine`. For buttons, use `FluidButton` or `MetaballButton`, not the deprecated `LiquidButton`.
+svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapper around a framework-agnostic WebGL Navier–Stokes engine (Stam 1999/2003; Harris, GPU Gems Ch. 38, 2004). Fifteen components (six fluid components, FluidButton, MetaballButton, and seven interface primitives on a shared WebGL2 host) and fifteen zero-config presets. Requires Svelte 5. For vanilla JS/TS without Svelte, import `FluidEngine` or `MetaballEngine` from `svelte-fluid/engine`. For buttons, use `FluidButton` or `MetaballButton`, not the deprecated `LiquidButton`.
 
 ## Pick the right component
 
@@ -16,13 +16,13 @@ svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapp
 | Wipe-to-reveal cover over content | `FluidReveal` | [image-distortion-reveal.md](https://svelte-fluid.dev/docs/recipes/image-distortion-reveal.md) |
 | Fluid inside text letterforms | `FluidText` | [components.md](https://svelte-fluid.dev/docs/components.md) |
 | Dye sticking to a word or SVG path | `FluidStick` | [components.md](https://svelte-fluid.dev/docs/components.md) |
-| Zero-config artistic / flow scene | Any of the 14 presets | [presets.md](https://svelte-fluid.dev/docs/presets.md) |
+| Zero-config artistic / flow scene | Any of the 15 presets | [presets.md](https://svelte-fluid.dev/docs/presets.md) |
 | Non-Svelte / vanilla JS or TS app | `FluidEngine` from `svelte-fluid/engine` | [api.md](https://svelte-fluid.dev/docs/api.md) |
 
 ## Agent resources
 
 - [SKILL.md](https://svelte-fluid.dev/SKILL.md): compact Agent Skill (<= 18 KB, YAML frontmatter, mental model, golden recipes, gotchas) — also bundled at `node_modules/svelte-fluid/SKILL.md` and installable via `npx skills add tommyyzhao/svelte-fluid`
-- [llms-full.txt](https://svelte-fluid.dev/llms-full.txt): exhaustive single-file reference (all props, structured types, flow physics and all 14 preset recipes)
+- [llms-full.txt](https://svelte-fluid.dev/llms-full.txt): exhaustive single-file reference (all props, structured types, flow physics and all 15 preset recipes)
 
 ## Docs (HTML and Markdown mirrors)
 
@@ -30,7 +30,7 @@ svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapp
 - [Components](https://svelte-fluid.dev/docs/components) ([Markdown](https://svelte-fluid.dev/docs/components.md)): all 15 components, own props, examples, keyboard and reduced-motion behaviour
 - [Configuration](https://svelte-fluid.dev/docs/configuration) ([Markdown](https://svelte-fluid.dev/docs/configuration.md)): complete FluidConfig prop reference (90+ props) and 4-bucket update rules
 - [Container shapes](https://svelte-fluid.dev/docs/shapes) ([Markdown](https://svelte-fluid.dev/docs/shapes.md)): ContainerShape variants, interior obstructions and SVG/text masks
-- [Presets](https://svelte-fluid.dev/docs/presets) ([Markdown](https://svelte-fluid.dev/docs/presets.md)): all 14 presets with narrow prop list and forkable <Fluid> recipes
+- [Presets](https://svelte-fluid.dev/docs/presets) ([Markdown](https://svelte-fluid.dev/docs/presets.md)): all 15 presets with narrow prop list and forkable <Fluid> recipes
 - [Imperative API & Flow](https://svelte-fluid.dev/docs/api) ([Markdown](https://svelte-fluid.dev/docs/api.md)): FluidHandle, FluidEngine, MetaballEngine, FlowConfig and structured types
 
 ## Recipes
@@ -60,6 +60,7 @@ svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapp
 
 ## Presets (14)
 
+- FuzzyLiquid (classic): Soft, fuzzy, dynamically mixing liquid plumes with dreamy AgX roll-off and bloom that cool gently and lock without fading to black.
 - LavaLamp (classic): Warm buoyant blobs rising in a glass vessel.
 - Plasma (classic): A visual fluid preset of full-spectrum jets churning at the center.
 - InkInWater (classic): Ink droplets sinking through dark water.

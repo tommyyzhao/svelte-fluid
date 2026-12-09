@@ -22,7 +22,7 @@ WebGL Navier–Stokes fluid simulation for Svelte 5: interactive backgrounds, sp
 - **Component API** — `<Fluid />` with 90+ typed props, reactive updates and cleanup on unmount
 - **Multiple instances** per page — engines past the first eight share one WebGL2 context
 - **State-preserving resize** — live dye and velocity survive layout changes without shader recompilation
-- **14 presets**
+- **15 presets**
 - **5 container shapes** — circle, frame, roundedRect, annulus, and arbitrary SVG paths / text via mask texture
 - **Liquid Glass optics** — Snell's-law bezel refraction, chromatic dispersion, and specular highlights on any container shape and in `<FluidButton />`
 - **Lazy loading + auto-pause** — defer engine creation until viewport entry (`lazy={true}` or `lazy="once"`)

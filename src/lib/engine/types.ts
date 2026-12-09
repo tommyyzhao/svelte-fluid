@@ -859,6 +859,9 @@ export type AfterglowProps = InteractivePresetProps & {
 	initialBackColorDuration?: number;
 };
 
+/** Props consumed by `<FuzzyLiquid />`. */
+export type FuzzyLiquidProps = InteractivePresetProps;
+
 /** Props consumed by `<Aurora />`. */
 export type AuroraProps = PresetBaseProps;
 

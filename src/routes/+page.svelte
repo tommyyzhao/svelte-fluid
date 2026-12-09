@@ -13,6 +13,7 @@
 		FluidStick,
 		FrameFluid,
 		FrozenSwirl,
+		FuzzyLiquid,
 		GasFlare,
 		InkInWater,
 		Karman,
@@ -359,6 +360,15 @@
 				<h2>Presets</h2>
 			</header>
 			<div class="grid grid-2">
+				<Card
+					title="FuzzyLiquid"
+					height={235}
+					snippet={presetUsageSnippet('FuzzyLiquid')}
+					fullSnippet={presetScaffoldSnippet('FuzzyLiquid')}
+					playgroundHref="{base}/playground?preset=FuzzyLiquid"
+				>
+					<FuzzyLiquid seed={704} maxPixelRatio={1.5} backColor={paperColor} aria-label="FuzzyLiquid preset" />
+				</Card>
 				<Card
 					title="Plasma"
 					height={235}

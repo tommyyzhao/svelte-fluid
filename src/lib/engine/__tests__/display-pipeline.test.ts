@@ -99,9 +99,10 @@ describe('linear display pipeline', () => {
 	});
 	it('leaves non-flame presets on the 0.8.0 default look', () => {
 		expect(GAS_FLARE_CONFIG).toMatchObject({ bloomThreshold: 0.42, bloomIntensity: 1.05, toneMapping: 'agx' });
-		// Afterglow, GasFlare, and TeslaValve use AgX; FrozenSwirl uses Neutral to keep saturated highlights.
+		// Afterglow, FuzzyLiquid, GasFlare, and TeslaValve set explicit toneMapping; FrozenSwirl uses Neutral.
 		expect(PRESETS.filter((p) => p.config.toneMapping !== undefined).map((p) => p.id)).toEqual([
 			'Afterglow',
+			'FuzzyLiquid',
 			'FrozenSwirl',
 			'GasFlare',
 			'TeslaValve'

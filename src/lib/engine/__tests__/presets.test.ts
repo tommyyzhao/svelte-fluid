@@ -5,6 +5,7 @@ import aurora from '../../presets/Aurora.svelte?raw';
 import circularFluid from '../../presets/CircularFluid.svelte?raw';
 import frameFluid from '../../presets/FrameFluid.svelte?raw';
 import frozenSwirl from '../../presets/FrozenSwirl.svelte?raw';
+import fuzzyLiquid from '../../presets/FuzzyLiquid.svelte?raw';
 import inkInWater from '../../presets/InkInWater.svelte?raw';
 import lavaLamp from '../../presets/LavaLamp.svelte?raw';
 import plasma from '../../presets/Plasma.svelte?raw';
@@ -30,6 +31,7 @@ const presets = {
 	CircularFluid: circularFluid,
 	FrameFluid: frameFluid,
 	FrozenSwirl: frozenSwirl,
+	FuzzyLiquid: fuzzyLiquid,
 	InkInWater: inkInWater,
 	LavaLamp: lavaLamp,
 	Plasma: plasma,

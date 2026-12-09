@@ -11,12 +11,12 @@
 
 <SeoHead
 	title="Presets — svelte-fluid"
-	description="The fourteen svelte-fluid presets: zero-config Fluid wrappers for dye, shaped containers, and flow scenes, with their full forkable configs."
+	description="The fifteen svelte-fluid presets: zero-config Fluid wrappers for dye, shaped containers, and flow scenes, with their full forkable configs."
 	markdownHref="/docs/presets.md"
 	jsonLd={[
 		techArticleNode({
 			headline: 'Presets — svelte-fluid',
-			description: 'Fourteen zero-config svelte-fluid preset components and their full Fluid configs.',
+			description: 'Fifteen zero-config svelte-fluid preset components and their full Fluid configs.',
 			path: '/docs/presets'
 		}),
 		breadcrumbGraph([
@@ -51,6 +51,19 @@
 <p>
 	Select <strong>Show code</strong> on any preset for the full <code>&lt;Fluid&gt;</code> config.
 </p>
+
+<hr />
+
+<h2 id="fuzzyliquid">FuzzyLiquid</h2>
+
+<p>
+	Soft, fuzzy, dynamically mixing liquid plumes with AgX highlight roll-off and bloom that cool gently
+	and lock at zero decay without fading to black. Hovering stirs velocity-only; click-dragging paints soft ribbons.
+</p>
+
+<p><strong>Container shape:</strong> none (full canvas).</p>
+
+<PresetReference id="FuzzyLiquid" />
 
 <hr />
 

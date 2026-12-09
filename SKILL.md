@@ -16,7 +16,7 @@ Package: `svelte-fluid` · Peer: `svelte ^5.0.0` · Site: https://svelte-fluid.d
 npm install svelte-fluid   # or: bun add svelte-fluid | pnpm add svelte-fluid
 ```
 
-- `svelte-fluid` — all 15 Svelte 5 components, 14 presets, `FluidEngine`, `MetaballEngine`, `isWebGLAvailable`, and all public TypeScript types.
+- `svelte-fluid` — all 15 Svelte 5 components, 15 presets, `FluidEngine`, `MetaballEngine`, `isWebGLAvailable`, and all public TypeScript types.
 - `svelte-fluid/engine` — standalone framework-agnostic TypeScript entry (`FluidEngine`, `MetaballEngine`, types). Never imports `.svelte` files.
 - `svelte-fluid/experimental` — cellular `LiquidEngine` and `createSteppedFluidEngine`.
 - Local agent docs also ship inside the package at `node_modules/svelte-fluid/llms.txt` and `node_modules/svelte-fluid/SKILL.md`.
@@ -137,10 +137,11 @@ engine.splat(0.5, 0.5, 120, 0, { r: 0.3, g: 0.7, b: 1 });
 engine.dispose();
 ```
 
-## Presets (14 zero-config wrappers)
+## Presets (15 zero-config wrappers)
 
 Presets accept ONLY narrow common props: `width?: number`, `height?: number` (CSS px), `class?`, `style?`, `seed?`, `lazy?`, `maxPixelRatio?`, `maxFps?`, `splatOnHover?`, `aria-label?`, `backColor?: RGB`, `transparent?: boolean` (shaped vessels clip `backColor` to the interior when `transparent` is set). Flow scenes also accept `pointerInput?`; `TeslaValve` adds `wallColor?`; `FrameFluid` adds `innerCornerRadius?` and `outerCornerRadius?`. Fork a raw `<Fluid>` recipe from `/docs/presets.md` for anything else.
 
+- **FuzzyLiquid** (classic) — Soft, fuzzy, dynamically mixing liquid plumes with dreamy AgX roll-off and bloom that cool gently and lock without fading to black.
 - **LavaLamp** (classic) — Warm buoyant blobs rising in a glass vessel.
 - **Plasma** (classic) — A visual fluid preset of full-spectrum jets churning at the center.
 - **InkInWater** (classic) — Ink droplets sinking through dark water.
@@ -178,7 +179,7 @@ Presets accept ONLY narrow common props: `width?: number`, `height?: number` (CS
 - [Components & own props](https://svelte-fluid.dev/docs/components.md) — every wrapper prop table and accessibility rule
 - [Configuration (FluidConfig)](https://svelte-fluid.dev/docs/configuration.md) — all 90+ engine props, glass cover and `clipBackColor`
 - [Container shapes & obstructions](https://svelte-fluid.dev/docs/shapes.md) — `ContainerShape`, `Obstruction`, `StickyMask`
-- [Presets & forkable recipes](https://svelte-fluid.dev/docs/presets.md) — full `<Fluid>` code for all 14 presets
+- [Presets & forkable recipes](https://svelte-fluid.dev/docs/presets.md) — full `<Fluid>` code for all 15 presets
 - [API, FlowConfig & physics](https://svelte-fluid.dev/docs/api.md) — `FluidHandle`, strict TS/JS, outlets, disturbance, tracers, thermal emission, Beer–Lambert absorption
 - [Splash cursor recipe](https://svelte-fluid.dev/docs/recipes/splash-cursor.md)
 - [Fluid background recipe](https://svelte-fluid.dev/docs/recipes/fluid-background.md)
