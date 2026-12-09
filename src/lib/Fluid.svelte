@@ -563,6 +563,7 @@
 		lockDecay: () => engine?.lockDecay(),
 		unlockDecay: () => engine?.unlockDecay(),
 		get isDecayLocked() { return engine ? engine.isDecayLocked : false; },
+		get effectiveDensityDissipation() { return engine ? engine.effectiveDensityDissipation : 0; },
 		reseed: () => engine?.reseed(),
 		randomSplats: (count) => engine?.randomSplats(count),
 		pause: () => engine?.pause(),

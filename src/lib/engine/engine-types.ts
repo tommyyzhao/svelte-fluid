@@ -1285,10 +1285,12 @@ export interface FluidHandle {
 	 */
 	unlockDecay(): void;
 	/**
-	 * Whether dye decay is currently locked at `0` (via `lockDecay()`,
-	 * `densityLockTarget`, or a completed ramp into `densityDissipation === 0`).
+	 * True while effective dye dissipation on the current frame is locked at
+	 * zero (`0` in additive mode, `1` in multiplicative reveal/sticky mode).
 	 */
 	readonly isDecayLocked: boolean;
+	/** Effective density dissipation applied on the current frame. */
+	readonly effectiveDensityDissipation: number;
 	/**
 	 * Clear live fields and replay the configured opening scene (`initialFill`,
 	 * `initialSplatCount`, `presetSplats`, and initial dissipation ramp) without

@@ -8,7 +8,9 @@ import {
 	createPointer,
 	pressureScale,
 	recordPointerMove,
-	updatePointerDownData
+	seedHoverPointer,
+	updatePointerDownData,
+	updatePointerUpData
 } from '../pointer.js';
 
 const RGB = { r: 1, g: 1, b: 1 };
@@ -68,6 +70,29 @@ describe('recordPointerMove', () => {
 		recordPointerMove(p, 5, 5, 100, 100);
 		expect(p.sampleCount).toBe(0);
 		expect(p.moved).toBe(false);
+	});
+
+	it('separates hover tracking (down) from physical button/touch press (pressed)', () => {
+		const p = createPointer();
+		expect(p.down).toBe(false);
+		expect(p.pressed).toBe(false);
+
+		seedHoverPointer(p, 1, 20, 30, 100, 100, RGB);
+		expect(p.down).toBe(true);
+		expect(p.pressed).toBe(false);
+		expect(p.pressureScale).toBe(1);
+
+		recordPointerMove(p, 35, 30, 100, 100);
+		expect(p.moved).toBe(true);
+		expect(p.pressed).toBe(false);
+
+		updatePointerDownData(p, 1, 35, 30, 100, 100, RGB);
+		expect(p.down).toBe(true);
+		expect(p.pressed).toBe(true);
+
+		updatePointerUpData(p);
+		expect(p.down).toBe(false);
+		expect(p.pressed).toBe(false);
 	});
 });
 

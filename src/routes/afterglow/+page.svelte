@@ -51,13 +51,13 @@
 			hotHex: '#fffaf0',
 			intensity: 3.1,
 			contrast: 0.48,
-			initialDecay: AFTERGLOW_CONFIG.initialDensityDissipation ?? 0.1,
-			coolDuration: AFTERGLOW_CONFIG.initialDensityDissipationDuration ?? 10,
+			initialDecay: AFTERGLOW_CONFIG.initialDensityDissipation ?? 0.32,
+			coolDuration: AFTERGLOW_CONFIG.initialDensityDissipationDuration ?? 3.2,
 			decayCurve: AFTERGLOW_CONFIG.initialDensityDissipationCurve ?? 'exp',
 			lockTarget: 0,
-			dragDecay: AFTERGLOW_CONFIG.interactionDensityDissipation ?? 0.06,
-			velocityDissipation: AFTERGLOW_CONFIG.velocityDissipation ?? 0.62,
-			curl: AFTERGLOW_CONFIG.curl ?? 30,
+			dragDecay: AFTERGLOW_CONFIG.interactionDensityDissipation ?? 0,
+			velocityDissipation: AFTERGLOW_CONFIG.velocityDissipation ?? 0.72,
+			curl: AFTERGLOW_CONFIG.curl ?? 20,
 			shading: true,
 			toneMapping: 'agx',
 			colorRamp: null,
@@ -70,13 +70,13 @@
 			hotHex: '#fffaf0',
 			intensity: 3.1,
 			contrast: 0.48,
-			initialDecay: 0.12,
-			coolDuration: 14,
+			initialDecay: 0.3,
+			coolDuration: 3.5,
 			decayCurve: 'exp',
 			lockTarget: 0,
-			dragDecay: 0.06,
-			velocityDissipation: 0.6,
-			curl: 30,
+			dragDecay: 0,
+			velocityDissipation: 0.78,
+			curl: 20,
 			shading: false,
 			toneMapping: 'neutral',
 			colorRamp: null,
@@ -213,6 +213,8 @@
 	let controlsOpen = $state(true);
 	let showOverlayCopy = $state(true);
 	let isLocked = $state(false);
+	let manualLockActive = $state(false);
+	let liveDecay = $state(0);
 	let stageKey = $state(0);
 
 	let bgRef = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -283,17 +285,20 @@
 		const h = activeHandle();
 		if (h) h.reseed();
 		else stageKey++;
+		manualLockActive = false;
 		isLocked = false;
 	}
 
 	function toggleLock() {
 		const h = activeHandle();
 		if (!h) return;
-		if (h.isDecayLocked) {
+		if (manualLockActive) {
 			h.unlockDecay();
-			isLocked = false;
-		} else {
+			manualLockActive = false;
+			isLocked = h.isDecayLocked;
+		} else if (!h.isDecayLocked) {
 			h.lockDecay();
+			manualLockActive = true;
 			isLocked = true;
 		}
 	}
@@ -302,8 +307,11 @@
 		if (typeof window === 'undefined') return;
 		const id = window.setInterval(() => {
 			const h = activeHandle();
-			if (h) isLocked = h.isDecayLocked;
-		}, 150);
+			if (h) {
+				isLocked = h.isDecayLocked;
+				liveDecay = h.effectiveDensityDissipation;
+			}
+		}, 120);
 		return () => window.clearInterval(id);
 	});
 </script>
@@ -338,9 +346,11 @@
 				{colorRamp}
 				colorRampRange={look.colorRampRange}
 				{velocityDissipation}
+				viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.1}
+				viscosityIterations={AFTERGLOW_CONFIG.viscosityIterations ?? 4}
 				{ambientDrift}
 				{curl}
-				vorticityAdaptive={0.35}
+				vorticityAdaptive={1}
 				pressure={0.8}
 				pressureIterations={24}
 				{pointerMode}
@@ -396,9 +406,11 @@
 						{colorRamp}
 						colorRampRange={look.colorRampRange}
 						{velocityDissipation}
+						viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.1}
+						viscosityIterations={AFTERGLOW_CONFIG.viscosityIterations ?? 4}
 						{ambientDrift}
 						{curl}
-						vorticityAdaptive={0.35}
+						vorticityAdaptive={1}
 						pressure={0.8}
 						pressureIterations={24}
 						{pointerMode}
@@ -425,11 +437,21 @@
 		</div>
 	{/if}
 
-	<div class="hud-anchor">
+	<div class="hud-anchor" data-fluid-ignore>
 		<div class="hud-bar">
 			<button type="button" class="btn primary" onclick={reignite}>Re-ignite</button>
-			<button type="button" class="btn" class:active={isLocked} onclick={toggleLock}>
-				{isLocked ? 'Locked (0 decay)' : 'Cooling…'}
+			<button
+				type="button"
+				class="btn"
+				class:active={isLocked}
+				disabled={isLocked && !manualLockActive}
+				onclick={toggleLock}
+			>
+				{#if isLocked}
+					{manualLockActive ? 'Manual Lock (Unlock)' : 'Locked (0 decay)'}
+				{:else}
+					Cooling ({liveDecay.toFixed(2)}/s) · Lock
+				{/if}
 			</button>
 			<button type="button" class="btn" onclick={() => (controlsOpen = !controlsOpen)}>
 				{controlsOpen ? 'Hide controls' : 'Controls'}

@@ -81,6 +81,7 @@ import {
 	createPointer,
 	pressureScale,
 	recordPointerMove,
+	seedHoverPointer,
 	updatePointerDownData,
 	updatePointerUpData
 } from './pointer.js';
@@ -1300,6 +1301,9 @@ export class FluidEngine implements FluidHandle {
 	private onPointerUp = (e: PointerEvent) => this.handlePointerUp(e);
 	private userPaused = false;
 	private onPointerLeave = (e: PointerEvent) => this.handlePointerLeave(e);
+	private onLostPointerCapture = (e: PointerEvent) => this.handlePointerUp(e);
+	private onWindowBlur = () => this.clearPressedPointers();
+	private onDocumentPointerLeave = () => this.clearHoverPointer();
 	private onContextLost = (e: Event) => this.handleContextLost(e);
 	private onContextRestored = () => this.handleContextRestored();
 	private tick = (now: number) => this.update(now);
@@ -1528,7 +1532,7 @@ export class FluidEngine implements FluidHandle {
 	 */
 	private hasPressedPointer(): boolean {
 		for (const p of this.pointers) {
-			if (p.down) return true;
+			if (p.pressed) return true;
 		}
 		return false;
 	}
@@ -1637,14 +1641,13 @@ export class FluidEngine implements FluidHandle {
 		this.invalidateRender();
 	}
 
+	get effectiveDensityDissipation(): number {
+		return this.currentDensityDissipation();
+	}
+
 	get isDecayLocked(): boolean {
-		if (this.manualDecayLock || this.targetDecayLock) return true;
 		const zeroDecay = this.config.REVEAL || this.config.STICKY ? 1 : 0;
-		return (
-			this.config.DENSITY_DISSIPATION === zeroDecay &&
-			(this.config.INITIAL_DENSITY_DISSIPATION_DURATION <= 0 ||
-				this.simTime >= this.config.INITIAL_DENSITY_DISSIPATION_DURATION)
-		);
+		return this.currentDensityDissipation() === zeroDecay;
 	}
 
 	reseed(): void {
@@ -4785,7 +4788,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			!this.autoStart || this.deterministicMode || this.config.PAUSED || this.hasPendingFrameInput() ||
 			this.lockProbe !== null ||
 			(this.config.DENSITY_LOCK_TARGET !== null && this.config.DENSITY_LOCK_TARGET > 0 && !this.manualDecayLock && !this.targetDecayLock && this.currentDensityDissipation() > 0 && !this.config.REVEAL && !this.config.STICKY) ||
-			this.pointers.some((p) => p.down) || hasContinuousDriver(this.config, this.elapsedSeconds()) || !!this.tracers ||
+			this.pointers.some((p) => p.pressed || p.moved) || hasContinuousDriver(this.config, this.elapsedSeconds()) || !!this.tracers ||
 			// ponytail: field-aware flow convergence needs pressure/scalar probes; dye cannot prove it.
 			(this.flowVisualizationActive() && this.solverMayContainContent)
 		) {
@@ -7316,7 +7319,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const n = pointer.sampleCount;
 		if (n <= 0) return;
 		const s = pointer.samples;
-		if (this.config.POINTER_MODE === 'stir' || (this.config.POINTER_MODE === 'hybrid' && !pointer.down)) {
+		if (this.config.POINTER_MODE === 'stir' || (this.config.POINTER_MODE === 'hybrid' && !pointer.pressed)) {
 			const force = (this.config.STIR_FORCE ?? this.config.SPLAT_FORCE) * pointer.pressureScale;
 			const radius = this.config.STIR_RADIUS ?? this.config.SPLAT_RADIUS;
 			for (let i = 0; i < n; i++) {
@@ -7448,7 +7451,9 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	private initialRandomSplatCount(): number {
 		if (this.config.INITIAL_SPLAT_DENSITY !== null && this.config.INITIAL_SPLAT_DENSITY > 0) {
 			const aspect = Math.max(0.25, this.bufferWidth() / Math.max(1, this.bufferHeight()));
-			const scale = aspect < 1 ? Math.max(0.5, aspect) : Math.min(2.2, Math.sqrt(aspect));
+			// correctRadius already stretches landscape splat area proportionally to aspect,
+			// so landscape coverage is invariant at scale = 1; only portrait scales down.
+			const scale = aspect < 1 ? Math.max(0.5, aspect) : 1;
 			return Math.max(4, Math.min(MAX_INITIAL_SPLATS, Math.round(this.config.INITIAL_SPLAT_DENSITY * scale)));
 		}
 		const lo = this.config.INITIAL_SPLAT_MIN;
@@ -7474,10 +7479,16 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 		target.addEventListener('pointerdown', this.onPointerDown as EventListener);
 		target.addEventListener('pointermove', this.onPointerMove as EventListener);
-		if (!useWindow) this.canvas.addEventListener('pointerleave', this.onPointerLeave as EventListener);
-		// Window-level so a release outside the canvas still ends the stroke.
+		if (!useWindow) {
+			this.canvas.addEventListener('pointerleave', this.onPointerLeave as EventListener);
+			this.canvas.addEventListener('lostpointercapture', this.onLostPointerCapture as EventListener);
+		} else if (typeof document !== 'undefined') {
+			document.documentElement.addEventListener('pointerleave', this.onDocumentPointerLeave);
+		}
+		// Window-level so a release or focus loss outside the canvas still ends the stroke.
 		window.addEventListener('pointerup', this.onPointerUp as EventListener);
 		window.addEventListener('pointercancel', this.onPointerUp as EventListener);
+		window.addEventListener('blur', this.onWindowBlur);
 		// ADR 0083: only a canvas that owns drags blocks touch scrolling.
 		if (!useWindow && this.canvas.style) {
 			this.installedTouchAction = this.canvas.style.touchAction;
@@ -7493,8 +7504,13 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		target.removeEventListener('pointerdown', this.onPointerDown as EventListener);
 		target.removeEventListener('pointermove', this.onPointerMove as EventListener);
 		this.canvas.removeEventListener('pointerleave', this.onPointerLeave as EventListener);
+		this.canvas.removeEventListener('lostpointercapture', this.onLostPointerCapture as EventListener);
+		if (typeof document !== 'undefined') {
+			document.documentElement.removeEventListener('pointerleave', this.onDocumentPointerLeave);
+		}
 		window.removeEventListener('pointerup', this.onPointerUp as EventListener);
 		window.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+		window.removeEventListener('blur', this.onWindowBlur);
 		if (this.installedTouchAction !== null) {
 			this.canvas.style.touchAction = this.installedTouchAction;
 			this.installedTouchAction = null;
@@ -7511,6 +7527,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		// Drain in-flight state so a half-press can't keep splatting.
 		for (const p of this.pointers) {
 			p.down = false;
+			p.pressed = false;
 			p.moved = false;
 			p.sampleCount = 0;
 		}
@@ -7541,7 +7558,31 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		return this.pointers[slot];
 	}
 
+	private clearPressedPointers(): void {
+		this.capturedPointers.clear();
+		this.pointerSlots.clear();
+		for (const p of this.pointers) {
+			p.down = false;
+			p.pressed = false;
+		}
+	}
+
+	private clearHoverPointer(): void {
+		const pointer = this.pointers[0];
+		if (pointer && !pointer.pressed) {
+			updatePointerUpData(pointer);
+		}
+	}
+
+	private isIgnoredWindowTarget(target: EventTarget | null): boolean {
+		if (!target || typeof (target as Element).closest !== 'function') return false;
+		return Boolean((target as Element).closest('button, input, select, textarea, a, label, [data-fluid-ignore]'));
+	}
+
 	private handlePointerDown(e: PointerEvent): void {
+		// Ignore secondary/context clicks so right-click menus never stick `pressed`.
+		if (e.pointerType === 'mouse' && e.button !== 0) return;
+		if (this.config.POINTER_TARGET === 'window' && this.isIgnoredWindowTarget(e.target)) return;
 		const slot = this.pointerSlots.slotFor(e.pointerId, e.pointerType, true);
 		if (slot < 0) return;
 		this.wake();
@@ -7567,6 +7608,14 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		if (slot < 0) return;
 		const pointer = this.pointers[slot];
 		if (!pointer) return;
+		// Self-heal stale pressed state when release happened outside the window/UI dialog.
+		if (pointer.pressed && e.pointerType !== 'touch' && typeof e.buttons === 'number' && (e.buttons & 1) === 0) {
+			pointer.pressed = false;
+		}
+		if (!pointer.pressed && !this.config.SPLAT_ON_HOVER) {
+			if (pointer.down) updatePointerUpData(pointer);
+			return;
+		}
 		if (!pointer.down) {
 			// Hover never applies to touch (slotFor only returns slot 0 for mouse/pen).
 			if (!this.config.SPLAT_ON_HOVER || e.pointerType === 'touch') return;
@@ -7574,11 +7623,11 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			const pos = this.pointerCanvasPos(e.clientX, e.clientY);
 			if (!pos) return;
 			const { x, y } = pos;
-			// First move seeds the position; later moves produce deltas.
-			updatePointerDownData(pointer, e.pointerId, x, y, this.canvas.width, this.canvas.height, generateColor(this.rng));
+			// First hover move seeds position for deltas WITHOUT marking a button as pressed.
+			seedHoverPointer(pointer, e.pointerId, x, y, this.canvas.width, this.canvas.height, generateColor(this.rng));
 			return;
 		}
-		pointer.pressureScale = pressureScale(e.pointerType, e.pressure);
+		pointer.pressureScale = pointer.pressed ? pressureScale(e.pointerType, e.pressure) : 1;
 		const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
 		const events: readonly PointerEvent[] = coalesced.length
 			? boundCoalesced(coalesced, MAX_COALESCED_PER_EVENT)
@@ -7588,6 +7637,8 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			if (!pos) continue;
 			recordPointerMove(pointer, pos.x, pos.y, this.canvas.width, this.canvas.height);
 		}
+		// Wake a settled engine on subsequent hover/drag movement even when pointer.down stayed seeded.
+		if (pointer.moved) this.wake();
 	}
 
 	private handlePointerUp(e: PointerEvent): void {

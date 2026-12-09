@@ -77,31 +77,88 @@ function maxSpeed(engine: FluidEngine) {
 }
 
 describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () => {
-	it('default Afterglow stratified giant multi-splats flood the canvas homogeneously, cool gently along exp curve, then lock', () => {
-		const { engine } = createEngine({ ...AFTERGLOW_CONFIG, seed: 101 });
-		const s0 = dyeStats(engine);
-		// Stratified giant opening splats cover the entire domain on frame 0 with no dark corners.
-		expect(s0.minLum).toBeGreaterThan(0.25);
-		expect(s0.meanLum).toBeGreaterThan(0.8);
-		expect(maxSpeed(engine)).toBeGreaterThan(10);
+	it('default Afterglow stratified giant multi-splats flood the canvas homogeneously, cool gently in ~3.2s, lock, and never fade to black on hover', () => {
+		const { engine, canvas } = createEngine({
+			...AFTERGLOW_CONFIG,
+			pointerInput: true,
+			pointerTarget: 'window',
+			interactionDensityDissipation: 0.06,
+			seed: 101
+		});
+		document.body.appendChild(canvas);
+		try {
+			const s0 = dyeStats(engine);
+			// Stratified giant opening splats cover the entire domain on frame 0 with no dark corners.
+			expect(s0.minLum).toBeGreaterThan(0.25);
+			expect(s0.meanLum).toBeGreaterThan(0.8);
+			expect(maxSpeed(engine)).toBeGreaterThan(10);
 
-		// Advance past the 10s exponential cooling tail (600 steps at 60 Hz) into exact zero-decay lock.
-		engine.advance(600, 1 / 60);
-		expect(engine.isDecayLocked).toBe(true);
-		const locked = dyeStats(engine);
-		// Cools from incandescent Big Bang into a lush, locked tapestry with vivid contrast.
-		expect(locked.meanLum).toBeLessThan(s0.meanLum * 0.85);
-		expect(locked.meanLum).toBeGreaterThan(0.5);
-		expect(locked.stdLum).toBeGreaterThan(0.05);
+			// Advance past the 3.2s exponential cooling tail (210 steps at 60 Hz) into exact zero-decay lock.
+			engine.advance(210, 1 / 60);
+			expect(engine.isDecayLocked).toBe(true);
+			expect(engine.effectiveDensityDissipation).toBe(0);
+			const locked = dyeStats(engine);
+			// Cools gently from incandescent opening into a lush, locked tapestry with vivid contrast.
+			expect(locked.meanLum).toBeLessThan(s0.meanLum * 0.9);
+			expect(locked.meanLum).toBeGreaterThan(0.5);
+			expect(locked.stdLum).toBeGreaterThan(0.05);
 
-		// Stirring after lock conserves dye mass.
-		for (let i = 0; i < 10; i++) {
-			const angle = (i / 10) * Math.PI * 2;
-			engine.stir(0.5 + 0.2 * Math.cos(angle), 0.5 + 0.2 * Math.sin(angle), -350 * Math.sin(angle), 350 * Math.cos(angle), 0.24);
-			engine.advance(3, 1 / 60);
+			// Regression test: hovering on a window-targeted FluidBackground must NEVER trigger
+			// interactionDensityDissipation or paint dye in hybrid mode; after 10s of hover + idle,
+			// dye stays locked and never fades to black.
+			const rect = canvas.getBoundingClientRect();
+			for (let i = 0; i < 6; i++) {
+				window.dispatchEvent(
+					new PointerEvent('pointermove', {
+						pointerId: 1,
+						pointerType: 'mouse',
+						buttons: 0,
+						clientX: rect.left + 20 + i * 16,
+						clientY: rect.top + 64,
+						bubbles: true
+					})
+				);
+				engine.advance(2, 1 / 60);
+			}
+			expect(engine.isDecayLocked).toBe(true);
+			expect(engine.effectiveDensityDissipation).toBe(0);
+			const afterHover = dyeStats(engine);
+
+			// Advance 10 full seconds (600 frames) post-lock while pointer remains hovered (never pressed).
+			engine.advance(600, 1 / 60);
+			const after10s = dyeStats(engine);
+			const speed10s = maxSpeed(engine);
+			// Advance another 10 full seconds (600 frames) to verify long-term steady-state conservation.
+			engine.advance(600, 1 / 60);
+			const after20s = dyeStats(engine);
+			const speed20s = maxSpeed(engine);
+			const statsMsg = JSON.stringify({
+				s0: s0.meanLum.toFixed(4),
+				locked: locked.meanLum.toFixed(4),
+				afterHover: afterHover.meanLum.toFixed(4),
+				after10s: after10s.meanLum.toFixed(4),
+				after20s: after20s.meanLum.toFixed(4),
+				speed10s: speed10s.toFixed(4),
+				speed20s: speed20s.toFixed(4)
+			});
+			expect(Math.abs(after10s.meanLum - locked.meanLum) / locked.meanLum, statsMsg).toBeLessThan(0.04);
+			// Steady-state conservation: across a full subsequent 10s window, luminance stays locked within 1%.
+			expect(Math.abs(after20s.meanLum - after10s.meanLum) / after10s.meanLum, statsMsg).toBeLessThan(0.01);
+			// Viscosity + adaptive vorticity damp micro-eddies cleanly below SETTLE_VELOCITY_EPSILON (0.5).
+			expect(speed10s, statsMsg).toBeLessThan(2);
+			expect(speed20s, statsMsg).toBeLessThan(0.5);
+
+			// Stirring after lock conserves dye mass.
+			for (let i = 0; i < 10; i++) {
+				const angle = (i / 10) * Math.PI * 2;
+				engine.stir(0.5 + 0.2 * Math.cos(angle), 0.5 + 0.2 * Math.sin(angle), -350 * Math.sin(angle), 350 * Math.cos(angle), 0.24);
+				engine.advance(3, 1 / 60);
+			}
+			const afterStir = dyeStats(engine);
+			expect(Math.abs(afterStir.meanLum - after10s.meanLum) / after10s.meanLum).toBeLessThan(0.06);
+		} finally {
+			canvas.remove();
 		}
-		const afterStir = dyeStats(engine);
-		expect(Math.abs(afterStir.meanLum - locked.meanLum) / locked.meanLum).toBeLessThan(0.06);
 	});
 
 	it('initialFill (marbling variant) populates the entire canvas homogeneously at t = 0 with zero dark corners', () => {
@@ -235,6 +292,78 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 			const s = dyeStats(engine);
 			expect(s.meanLum).toBeGreaterThan(0.4);
 			expect(s.maxChan).toBeLessThan(1.3);
+		}
+	});
+
+	it('ignores right-clicks and data-fluid-ignore HUD controls on window targets, and clears pressed state on blur', () => {
+		const { engine, canvas } = createEngine({
+			...AFTERGLOW_CONFIG,
+			pointerInput: true,
+			pointerTarget: 'window',
+			interactionDensityDissipation: 0.08,
+			seed: 707
+		});
+		const hud = document.createElement('div');
+		hud.setAttribute('data-fluid-ignore', '');
+		const btn = document.createElement('button');
+		hud.appendChild(btn);
+		document.body.append(canvas, hud);
+		try {
+			engine.advance(210, 1 / 60);
+			expect(engine.isDecayLocked).toBe(true);
+			const rect = canvas.getBoundingClientRect();
+
+			// Right-click must never engage pressed state.
+			window.dispatchEvent(
+				new PointerEvent('pointerdown', {
+					pointerId: 1,
+					pointerType: 'mouse',
+					button: 2,
+					buttons: 2,
+					clientX: rect.left + 40,
+					clientY: rect.top + 40,
+					bubbles: true
+				})
+			);
+			expect(engine.isDecayLocked).toBe(true);
+			expect(engine.effectiveDensityDissipation).toBe(0);
+
+			// Primary click on a HUD control inside [data-fluid-ignore] must not engage pressed state.
+			btn.dispatchEvent(
+				new PointerEvent('pointerdown', {
+					pointerId: 1,
+					pointerType: 'mouse',
+					button: 0,
+					buttons: 1,
+					clientX: rect.left + 40,
+					clientY: rect.top + 40,
+					bubbles: true
+				})
+			);
+			expect(engine.isDecayLocked).toBe(true);
+			expect(engine.effectiveDensityDissipation).toBe(0);
+
+			// Primary click directly on canvas engages interaction dissipation, and blur clears it cleanly.
+			canvas.dispatchEvent(
+				new PointerEvent('pointerdown', {
+					pointerId: 1,
+					pointerType: 'mouse',
+					button: 0,
+					buttons: 1,
+					clientX: rect.left + 40,
+					clientY: rect.top + 40,
+					bubbles: true
+				})
+			);
+			expect(engine.isDecayLocked).toBe(false);
+			expect(engine.effectiveDensityDissipation).toBeCloseTo(0.08, 5);
+
+			window.dispatchEvent(new Event('blur'));
+			expect(engine.isDecayLocked).toBe(true);
+			expect(engine.effectiveDensityDissipation).toBe(0);
+		} finally {
+			hud.remove();
+			canvas.remove();
 		}
 	});
 });

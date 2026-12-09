@@ -444,6 +444,9 @@ describe('forwardFluidHandle', () => {
 			get isDecayLocked() {
 				return decayLocked;
 			},
+			get effectiveDensityDissipation() {
+				return decayLocked ? 0 : 0.25;
+			},
 			reseed: () => {
 				calls.push('reseed');
 			},

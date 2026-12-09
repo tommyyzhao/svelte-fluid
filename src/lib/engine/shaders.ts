@@ -3480,7 +3480,7 @@ ${inlineMaskGLSL}
 
         if (uCorrection < 0.5) {
             vec4 fwd = texture2D(uSource, coordFwd);
-            gl_FragColor = fwd * im;
+            gl_FragColor = fwd;
             return;
         }
 

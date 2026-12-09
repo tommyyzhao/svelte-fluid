@@ -126,12 +126,14 @@ fluidRef.handle.splat(0.5, 0.5, 500, 0, {LB} r: 1.5, g: 0.1, b: 0.1 {RB});</code
 
 <pre><code>fluidRef.handle.stir(0.5, 0.5, 420, -180, 0.22);</code></pre>
 
-<h3>lockDecay() / unlockDecay() / isDecayLocked</h3>
+<h3>lockDecay() / unlockDecay() / isDecayLocked / effectiveDensityDissipation</h3>
 
 <p>
 	<code>lockDecay()</code> freezes dye dissipation at zero immediately while leaving velocity and
 	stirring live. <code>unlockDecay()</code> releases a manual or <code>densityLockTarget</code> lock.
-	<code>isDecayLocked</code> is a readonly boolean reflecting the current lock state.
+	<code>isDecayLocked</code> is a readonly boolean reflecting whether the solver's effective dye
+	dissipation is currently zero, and <code>effectiveDensityDissipation</code> exposes the live
+	dissipation rate (including any active cooling ramp or interaction dissipation).
 </p>
 
 <pre><code>fluidRef.handle.lockDecay();

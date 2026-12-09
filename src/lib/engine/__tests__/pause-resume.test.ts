@@ -32,6 +32,7 @@ describe('FluidHandle interface shape', () => {
 			lockDecay() {},
 			unlockDecay() {},
 			get isDecayLocked() { return false; },
+			get effectiveDensityDissipation() { return 0; },
 			reseed() {},
 			randomSplats(_count: number) {},
 			pause() {

@@ -444,6 +444,8 @@
 		velocityDissipation?: number;
 		pressure?: number;
 		pressureIterations?: number;
+		viscosity?: number;
+		viscosityIterations?: number;
 		bloom?: boolean;
 		shading?: boolean;
 		sunrays?: boolean;
@@ -495,16 +497,18 @@
 		},
 		Afterglow: {
 			mode: 'fluid',
-			curl: 30,
-			splatRadius: 0.34,
+			curl: 20,
+			splatRadius: 0.32,
 			splatForce: 4200,
 			densityDissipation: 0,
-			initialDensityDissipation: 0.1,
-			initialDensityDissipationDuration: 10,
+			initialDensityDissipation: 0.32,
+			initialDensityDissipationDuration: 3.2,
 			initialDensityDissipationCurve: 'exp',
-			interactionDensityDissipation: 0.06,
+			interactionDensityDissipation: 0,
 			densityLockTarget: 0,
-			velocityDissipation: 0.62,
+			velocityDissipation: 0.78,
+			viscosity: 0.1,
+			viscosityIterations: 4,
 			pressure: 0.8,
 			pressureIterations: 24,
 			autoSplatRate: 0,
@@ -713,6 +717,8 @@
 		if (p.velocityDissipation !== undefined) velocityDissipation = p.velocityDissipation;
 		if (p.pressure !== undefined) pressure = p.pressure;
 		if (p.pressureIterations !== undefined) pressureIterations = p.pressureIterations;
+		if (p.viscosity !== undefined) viscosity = p.viscosity;
+		if (p.viscosityIterations !== undefined) viscosityIterations = p.viscosityIterations;
 		if (p.bloom !== undefined) bloom = p.bloom;
 		if (p.shading !== undefined) shading = p.shading;
 		if (p.sunrays !== undefined) sunrays = p.sunrays;
@@ -1793,7 +1799,7 @@
 					{#if mode === 'fluid'}
 					<label class="knob-row">
 						<span class="knob-label">viscosity</span>
-						<input type="range" min="0" max="0.08" step="0.002" bind:value={viscosity} oninput={markCustom} />
+						<input type="range" min="0" max="0.15" step="0.002" bind:value={viscosity} oninput={markCustom} />
 						<span class="knob-value">{viscosity.toFixed(3)}</span>
 					</label>
 					{/if}

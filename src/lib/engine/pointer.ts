@@ -17,6 +17,8 @@ export interface Pointer {
 	deltaX: number;
 	deltaY: number;
 	down: boolean;
+	/** True only while a primary button or touch contact is physically held (never set by hover). */
+	pressed: boolean;
 	moved: boolean;
 	color: RGB;
 	/** Force multiplier for this pointer (pen pressure); 1 for everything else. */
@@ -36,6 +38,7 @@ export function createPointer(): Pointer {
 		deltaX: 0,
 		deltaY: 0,
 		down: false,
+		pressed: false,
 		moved: false,
 		color: { r: 0, g: 0, b: 0 },
 		pressureScale: 1,
@@ -44,7 +47,7 @@ export function createPointer(): Pointer {
 	};
 }
 
-/** Pointer-down: snapshot the position and assign a fresh color. */
+/** Pointer-down: snapshot the position, mark physically pressed, and assign a fresh color. */
 export function updatePointerDownData(
 	pointer: Pointer,
 	id: number,
@@ -56,7 +59,33 @@ export function updatePointerDownData(
 ): void {
 	pointer.id = id;
 	pointer.down = true;
+	pointer.pressed = true;
 	pointer.moved = false;
+	pointer.texcoordX = posX / canvasWidth;
+	pointer.texcoordY = 1.0 - posY / canvasHeight;
+	pointer.prevTexcoordX = pointer.texcoordX;
+	pointer.prevTexcoordY = pointer.texcoordY;
+	pointer.deltaX = 0;
+	pointer.deltaY = 0;
+	pointer.sampleCount = 0;
+	pointer.color = color;
+}
+
+/** Hover seed: start tracking deltas without marking a button/touch as pressed. */
+export function seedHoverPointer(
+	pointer: Pointer,
+	id: number,
+	posX: number,
+	posY: number,
+	canvasWidth: number,
+	canvasHeight: number,
+	color: RGB
+): void {
+	pointer.id = id;
+	pointer.down = true;
+	pointer.pressed = false;
+	pointer.moved = false;
+	pointer.pressureScale = 1;
 	pointer.texcoordX = posX / canvasWidth;
 	pointer.texcoordY = 1.0 - posY / canvasHeight;
 	pointer.prevTexcoordX = pointer.texcoordX;
@@ -85,9 +114,10 @@ export function updatePointerMoveData(
 	pointer.moved = Math.abs(pointer.deltaX) > 0 || Math.abs(pointer.deltaY) > 0;
 }
 
-/** Pointer up: just clear the down flag. */
+/** Pointer up: clear both active-tracking and physically-pressed flags. */
 export function updatePointerUpData(pointer: Pointer): void {
 	pointer.down = false;
+	pointer.pressed = false;
 }
 
 export function correctDeltaX(delta: number, aspectRatio: number): number {

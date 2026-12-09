@@ -70,6 +70,9 @@ export function forwardFluidHandle(get: () => FluidHandle | undefined): FluidHan
 		get isDecayLocked() {
 			return get()?.isDecayLocked ?? false;
 		},
+		get effectiveDensityDissipation() {
+			return get()?.effectiveDensityDissipation ?? 0;
+		},
 		reseed: () => get()?.reseed(),
 		randomSplats: (count) => get()?.randomSplats(count),
 		pause: () => get()?.pause(),

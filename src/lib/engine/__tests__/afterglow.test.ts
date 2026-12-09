@@ -206,6 +206,9 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 			get isDecayLocked() {
 				return locked;
 			},
+			get effectiveDensityDissipation() {
+				return locked ? 0 : 0.32;
+			},
 			reseed: () => {
 				locked = false;
 				events.push('reseed');
@@ -232,17 +235,21 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 
 		const unmounted = forwardFluidHandle(() => undefined);
 		expect(unmounted.isDecayLocked).toBe(false);
+		expect(unmounted.effectiveDensityDissipation).toBe(0);
 		unmounted.stir(0.5, 0.5, 10, 20);
 		unmounted.lockDecay();
 		unmounted.reseed();
 		expect(events).toEqual([]);
 
 		const mounted = forwardFluidHandle(() => inner);
+		expect(mounted.effectiveDensityDissipation).toBe(0.32);
 		mounted.stir(0.5, 0.5, 10, 20, 0.2);
 		mounted.lockDecay();
 		expect(mounted.isDecayLocked).toBe(true);
+		expect(mounted.effectiveDensityDissipation).toBe(0);
 		mounted.unlockDecay();
 		expect(mounted.isDecayLocked).toBe(false);
+		expect(mounted.effectiveDensityDissipation).toBe(0.32);
 		mounted.reseed();
 		expect(events).toEqual(['stir:0.5,0.5,10,20,0.2', 'lock', 'unlock', 'reseed']);
 	});
@@ -281,15 +288,23 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(patched.INITIAL_SPLAT_DISTRIBUTION).toBe('stratified');
 		expect(patched.INTERACTION_DENSITY_DISSIPATION).toBe(0.12);
 
-		// Verify exponential cooling curve & interaction dissipation math directly.
-		const currentDiss = (FluidEngine.prototype as unknown as { currentDensityDissipation(): number })
-			.currentDensityDissipation;
-		const mockEngine = (simTime: number, down: boolean, manualDecayLock = false, pointerMode: 'splat' | 'stir' | 'hybrid' = 'hybrid') => ({
+		// Verify exponential cooling curve & interaction dissipation math directly using real `hasPressedPointer` & `isDecayLocked`.
+		const proto = FluidEngine.prototype as unknown as {
+			currentDensityDissipation(): number;
+			hasPressedPointer(): boolean;
+		};
+		const isLockedGetter = Object.getOwnPropertyDescriptor(FluidEngine.prototype, 'isDecayLocked')!.get!;
+		const mockEngine = (
+			simTime: number,
+			{ down = false, pressed = false }: { down?: boolean; pressed?: boolean },
+			manualDecayLock = false,
+			pointerMode: 'splat' | 'stir' | 'hybrid' = 'hybrid'
+		) => ({
 			config: resolveConfig(
 				{
 					densityDissipation: 0,
-					initialDensityDissipation: 0.14,
-					initialDensityDissipationDuration: 10,
+					initialDensityDissipation: 0.32,
+					initialDensityDissipationDuration: 3.2,
 					initialDensityDissipationCurve: 'exp',
 					interactionDensityDissipation: 0.06,
 					pointerMode
@@ -299,39 +314,47 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 			simTime,
 			manualDecayLock,
 			targetDecayLock: false,
-			pointers: [{ down }],
-			hasPressedPointer() {
-				return down;
-			}
+			pointers: [{ down, pressed }],
+			hasPressedPointer: proto.hasPressedPointer,
+			currentDensityDissipation: proto.currentDensityDissipation
 		});
-		const d0 = currentDiss.call(mockEngine(0, false));
-		const dEarly = currentDiss.call(mockEngine(0.8, false));
-		const dMid = currentDiss.call(mockEngine(3.2, false));
-		const dLocked = currentDiss.call(mockEngine(10, false));
-		expect(d0).toBeCloseTo(0.14, 5);
+		const d0 = proto.currentDensityDissipation.call(mockEngine(0, {}));
+		const dEarly = proto.currentDensityDissipation.call(mockEngine(0.4, {}));
+		const dMid = proto.currentDensityDissipation.call(mockEngine(1.4, {}));
+		const dLocked = proto.currentDensityDissipation.call(mockEngine(3.2, {}));
+		expect(d0).toBeCloseTo(0.32, 5);
 		expect(dEarly).toBeLessThan(d0);
 		expect(dMid).toBeLessThan(dEarly * 0.4);
 		expect(dLocked).toBe(0);
 
-		// Dragging while locked briefly applies whisper anti-whiteout dissipation; releasing locks back to 0.
-		expect(currentDiss.call(mockEngine(12, true, false, 'hybrid'))).toBeCloseTo(0.06, 5);
-		expect(currentDiss.call(mockEngine(12, false, false, 'hybrid'))).toBe(0);
+		// Hover-only (`down: true, pressed: false`) must NEVER trigger interactionDensityDissipation or lie about isDecayLocked.
+		const hoverOnly = mockEngine(5, { down: true, pressed: false }, false, 'hybrid');
+		expect(proto.currentDensityDissipation.call(hoverOnly)).toBe(0);
+		expect(isLockedGetter.call(hoverOnly)).toBe(true);
+
+		// Physically dragging (`pressed: true`) briefly applies whisper anti-whiteout dissipation and truthfully reports unlocked; releasing locks back to 0.
+		const dragging = mockEngine(5, { down: true, pressed: true }, false, 'hybrid');
+		expect(proto.currentDensityDissipation.call(dragging)).toBeCloseTo(0.06, 5);
+		expect(isLockedGetter.call(dragging)).toBe(false);
+		expect(proto.currentDensityDissipation.call(mockEngine(5, { down: false, pressed: false }, false, 'hybrid'))).toBe(0);
 		// Stir-only and explicit manual lock never inject interaction dissipation.
-		expect(currentDiss.call(mockEngine(12, true, false, 'stir'))).toBe(0);
-		expect(currentDiss.call(mockEngine(12, true, true, 'hybrid'))).toBe(0);
+		expect(proto.currentDensityDissipation.call(mockEngine(5, { down: true, pressed: true }, false, 'stir'))).toBe(0);
+		expect(proto.currentDensityDissipation.call(mockEngine(5, { down: true, pressed: true }, true, 'hybrid'))).toBe(0);
 	});
 
-	it('pins flagship Afterglow presets to stratified giant multi-splats default and procedural marbling/thermal variants', () => {
+	it('pins flagship Afterglow presets to 3.2s exp cooling lock, zero default interaction decay, and adaptive vorticity', () => {
 		expect(AFTERGLOW_CONFIG.initialFill).toBeNull();
 		expect(AFTERGLOW_CONFIG.initialSplatDensity).toBeGreaterThanOrEqual(20);
 		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeGreaterThanOrEqual(2);
 		expect(AFTERGLOW_CONFIG.initialSplatDistribution).toBe('stratified');
 		expect(AFTERGLOW_CONFIG.densityDissipation).toBe(0);
-		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeGreaterThan(0);
-		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeLessThan(0.3);
-		expect(AFTERGLOW_CONFIG.initialDensityDissipationDuration).toBeGreaterThanOrEqual(8);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeGreaterThan(0.2);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeLessThan(0.6);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipationDuration).toBeGreaterThanOrEqual(2.5);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipationDuration).toBeLessThanOrEqual(4.5);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipationCurve).toBe('exp');
-		expect(AFTERGLOW_CONFIG.interactionDensityDissipation).toBeGreaterThan(0);
+		expect(AFTERGLOW_CONFIG.interactionDensityDissipation).toBeNull();
+		expect(AFTERGLOW_CONFIG.vorticityAdaptive).toBe(1);
 		expect(AFTERGLOW_CONFIG.dyeAdvection).toBe('maccormack');
 		expect(AFTERGLOW_CONFIG.pointerMode).toBe('hybrid');
 		expect(AFTERGLOW_CONFIG.ambientDrift).toBe(0);
