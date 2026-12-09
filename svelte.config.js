@@ -23,7 +23,22 @@ const config = {
 			strict: true
 		}),
 		prerender: {
-			entries: ['*', '/afterglow']
+			entries: [
+				'*',
+				'/afterglow',
+				'/llms.txt',
+				'/llms-full.txt',
+				'/SKILL.md',
+				'/docs/components.md',
+				'/docs/configuration.md',
+				'/docs/shapes.md',
+				'/docs/presets.md',
+				'/docs/api.md',
+				'/docs/recipes/splash-cursor.md',
+				'/docs/recipes/fluid-background.md',
+				'/docs/recipes/liquid-glass-buttons.md',
+				'/docs/recipes/image-distortion-reveal.md'
+			]
 		},
 		paths: {
 			base: process.env.BASE_PATH ?? ''

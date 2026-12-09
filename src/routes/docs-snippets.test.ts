@@ -15,6 +15,9 @@ const EXPECTED: Record<string, number> = {
 	'./docs/components/+page.svelte': 16,
 	'./docs/configuration/+page.svelte': 0,
 	'./docs/presets/+page.svelte': 1,
+	'./docs/recipes/fluid-background/+page.svelte': 2,
+	'./docs/recipes/image-distortion-reveal/+page.svelte': 2,
+	'./docs/recipes/liquid-glass-buttons/+page.svelte': 2,
 	'./docs/recipes/splash-cursor/+page.svelte': 2,
 	'./docs/shapes/+page.svelte': 10,
 	'./for-agents/+page.svelte': 0

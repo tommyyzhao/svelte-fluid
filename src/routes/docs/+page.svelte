@@ -1,5 +1,35 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import SeoHead from '../components/SeoHead.svelte';
+	import { breadcrumbGraph, faqNode, techArticleNode } from '../components/seo.js';
+
+	const FAQ_ITEMS = [
+		{
+			question: 'Is svelte-fluid SSR-safe in SvelteKit?',
+			answer:
+				'Yes. All WebGL context creation and animation loops are deferred to onMount, so server-side rendering and static prerendering produce clean HTML without accessing browser globals.'
+		},
+		{
+			question: 'What happens if WebGL is unavailable or disabled?',
+			answer:
+				'Fluid components never throw on missing WebGL. They render a fallback snippet if supplied, else a poster image, else the solid backColor with a visually-hidden message. FluidButton, MetaballButton, and the seven interface primitives fall back to plain styled native HTML controls.'
+		},
+		{
+			question: 'How many fluid canvases can I put on one page?',
+			answer:
+				'The first eight eligible WebGL2 Fluid canvases own dedicated contexts; additional WebGL2 canvases share a single host context and shader cache alongside FluidButton, MetaballButton, and all interface primitives. Add lazy={true} or lazy="once" on long pages to bound live GPU memory.'
+		},
+		{
+			question: 'Can I use the fluid engine without Svelte?',
+			answer:
+				'Yes. Import FluidEngine or MetaballEngine from svelte-fluid/engine — a standalone TypeScript entrypoint with zero runtime dependencies that never loads .svelte files.'
+		},
+		{
+			question: 'When should I use svelte-fluid instead of Three.js or a custom WebGL shader?',
+			answer:
+				'Use svelte-fluid when you want a self-contained, zero-dependency 2D Navier-Stokes fluid solver, container SDF masking, liquid-glass refraction, image distortion, or fluid UI primitives out of the box with Svelte 5 reactivity. Use Three.js or a custom renderer when you need full 3D scene graphs, meshes, or custom lighting pipelines.'
+		}
+	];
 
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
 	const SCRIPT_CLOSE = '</' + 'script>';
@@ -20,10 +50,23 @@
 </div>`;
 </script>
 
-<svelte:head>
-	<title>Getting Started — svelte-fluid</title>
-	<meta name="description" content="Get started with svelte-fluid — WebGL fluid simulation as a Svelte 5 component." />
-</svelte:head>
+<SeoHead
+	title="Getting Started — svelte-fluid"
+	description="Install and use svelte-fluid in Svelte 5 and SvelteKit: interactive WebGL fluid backgrounds, liquid-glass buttons, shaped containers, presets, and FAQ."
+	markdownHref="/llms.txt"
+	jsonLd={[
+		techArticleNode({
+			headline: 'Getting Started with svelte-fluid',
+			description: 'Install and use svelte-fluid in Svelte 5 and SvelteKit.',
+			path: '/docs'
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Docs', path: '/docs' }
+		]),
+		faqNode(FAQ_ITEMS)
+	]}
+/>
 
 <h1>Getting Started</h1>
 
@@ -70,7 +113,7 @@ yarn add svelte-fluid</code></pre>
 &lt;!-- Northern-lights ribbons --&gt;
 &lt;Aurora /&gt;</code></pre>
 
-<p>See all 15 presets on the <a href="{base}/docs/presets">Presets</a> page.</p>
+<p>See all 14 presets on the <a href="{base}/docs/presets">Presets</a> page.</p>
 
 <h2>Customize</h2>
 
@@ -115,6 +158,10 @@ yarn add svelte-fluid</code></pre>
 		<tr>
 			<td><code><a href="{base}/docs/components#fluidbutton">&lt;FluidButton&gt;</a></code></td>
 			<td>Native button or link with a live fluid core behind liquid glass.</td>
+		</tr>
+		<tr>
+			<td><code><a href="{base}/docs/components#metaballbutton">&lt;MetaballButton&gt;</a></code></td>
+			<td>Native button or link backed by a Rayleigh–Lamb capillary metaball droplet.</td>
 		</tr>
 		<tr>
 			<td><code><a href="{base}/docs/components#fluidbackground">&lt;FluidBackground&gt;</a></code></td>
@@ -168,3 +215,19 @@ yarn add svelte-fluid</code></pre>
 </table>
 
 <p>Programmatic control: <a href="{base}/docs/api">API Reference</a>.</p>
+
+<h2>Recipes</h2>
+
+<ul>
+	<li><a href="{base}/docs/recipes/splash-cursor">Splash cursor</a> — full-viewport pointer-following fluid trail (copy-paste or shadcn-svelte)</li>
+	<li><a href="{base}/docs/recipes/fluid-background">Fluid background</a> — page wrapper with DOM exclusions, SVG cutouts, and contrast floor</li>
+	<li><a href="{base}/docs/recipes/liquid-glass-buttons">Liquid glass &amp; metaball buttons</a> — <code>FluidButton</code>, <code>MetaballButton</code>, and dense-toolbar WebGL budgets</li>
+	<li><a href="{base}/docs/recipes/image-distortion-reveal">Image distortion &amp; fluid reveal</a> — pressure/acceleration/velocity warps and wipe covers</li>
+</ul>
+
+<h2>FAQ &amp; trade-offs</h2>
+
+{#each FAQ_ITEMS as item (item.question)}
+	<h3>{item.question}</h3>
+	<p>{item.answer}</p>
+{/each}

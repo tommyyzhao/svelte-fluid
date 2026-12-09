@@ -1,7 +1,7 @@
 {
 	"name": "svelte-fluid",
 	"version": "1.9.0",
-	"description": "WebGL fluid simulation for Svelte 5: interactive backgrounds, splash cursor, text and shape masks, reveals and image distortion. Zero dependencies.",
+	"description": "WebGL Navier-Stokes fluid simulation for Svelte 5: interactive backgrounds, splash cursor, liquid-glass and metaball buttons, text and shape masks, reveals, image distortion, and flow scenes. Zero dependencies.",
 	"license": "MIT",
 	"author": "Tommy Zhao (https://github.com/tommyyzhao)",
 	"repository": {
@@ -19,7 +19,8 @@
 		"package": "svelte-kit sync && svelte-package",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
-		"prepack": "svelte-kit sync && svelte-package && publint && node scripts/check-public-declarations.mjs",
+		"prepack": "bun run sync:agent-files && svelte-kit sync && svelte-package && publint && node scripts/check-public-declarations.mjs",
+		"sync:agent-files": "bun scripts/sync-agent-files.ts",
 		"prepublishOnly": "if [ -n \"$RELEASE_BROWSER_VERIFIED\" ]; then bun run verify:fast; else bun run verify:release; fi",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -41,6 +42,8 @@
 	"files": [
 		"dist",
 		"NOTICE",
+		"llms.txt",
+		"SKILL.md",
 		"!dist/**/*.test.*",
 		"!dist/**/*.spec.*",
 		"!dist/**/__tests__/**",
@@ -70,7 +73,9 @@
 			"types": "./dist/experimental.d.ts",
 			"import": "./dist/experimental.js",
 			"default": "./dist/experimental.js"
-		}
+		},
+		"./llms.txt": "./llms.txt",
+		"./SKILL.md": "./SKILL.md"
 	},
 	"peerDependencies": {
 		"svelte": "^5.0.0"
@@ -105,25 +110,34 @@
 	"keywords": [
 		"svelte",
 		"svelte5",
+		"svelte-5",
 		"sveltekit",
 		"svelte-component",
 		"webgl",
+		"webgl2",
 		"fluid",
 		"fluid-simulation",
+		"webgl-fluid",
 		"navier-stokes",
 		"glsl",
+		"shader",
 		"background",
+		"fluid-background",
+		"interactive-background",
 		"cursor",
 		"splash",
 		"splash-cursor",
+		"liquid-glass",
+		"metaball",
 		"animation",
 		"reveal",
 		"distortion",
 		"image-effects",
 		"creative-coding",
-		"webgl2",
 		"liquid",
 		"fluid-dynamics",
-		"typescript"
+		"zero-dependencies",
+		"typescript",
+		"llms-txt"
 	]
 }

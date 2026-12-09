@@ -28,7 +28,10 @@
 		{ label: 'Container Shapes', href: `${base}/docs/shapes` },
 		{ label: 'Presets', href: `${base}/docs/presets` },
 		{ label: 'API Reference', href: `${base}/docs/api` },
-		{ label: 'Splash cursor', href: `${base}/docs/recipes/splash-cursor` },
+		{ label: 'Recipe: Splash cursor', href: `${base}/docs/recipes/splash-cursor` },
+		{ label: 'Recipe: Fluid background', href: `${base}/docs/recipes/fluid-background` },
+		{ label: 'Recipe: Liquid glass buttons', href: `${base}/docs/recipes/liquid-glass-buttons` },
+		{ label: 'Recipe: Distortion & reveal', href: `${base}/docs/recipes/image-distortion-reveal` },
 		{ label: 'For Agents', href: `${base}/for-agents` }
 	];
 

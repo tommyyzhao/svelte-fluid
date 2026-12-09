@@ -84,14 +84,15 @@ route as part of the same change — not as a follow-up.
 
 | Route | Content |
 |-------|---------|
-| `src/routes/docs/+page.svelte` | Getting Started |
-| `src/routes/docs/components/+page.svelte` | All 14 components (6 fluid, `FluidButton`, and 7 interface primitives) with props and live examples |
+| `src/routes/docs/+page.svelte` | Getting Started, recipes index, FAQ & trade-offs |
+| `src/routes/docs/components/+page.svelte` | All 15 components (6 fluid, `FluidButton`, `MetaballButton`, and 7 interface primitives) with props and live examples |
 | `src/routes/docs/configuration/+page.svelte` | Full FluidConfig prop reference (90+ props) |
 | `src/routes/docs/shapes/+page.svelte` | ContainerShape variants and fields |
-| `src/routes/docs/presets/+page.svelte` | All 15 presets (registry-driven tables via `PresetReference`) |
+| `src/routes/docs/presets/+page.svelte` | All 14 public presets (registry-driven tables via `PresetReference`; `Afterglow` unlisted) |
 | `src/routes/docs/api/+page.svelte` | FluidHandle imperative API, RGB, PresetSplat |
-| `src/routes/for-agents/+page.svelte` | "For Agents" hub linking the generated agent docs |
-| `src/routes/agent-docs.ts` | Generates `/llms.txt`, `/llms-full.txt`, `/SKILL.md` from the preset registry |
+| `src/routes/docs/recipes/*/+page.svelte` | Factual Svelte 5 task recipes (splash cursor, fluid background, liquid glass buttons, image distortion & reveal) |
+| `src/routes/for-agents/+page.svelte` | "For Agents" hub linking `/llms.txt`, compact `/SKILL.md`, per-route `/docs/*.md` mirrors, and `/llms-full.txt` |
+| `src/routes/agent-docs.ts` | Generates `/llms.txt`, `/SKILL.md` (<= 18 KB), `/llms-full.txt`, and `/docs/*.md` mirrors; synced to root `llms.txt`, `SKILL.md`, and `skills/svelte-fluid/SKILL.md` via `bun run sync:agent-files` |
 
 ## Further reading
 

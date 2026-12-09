@@ -15,15 +15,6 @@
 <svelte:head>
 	<link rel="canonical" href={canonicalUrl} />
 	<meta property="og:url" content={canonicalUrl} />
-	<!-- name="description" is per page (SvelteKit does not dedupe head tags, so a layout copy would double up). -->
-	<meta
-		property="og:description"
-		content="WebGL Navier-Stokes fluid simulation for Svelte 5: presets, liquid-glass buttons, shaped containers, flow scenes, reveals and distortion."
-	/>
-	<meta
-		name="twitter:description"
-		content="WebGL Navier-Stokes fluid simulation for Svelte 5: presets, liquid-glass buttons, shaped containers, flow scenes, reveals and distortion."
-	/>
 </svelte:head>
 
 {@render children?.()}

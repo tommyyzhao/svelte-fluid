@@ -1,21 +1,33 @@
 /*
  * svelte-fluid — public library entry
+ *
+ * WebGL Navier–Stokes fluid simulation components, liquid-glass and metaball
+ * buttons, interface primitives, presets, and framework-agnostic engines.
+ * Agent skill & docs: `node_modules/svelte-fluid/SKILL.md` or https://svelte-fluid.dev/llms.txt
  */
 
+/** Core Svelte 5 fluid simulation canvas. Accepts all `FluidConfig` props and forwards `<canvas>` attributes. */
 export { default as Fluid } from './Fluid.svelte';
 
+/** Fixed full-viewport fluid layer behind slotted page content with live DOM exclusion zones (`exclude`, `data-fluid-exclude-path`). */
 export { default as FluidBackground } from './FluidBackground.svelte';
 
+/** Fluid-driven opacity mask that wipes away a solid or image cover to reveal decorative slotted content underneath. */
 export { default as FluidReveal } from './FluidReveal.svelte';
 
+/** Fluid-driven image warping (`pressure`, `acceleration`, or `velocity` fields). Pass `src`, `posterAlt`, and explicit size or CSS parent height. */
 export { default as FluidDistortion } from './FluidDistortion.svelte';
 
+/** Physics-level dye sticking to text or SVG path masks (`text` or `d`). */
 export { default as FluidStick } from './FluidStick.svelte';
 
+/** Fluid confined inside text letterforms with automatic aspect ratio and contrast halo. */
 export { default as FluidText } from './FluidText.svelte';
 
+/** Native `<button>` or `<a href>` with a live fluid core behind Snell-refracting liquid glass on the shared host context. */
 export { default as FluidButton } from './FluidButton.svelte';
 
+/** Native `<button>` or `<a href>` backed by a Rayleigh–Lamb capillary metaball droplet (`glass`, `mercury`, `gel`, `fluid`) on the shared host context. */
 export { default as MetaballButton } from './MetaballButton.svelte';
 
 // Interface primitives on the shared WebGL2 host. Without

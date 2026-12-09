@@ -1,16 +1,31 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import PresetReference from '../../components/PresetReference.svelte';
+	import SeoHead from '../../components/SeoHead.svelte';
+	import { breadcrumbGraph, techArticleNode } from '../../components/seo.js';
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
 	const SCRIPT_CLOSE = '</' + 'script>';
 	const LB = '{';
 	const RB = '}';
 </script>
 
-<svelte:head>
-	<title>Presets — svelte-fluid</title>
-	<meta name="description" content="The fifteen svelte-fluid presets: fixed-config Fluid wrappers, with their full configs." />
-</svelte:head>
+<SeoHead
+	title="Presets — svelte-fluid"
+	description="The fourteen svelte-fluid presets: zero-config Fluid wrappers for dye, shaped containers, and flow scenes, with their full forkable configs."
+	markdownHref="/docs/presets.md"
+	jsonLd={[
+		techArticleNode({
+			headline: 'Presets — svelte-fluid',
+			description: 'Fourteen zero-config svelte-fluid preset components and their full Fluid configs.',
+			path: '/docs/presets'
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Docs', path: '/docs' },
+			{ name: 'Presets', path: '/docs/presets' }
+		])
+	]}
+/>
 
 <h1>Presets</h1>
 <p>
@@ -27,7 +42,8 @@
 <p>
 	All presets accept <code>width</code>, <code>height</code>, <code>class</code>,
 	<code>style</code>, <code>seed</code>, <code>lazy</code>, <code>maxPixelRatio</code>,
-	<code>maxFps</code>, <code>splatOnHover</code>, <code>aria-label</code> and <code>backColor</code>.
+	<code>maxFps</code>, <code>splatOnHover</code>, <code>aria-label</code>, <code>backColor</code> and
+	<code>transparent</code> (shaped vessels automatically clip <code>backColor</code> to the interior when transparent).
 	Presets enable <code>splatOnHover</code> by default; pass <code>splatOnHover={LB}false{RB}</code>
 	to disable pointer-driven splats. Flow-scene presets also expose <code>pointerInput</code>.
 </p>
@@ -35,22 +51,6 @@
 <p>
 	Select <strong>Show code</strong> on any preset for the full <code>&lt;Fluid&gt;</code> config.
 </p>
-
-<hr />
-
-<h2 id="afterglow">Afterglow</h2>
-
-<p>
-	Opens in a luminous, homogeneous incandescent fill, cools gently across the filmic shoulder into a
-	rich tapestry, then locks decay to zero. Moving the cursor stirs and accelerates the locked fluid
-	without spawning new splats or decaying further, kept sharp by 2nd-order MacCormack dye advection.
-	Accepts optional <code>variant="marbling" | "thermal"</code>, <code>pointerMode</code>, and
-	<code>ambientDrift</code> props.
-</p>
-
-<p><strong>Container shape:</strong> none (full canvas).</p>
-
-<PresetReference id="Afterglow" />
 
 <hr />
 

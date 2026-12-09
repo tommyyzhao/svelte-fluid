@@ -12,6 +12,7 @@
 		type ToneMapping
 	} from '$lib/index.js';
 	import { AFTERGLOW_CONFIG, AFTERGLOW_THERMAL_CONFIG } from '$lib/presets/registry.js';
+	import SeoHead from '../components/SeoHead.svelte';
 
 	type LookId = 'marbling' | 'thermal' | 'aurora' | 'obsidian';
 	type StageMode = 'background' | 'card';
@@ -211,11 +212,11 @@
 	});
 </script>
 
-<svelte:head>
-	<title>Afterglow — svelte-fluid</title>
-	<meta name="robots" content="noindex, nofollow" />
-	<meta name="description" content="Interactive preview for the Afterglow preset and fluid lock-in controls." />
-</svelte:head>
+<SeoHead
+	title="Afterglow — svelte-fluid"
+	description="Unlisted interactive preview for the Afterglow preset and fluid lock-in controls."
+	noindex
+/>
 
 <div class="preview-root">
 	{#if stageMode === 'background'}

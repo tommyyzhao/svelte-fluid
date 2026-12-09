@@ -1,4 +1,3 @@
-[![CI](https://github.com/tommyyzhao/svelte-fluid/actions/workflows/ci.yml/badge.svg)](https://github.com/tommyyzhao/svelte-fluid/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/svelte-fluid)](https://www.npmjs.com/package/svelte-fluid)
 [![npm downloads](https://img.shields.io/npm/dm/svelte-fluid)](https://www.npmjs.com/package/svelte-fluid)
 [![install size](https://packagephobia.com/badge?p=svelte-fluid)](https://packagephobia.com/result?p=svelte-fluid)
@@ -6,15 +5,17 @@
 
 # svelte-fluid
 
-WebGL fluid simulation for Svelte 5: backgrounds, splash cursors, text and shape masks, reveals and image distortion. No runtime dependencies.
+WebGL Navier–Stokes fluid simulation for Svelte 5: interactive backgrounds, splash cursors, liquid-glass and metaball buttons, text and shape masks, reveals, image distortion, and flow scenes. Zero runtime dependencies.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/tommyyzhao/svelte-fluid/main/static/hero.webp" alt="svelte-fluid showcase: full-bleed TeslaValve fluid simulation on a warm paper-glass canvas with FluidText wordmark and Liquid Glass FluidButton controls" width="720" />
 </p>
 
 <p align="center">
-  <strong><a href="https://svelte-fluid.dev/">Live demo</a></strong> · <strong><a href="https://svelte-fluid.dev/docs">Docs</a></strong> · <strong><a href="https://www.npmjs.com/package/svelte-fluid">npm</a></strong>
+  <strong><a href="https://svelte-fluid.dev/">Live demo</a></strong> · <strong><a href="https://svelte-fluid.dev/docs">Docs</a></strong> · <strong><a href="https://svelte-fluid.dev/playground">Playground</a></strong> · <strong><a href="https://svelte-fluid.dev/for-agents">For Agents</a></strong> · <strong><a href="https://www.npmjs.com/package/svelte-fluid">npm</a></strong>
 </p>
+
+> **Using an AI coding agent?** Read `node_modules/svelte-fluid/SKILL.md` (bundled in the package), install the skill with `npx skills add tommyyzhao/svelte-fluid`, or fetch [`https://svelte-fluid.dev/llms.txt`](https://svelte-fluid.dev/llms.txt) / [`https://svelte-fluid.dev/SKILL.md`](https://svelte-fluid.dev/SKILL.md).
 
 ### Why svelte-fluid?
 
@@ -146,10 +147,10 @@ through standard WebGL2/WebGL1 feature detection and graceful fallbacks.
 
 ## Components
 
-Six fluid components (`Fluid`, `FluidBackground`, `FluidReveal`, `FluidDistortion`,
-`FluidStick`, `FluidText`; see [Props](#props)), `<FluidButton />` for liquid-glass
-buttons, and seven interface primitives.
-The primitives are real native elements (button, radio group, file input,
+Fifteen components: six fluid components (`Fluid`, `FluidBackground`, `FluidReveal`, `FluidDistortion`,
+`FluidStick`, `FluidText`; see [Props](#props)), two liquid-glass / capillary button components
+(`<FluidButton />` and `<MetaballButton />`), and seven interface primitives.
+The buttons and primitives are real native elements (button, link, radio group, file input,
 switch, `div`, heading text) with a decorative WebGL2 surface. They share one WebGL2 context
 per page, so they do not hit the browser's context cap. Without WebGL2 each
 falls back to a plain, fully styled native control. All honour
@@ -159,8 +160,9 @@ Full props, live examples and contrast notes: [docs/components](https://svelte-f
 | Component | Job | Minimal example |
 | --- | --- | --- |
 | `FluidButton` | Native button or link with live fluid + Liquid Glass bezel refraction | `<FluidButton variant="primary" onclick={save}>Save</FluidButton>` |
+| `MetaballButton` | Native button or link backed by a Rayleigh–Lamb capillary metaball droplet | `<MetaballButton look="glass" material="water" cursorMode="attract" pinchOff>Droplet</MetaballButton>` |
 | `InkPaper` | Paper that takes watercolour from strokes | `<InkPaper style="height: 240px"><h3>Notes</h3></InkPaper>` |
-| `LiquidButton` | Legacy button with a lit height-field surface (prefer `FluidButton`) | `<LiquidButton onclick={save}>Save</LiquidButton>` |
+| `LiquidButton` | Deprecated legacy button with a lit height-field surface (prefer `FluidButton`) | `<LiquidButton onclick={save}>Save</LiquidButton>` |
 | `LiquidSegmented` | Single-choice radio group on a liquid lens; `onchange(value)` fires on selection | `<LiquidSegmented name="r" legend="Range" options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]} bind:value />` |
 | `LiquidDropZone` | File picker and drop target | `<LiquidDropZone accept="image/*" onfiles={(files) => upload(files)} />` |
 | `LiquidCaustics` | Caustic light over live content | `<LiquidCaustics tone="dark"><p>Content</p></LiquidCaustics>` |
@@ -169,21 +171,21 @@ Full props, live examples and contrast notes: [docs/components](https://svelte-f
 
 ```svelte
 <script>
-  import { LiquidButton, LiquidToggle, EnamelText } from 'svelte-fluid';
+  import { FluidButton, MetaballButton, LiquidToggle, EnamelText } from 'svelte-fluid';
   let on = $state(false);
 </script>
 
-<LiquidButton onclick={() => console.log('saved')}>Save</LiquidButton>
+<FluidButton variant="primary" onclick={() => console.log('saved')}>Save</FluidButton>
+<MetaballButton look="glass" material="water" cursorMode="attract" pinchOff>Droplet</MetaballButton>
 <LiquidToggle bind:checked={on}>Notifications</LiquidToggle>
 <h2><EnamelText text="Harbour" /></h2>
 ```
 
 ## Props
 
-All props are optional. CamelCase wraps the original SCREAMING_CASE
-config from the upstream project. This table is a curated subset of the
-97 config fields; see [`/docs/configuration`](https://svelte-fluid.dev/docs/configuration)
-for the full reference. Wrapper props such as `distortionPower`, `distortionField`,
+All props are optional. This table is a curated subset of the full
+`FluidConfig` reference; see [`/docs/configuration`](https://svelte-fluid.dev/docs/configuration)
+for every field. Wrapper props such as `distortionPower`, `distortionField`,
 `revealSensitivity`, `revealCoverImageUrl` and `stickyStrength` are documented on
 [`/docs/components`](https://svelte-fluid.dev/docs/components).
 Older wrapper prop names still work as `@deprecated` aliases and are removed in 2.0.
@@ -216,6 +218,7 @@ Older wrapper prop names still work as `@deprecated` aliases and are removed in 
 | `paused` | `boolean` | `false` | hot |
 | `backColor` | `{r,g,b}` | `{0,0,0}` | 0–255 RGB; hot |
 | `transparent` | `boolean` | `false` | hot |
+| `clipBackColor` | `boolean` | `false` | hot; with `transparent` + `containerShape`, keeps `backColor` strictly inside the container mask while the exterior stays transparent |
 | `minContrast` | `number` | `0` | WCAG contrast floor vs `contrastColor`; hot (on/off recompiles shader) |
 | `contrastColor` | `{r,g,b} \| null` | `null` | 0–255 reference colour; no reference, no correction; hot |
 | `bloom` | `boolean` | `true` | recompiles shader |
@@ -293,8 +296,9 @@ Fourteen preset components:
 ```
 
 Each preset forwards a small common set of props: `width`, `height`,
-`class`, `style`, `seed`, `lazy`, `maxPixelRatio`, `maxFps`, `splatOnHover`, `aria-label`, and
-`backColor`. Flow-scene presets also expose `pointerInput`, and some shape
+`class`, `style`, `seed`, `lazy`, `maxPixelRatio`, `maxFps`, `splatOnHover`, `aria-label`,
+`backColor`, and `transparent` (shaped vessels automatically clip `backColor` to the interior
+when transparent). Flow-scene presets also expose `pointerInput`, and some shape
 presets expose small shape-specific knobs such as corner radii. The main
 physics recipe is intentionally fixed. They all re-expose the imperative
 `handle` so you can still call `splat()` / `randomSplats()` from outside via

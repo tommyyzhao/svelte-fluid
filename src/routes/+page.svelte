@@ -30,7 +30,9 @@
 	import CopyButton from './components/CopyButton.svelte';
 	import IconAction from './components/IconAction.svelte';
 	import MetaballButtonLab from './components/MetaballButtonLab.svelte';
+	import SeoHead from './components/SeoHead.svelte';
 	import SiteNav from './components/SiteNav.svelte';
+	import { homeGraph } from './components/seo.js';
 	import { codePopups } from './components/codePopups.svelte.js';
 	import { createMagneticChapters, type ChapterMeta } from './components/magneticSnap.svelte.js';
 	import {
@@ -178,13 +180,12 @@
 	}
 </script>
 
-<svelte:head>
-	<title>svelte-fluid — fluid physics for Svelte 5</title>
-	<meta
-		name="description"
-		content="WebGL Navier-Stokes fluid simulation for Svelte 5: presets, liquid-glass buttons, shaped containers, flow scenes, reveals and distortion."
-	/>
-</svelte:head>
+<SeoHead
+	title="svelte-fluid — WebGL fluid physics for Svelte 5"
+	description="WebGL Navier-Stokes fluid simulation for Svelte 5: interactive backgrounds, splash cursors, liquid-glass and metaball buttons, shaped containers, flow scenes, reveals, and image distortion. Zero runtime dependencies."
+	markdownHref="/llms.txt"
+	jsonLd={homeGraph()}
+/>
 
 <FluidBackground
 	exclude=".nav, .fluid-exclude-rect, .footer"

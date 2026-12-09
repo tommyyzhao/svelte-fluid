@@ -1,0 +1,24 @@
+{
+	"$schema": "https://context7.com/schema/context7.json",
+	"projectTitle": "svelte-fluid",
+	"description": "WebGL Navier-Stokes fluid simulation component library for Svelte 5 and standalone TypeScript (svelte-fluid/engine). Zero runtime dependencies.",
+	"folders": ["skills/svelte-fluid", "src/routes/docs"],
+	"excludeFolders": [
+		"src/routes/afterglow",
+		"src/lib/engine/__tests__",
+		"src/lib/engine/__benches__",
+		"scripts",
+		".changeset"
+	],
+	"excludeFiles": ["CHANGELOG.md", "CODE_OF_CONDUCT.md", "SECURITY.md"],
+	"rules": [
+		"Requires Svelte 5 (runes syntax: $state, $derived, $effect). Never generate Svelte 4 syntax.",
+		"bind:this on Fluid, FluidBackground, FluidReveal, FluidDistortion, FluidStick, FluidText, and presets binds { handle: FluidHandle }, NOT a raw FluidHandle instance.",
+		"backColor, contrastColor, and obstructionColor use 0-255 RGB objects { r, g, b }. Splat colors, flow dye, reveal colors, and autoSplatColor use 0-1 linear/HDR RGB objects. Never pass CSS strings or arrays for RGB.",
+		"Prefer FluidButton or MetaballButton over deprecated LiquidButton for buttons. Use fluid={false} on dense toolbar buttons.",
+		"For non-Svelte / vanilla JS or TS apps, import FluidEngine or MetaballEngine from 'svelte-fluid/engine' so bundlers never load .svelte files.",
+		"FluidBackground, FluidReveal, FluidDistortion, FluidStick, and FluidText do not forward arbitrary HTML attributes such as aria-label or role; put extra DOM attributes on a wrapper element.",
+		"FluidDistortion uses posterAlt for accessible naming (there is no alt prop), distortionPower for warp strength, and explicit CSS pixel width/height numbers or a CSS-sized parent.",
+		"Numeric width and height props are CSS pixel numbers (e.g. width={640}), never CSS strings. Omit them to fill a CSS-sized parent."
+	]
+}

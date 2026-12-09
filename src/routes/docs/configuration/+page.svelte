@@ -1,11 +1,26 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import SeoHead from '../../components/SeoHead.svelte';
+	import { breadcrumbGraph, techArticleNode } from '../../components/seo.js';
 </script>
 
-<svelte:head>
-	<title>Configuration — svelte-fluid</title>
-	<meta name="description" content="Complete prop reference for the FluidConfig interface in svelte-fluid." />
-</svelte:head>
+<SeoHead
+	title="Configuration — svelte-fluid"
+	description="Complete prop reference for the FluidConfig interface in svelte-fluid: simulation, shading, bloom, sunrays, glass optics, reveal, distortion, and flow fields."
+	markdownHref="/docs/configuration.md"
+	jsonLd={[
+		techArticleNode({
+			headline: 'Configuration — svelte-fluid',
+			description: 'Complete prop reference for the FluidConfig interface in svelte-fluid.',
+			path: '/docs/configuration'
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Docs', path: '/docs' },
+			{ name: 'Configuration', path: '/docs/configuration' }
+		])
+	]}
+/>
 
 <h1>Configuration</h1>
 <p class="subtitle">

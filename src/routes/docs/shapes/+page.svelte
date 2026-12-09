@@ -1,14 +1,29 @@
 <script lang="ts">
+	import SeoHead from '../../components/SeoHead.svelte';
+	import { breadcrumbGraph, techArticleNode } from '../../components/seo.js';
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
 	const SCRIPT_CLOSE = '</' + 'script>';
 	const LB = '{';
 	const RB = '}';
 </script>
 
-<svelte:head>
-	<title>Container Shapes — svelte-fluid</title>
-	<meta name="description" content="svelte-fluid container shapes: circle, frame, rounded rect, annulus, SVG path, plus interior obstructions." />
-</svelte:head>
+<SeoHead
+	title="Container Shapes — svelte-fluid"
+	description="svelte-fluid container shapes: circle, frame, rounded rect, annulus, SVG path, plus interior obstructions and glass refraction."
+	markdownHref="/docs/shapes.md"
+	jsonLd={[
+		techArticleNode({
+			headline: 'Container Shapes — svelte-fluid',
+			description: 'svelte-fluid container shapes: circle, frame, rounded rect, annulus, SVG path, and interior obstructions.',
+			path: '/docs/shapes'
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Docs', path: '/docs' },
+			{ name: 'Container Shapes', path: '/docs/shapes' }
+		])
+	]}
+/>
 
 <h1>Container Shapes</h1>
 <p>

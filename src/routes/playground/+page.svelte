@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Playground from '../components/Playground.svelte';
 	import SiteNav from '../components/SiteNav.svelte';
+	import SeoHead from '../components/SeoHead.svelte';
+	import { SITE_URL, breadcrumbGraph } from '../components/seo.js';
 	import {
 		DEFAULT_THEME_ID,
 		THEME_STORAGE_KEY,
@@ -61,13 +63,25 @@
 	const stickyAutoAnimate = $derived(!reducedMotion);
 </script>
 
-<svelte:head>
-	<title>Playground — svelte-fluid</title>
-	<meta
-		name="description"
-		content="Interactive WebGL fluid simulation playground for Svelte 5: tune Navier-Stokes physics, flow scenes, reveal, sticky text, distortion, and metaball buttons."
-	/>
-</svelte:head>
+<SeoHead
+	title="Playground — svelte-fluid"
+	description="Interactive WebGL fluid simulation playground for Svelte 5: tune Navier-Stokes physics, flow scenes, reveal, sticky text, distortion, and metaball buttons."
+	markdownHref="/SKILL.md"
+	jsonLd={[
+		{
+			'@type': 'WebApplication',
+			name: 'svelte-fluid Playground',
+			url: `${SITE_URL}/playground`,
+			applicationCategory: 'DeveloperApplication',
+			operatingSystem: 'Any',
+			browserRequirements: 'WebGL2 or WebGL1 with half-float textures'
+		},
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Playground', path: '/playground' }
+		])
+	]}
+/>
 
 <div class="pg-shell" style={themeStyle(theme)}>
 	<main class="pg-page">

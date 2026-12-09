@@ -2,6 +2,8 @@
 	import { base } from '$app/paths';
 	import { FluidButton } from '$lib/index.js';
 	import SplashCursor from '../../../../../registry/splash-cursor/SplashCursor.svelte';
+	import SeoHead from '../../../components/SeoHead.svelte';
+	import { breadcrumbGraph, howToNode } from '../../../components/seo.js';
 
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
 	const SCRIPT_CLOSE = '</' + 'script>';
@@ -31,13 +33,27 @@ ${SCRIPT_CLOSE}
 <SplashCursor />`;
 </script>
 
-<svelte:head>
-	<title>Splash cursor for Svelte — svelte-fluid</title>
-	<meta
-		name="description"
-		content="A full-viewport, transparent, pointer-following fluid splash cursor for Svelte 5 and SvelteKit on WebGL. Copy-paste snippet or shadcn-svelte install."
-	/>
-</svelte:head>
+<SeoHead
+	title="Splash cursor for Svelte 5 — svelte-fluid"
+	description="A full-viewport, transparent, pointer-following fluid splash cursor for Svelte 5 and SvelteKit on WebGL. Copy-paste snippet or shadcn-svelte install."
+	markdownHref="/docs/recipes/splash-cursor.md"
+	jsonLd={[
+		howToNode({
+			name: 'Add a WebGL fluid splash cursor in Svelte 5',
+			description: 'Add a full-viewport, transparent, pointer-following fluid splash cursor to Svelte 5 or SvelteKit using svelte-fluid.',
+			path: '/docs/recipes/splash-cursor',
+			steps: [
+				{ name: 'Install svelte-fluid or add via shadcn-svelte', text: 'Run npx shadcn-svelte@latest add https://svelte-fluid.dev/r/splash-cursor.json or npm install svelte-fluid.' },
+				{ name: 'Mount SplashCursor once in your root layout', text: 'Render <SplashCursor /> or a fixed pointer-events:none wrapper around <Fluid transparent pointerTarget="window" splatOnHover />.' }
+			]
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Docs', path: '/docs' },
+			{ name: 'Splash cursor', path: '/docs/recipes/splash-cursor' }
+		])
+	]}
+/>
 
 {#if demo}<SplashCursor />{/if}
 

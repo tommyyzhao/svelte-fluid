@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import { FluidButton, MetaballButton, LiquidToggle, LiquidButton, LiquidCaustics, LiquidDropZone, LiquidSegmented, InkPaper, EnamelText } from '$lib/index.js';
+	import SeoHead from '../../components/SeoHead.svelte';
+	import { breadcrumbGraph, techArticleNode } from '../../components/seo.js';
 
 	let segmented = $state('week');
 	let toggleOn = $state(false);
@@ -121,16 +123,30 @@ ${SCRIPT_CLOSE}
 </style>`;
 </script>
 
-<svelte:head>
-	<title>Components — svelte-fluid</title>
-	<meta name="description" content="All fourteen svelte-fluid components — Fluid, FluidButton, FluidBackground, FluidReveal, FluidDistortion, FluidStick, FluidText plus InkPaper, LiquidButton, LiquidSegmented, LiquidDropZone, LiquidCaustics, LiquidToggle and EnamelText." />
-</svelte:head>
+<SeoHead
+	title="Components — svelte-fluid"
+	description="All fifteen svelte-fluid components — Fluid, FluidButton, MetaballButton, FluidBackground, FluidReveal, FluidDistortion, FluidStick, FluidText plus InkPaper, LiquidButton, LiquidSegmented, LiquidDropZone, LiquidCaustics, LiquidToggle and EnamelText."
+	markdownHref="/docs/components.md"
+	jsonLd={[
+		techArticleNode({
+			headline: 'Components — svelte-fluid',
+			description: 'All fifteen Svelte 5 fluid components, liquid-glass and metaball buttons, and interface primitives.',
+			path: '/docs/components'
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Docs', path: '/docs' },
+			{ name: 'Components', path: '/docs/components' }
+		])
+	]}
+/>
 
 <h1>Components</h1>
-<p class="subtitle">Fourteen components. Seven wrap the fluid engine; seven are interface primitives on a shared WebGL2 context.</p>
+<p class="subtitle">Fifteen components. Six wrap the fluid engine; two are liquid-glass and capillary buttons; seven are interface primitives on a shared WebGL2 context.</p>
 
 <ul class="component-index">
-	<li>Fluid: <a href="#fluid">Fluid</a>, <a href="#fluidbutton">FluidButton</a>, <a href="#fluidbackground">FluidBackground</a>, <a href="#fluidreveal">FluidReveal</a>, <a href="#fluiddistortion">FluidDistortion</a>, <a href="#fluidstick">FluidStick</a>, <a href="#fluidtext">FluidText</a></li>
+	<li>Fluid: <a href="#fluid">Fluid</a>, <a href="#fluidbackground">FluidBackground</a>, <a href="#fluidreveal">FluidReveal</a>, <a href="#fluiddistortion">FluidDistortion</a>, <a href="#fluidstick">FluidStick</a>, <a href="#fluidtext">FluidText</a></li>
+	<li>Liquid Glass &amp; Metaball buttons: <a href="#fluidbutton">FluidButton</a>, <a href="#metaballbutton">MetaballButton</a></li>
 	<li>Interface primitives: <a href="#inkpaper">InkPaper</a>, <a href="#liquidbutton">LiquidButton</a>, <a href="#liquidsegmented">LiquidSegmented</a>, <a href="#liquiddropzone">LiquidDropZone</a>, <a href="#liquidcaustics">LiquidCaustics</a>, <a href="#liquidtoggle">LiquidToggle</a>, <a href="#enameltext">EnamelText</a></li>
 </ul>
 

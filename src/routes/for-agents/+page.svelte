@@ -1,12 +1,14 @@
 <!--
-  "For Agents" hub — links the machine-readable agent docs prerendered from
-  the registry (/llms.txt, /llms-full.txt, /SKILL.md). Styled with the unified
-  Paper Glass palette and shared SiteNav.
+  "For Agents" hub — links the three-tier machine-readable agent docs
+  (/llms.txt, /SKILL.md, per-route /docs/*.md mirrors, /llms-full.txt) and
+  local package/skill install paths.
 -->
 <script lang="ts">
 	import { base } from '$app/paths';
 	import SiteNav from '../components/SiteNav.svelte';
 	import CopyButton from '../components/CopyButton.svelte';
+	import SeoHead from '../components/SeoHead.svelte';
+	import { breadcrumbGraph, techArticleNode } from '../components/seo.js';
 	import {
 		DEFAULT_THEME_ID,
 		THEME_STORAGE_KEY,
@@ -46,34 +48,57 @@
 		};
 	});
 
+	const skillInstallCmd = 'npx skills add tommyyzhao/svelte-fluid';
 	const curlCmd = 'curl -s https://svelte-fluid.dev/SKILL.md';
 
 	const resources = [
 		{
 			href: `${base}/llms.txt`,
 			name: 'llms.txt',
-			desc: 'Index (llmstxt.org convention): summary, doc links, components and presets.'
+			desc: 'Index (llmstxt.org): task-to-component routing table, Markdown mirror links, all 15 components and 14 presets.'
 		},
 		{
 			href: `${base}/SKILL.md`,
 			name: 'SKILL.md',
-			desc: 'Engine model, every component and config prop, imperative API, presets and gotchas.'
+			desc: 'Compact Agent Skill (<= 18 KB with YAML frontmatter): engine mental model, Svelte 5 recipes, gotchas and topic links. Also ships inside node_modules/svelte-fluid/SKILL.md.'
 		},
 		{
 			href: `${base}/llms-full.txt`,
 			name: 'llms-full.txt',
-			desc: 'SKILL.md plus the full <Fluid> recipe for all 15 presets.'
+			desc: 'Single-file exhaustive reference for RAG indexers: every prop table, structured type, flow physics note and forkable preset recipe.'
 		}
+	];
+
+	const mirrors = [
+		{ href: `${base}/docs/components.md`, name: '/docs/components.md', desc: 'All 15 components, own props and accessibility limits' },
+		{ href: `${base}/docs/configuration.md`, name: '/docs/configuration.md', desc: 'Complete FluidConfig prop table (90+ props)' },
+		{ href: `${base}/docs/shapes.md`, name: '/docs/shapes.md', desc: 'ContainerShape, Obstruction and StickyMask' },
+		{ href: `${base}/docs/presets.md`, name: '/docs/presets.md', desc: 'All 14 presets with forkable <Fluid> recipes' },
+		{ href: `${base}/docs/api.md`, name: '/docs/api.md', desc: 'FluidHandle, FluidEngine, FlowConfig and structured types' },
+		{ href: `${base}/docs/recipes/splash-cursor.md`, name: '/docs/recipes/splash-cursor.md', desc: 'Splash cursor overlay recipe' },
+		{ href: `${base}/docs/recipes/fluid-background.md`, name: '/docs/recipes/fluid-background.md', desc: 'Interactive page background with DOM exclusions' },
+		{ href: `${base}/docs/recipes/liquid-glass-buttons.md`, name: '/docs/recipes/liquid-glass-buttons.md', desc: 'FluidButton and MetaballButton patterns' },
+		{ href: `${base}/docs/recipes/image-distortion-reveal.md`, name: '/docs/recipes/image-distortion-reveal.md', desc: 'FluidDistortion fields and FluidReveal covers' }
 	];
 </script>
 
-<svelte:head>
-	<title>For Agents — svelte-fluid</title>
-	<meta
-		name="description"
-		content="Machine-readable docs for AI coding agents: llms.txt, llms-full.txt, and a SKILL.md that teaches the svelte-fluid API and engine model."
-	/>
-</svelte:head>
+<SeoHead
+	title="For Agents — svelte-fluid"
+	description="Machine-readable docs for AI coding agents: llms.txt, compact SKILL.md, per-route Markdown mirrors, bundled package skill, and llms-full.txt."
+	markdownHref="/llms.txt"
+	jsonLd={[
+		techArticleNode({
+			headline: 'For Agents — svelte-fluid',
+			description:
+				'Machine-readable docs for AI coding agents: llms.txt, compact SKILL.md, per-route Markdown mirrors, and llms-full.txt.',
+			path: '/for-agents'
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'For Agents', path: '/for-agents' }
+		])
+	]}
+/>
 
 <div class="agent-shell" style={themeStyle(theme)}>
 	<div class="nav-wrap">
@@ -82,9 +107,10 @@
 
 	<main class="agent-page">
 		<h1>For Agents</h1>
-		<p class="subtitle">Plain-text documentation for AI coding agents.</p>
-
-		
+		<p class="subtitle">
+			Plain-text documentation for AI coding agents. Every HTML docs page also advertises its Markdown twin via
+			<code>&lt;link rel="alternate" type="text/markdown"&gt;</code>.
+		</p>
 
 		<div class="agent-resources">
 			{#each resources as r (r.name)}
@@ -95,11 +121,33 @@
 			{/each}
 		</div>
 
-		<h2>Fetch</h2>
+		<h2>Install Agent Skill</h2>
+		<p>
+			Installs <code>skills/svelte-fluid/SKILL.md</code> into your coding agent. When <code>svelte-fluid</code> is
+			already installed, agents can also read <code>node_modules/svelte-fluid/SKILL.md</code> and
+			<code>node_modules/svelte-fluid/llms.txt</code> directly with no network fetch.
+		</p>
+		<div class="curl-box">
+			<pre><code>{skillInstallCmd}</code></pre>
+			<CopyButton text={skillInstallCmd} label="Copy skills install command" />
+		</div>
+
+		<h2>Fetch over HTTP</h2>
 		<div class="curl-box">
 			<pre><code>{curlCmd}</code></pre>
 			<CopyButton text={curlCmd} label="Copy curl command" />
 		</div>
+
+		<h2>Per-topic Markdown mirrors</h2>
+		<p>Fetch a single topic instead of loading the entire reference into context.</p>
+		<ul class="mirror-list">
+			{#each mirrors as m (m.name)}
+				<li>
+					<a href={m.href}><code>{m.name}</code></a>
+					<span>— {m.desc}</span>
+				</li>
+			{/each}
+		</ul>
 	</main>
 </div>
 
@@ -205,5 +253,24 @@
 		margin: 0;
 		padding: 4px 0;
 		overflow-x: auto;
+	}
+	.mirror-list {
+		list-style: none;
+		padding: 0;
+		margin: 0.8rem 0 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.mirror-list li {
+		font-size: 0.9rem;
+		color: var(--ink-soft);
+	}
+	.mirror-list a {
+		color: var(--accent);
+		text-decoration: none;
+	}
+	.mirror-list a:hover {
+		text-decoration: underline;
 	}
 </style>

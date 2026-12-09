@@ -1,15 +1,30 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import SeoHead from '../../components/SeoHead.svelte';
+	import { breadcrumbGraph, techArticleNode } from '../../components/seo.js';
 	const SCRIPT_OPEN = '<' + 'script lang="ts">';
 	const SCRIPT_CLOSE = '</' + 'script>';
 	const LB = '{';
 	const RB = '}';
 </script>
 
-<svelte:head>
-	<title>API Reference — svelte-fluid</title>
-	<meta name="description" content="svelte-fluid FluidHandle, types, FlowConfig, FluidEngine and experimental entry reference." />
-</svelte:head>
+<SeoHead
+	title="API Reference — svelte-fluid"
+	description="svelte-fluid FluidHandle, TypeScript types, FlowConfig, standalone FluidEngine, MetaballEngine, and experimental entry reference."
+	markdownHref="/docs/api.md"
+	jsonLd={[
+		techArticleNode({
+			headline: 'API Reference — svelte-fluid',
+			description: 'FluidHandle, FlowConfig, FluidEngine, MetaballEngine, and public TypeScript types.',
+			path: '/docs/api'
+		}),
+		breadcrumbGraph([
+			{ name: 'Home', path: '/' },
+			{ name: 'Docs', path: '/docs' },
+			{ name: 'API Reference', path: '/docs/api' }
+		])
+	]}
+/>
 
 <h1>API Reference</h1>
 
