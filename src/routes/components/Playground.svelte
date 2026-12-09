@@ -21,6 +21,7 @@
 		type FlowConfig,
 		type FluidHandle,
 		type InitialFillConfig,
+		type InitialSplatDistribution,
 		type MetaballButtonSize,
 		type MetaballCursorMode,
 		type MetaballLook,
@@ -146,9 +147,13 @@
 	let initialFillIntensity = $state(3.1);
 	let initialFillHotHex = $state('#fffaf0');
 	let initialFillSwirl = $state(22);
+	let initialSplatRadius = $state(0);
+	let initialSplatDensity = $state(0);
+	let initialSplatDistribution = $state<InitialSplatDistribution>('random');
 	let initialDensityDissipation = $state(1.0);
 	let initialDensityDissipationDuration = $state(0);
 	let initialDensityDissipationCurve = $state<DissipationCurve>('linear');
+	let interactionDensityDissipation = $state(0);
 	let densityLockTarget = $state(0);
 	let dyeAdvection = $state<DyeAdvection>('semilagrangian');
 	let colorRampPreset = $state<ColorRampPreset>('none');
@@ -454,9 +459,13 @@
 		initialFillIntensity?: number;
 		initialFillHotHex?: string;
 		initialFillSwirl?: number;
+		initialSplatRadius?: number;
+		initialSplatDensity?: number;
+		initialSplatDistribution?: InitialSplatDistribution;
 		initialDensityDissipation?: number;
 		initialDensityDissipationDuration?: number;
 		initialDensityDissipationCurve?: DissipationCurve;
+		interactionDensityDissipation?: number;
 		densityLockTarget?: number;
 		dyeAdvection?: DyeAdvection;
 		colorRampPreset?: ColorRampPreset;
@@ -486,17 +495,18 @@
 		},
 		Afterglow: {
 			mode: 'fluid',
-			curl: 14,
-			splatRadius: 0.18,
-			splatForce: 2600,
+			curl: 30,
+			splatRadius: 0.34,
+			splatForce: 4200,
 			densityDissipation: 0,
-			initialDensityDissipation: 1.65,
-			initialDensityDissipationDuration: 2.1,
-			initialDensityDissipationCurve: 'easeOut',
-			densityLockTarget: 1.25,
-			velocityDissipation: 0.45,
+			initialDensityDissipation: 0.1,
+			initialDensityDissipationDuration: 10,
+			initialDensityDissipationCurve: 'exp',
+			interactionDensityDissipation: 0.06,
+			densityLockTarget: 0,
+			velocityDissipation: 0.62,
 			pressure: 0.8,
-			pressureIterations: 16,
+			pressureIterations: 24,
 			autoSplatRate: 0,
 			bloom: true,
 			shading: true,
@@ -505,16 +515,16 @@
 			splatOnHover: true,
 			containerType: 'none',
 			glass: false,
-			pointerMode: 'stir',
-			initialFillMode: 'palette',
-			initialFillIntensity: 3.1,
-			initialFillHotHex: '#fffaf0',
-			initialFillSwirl: 22,
+			pointerMode: 'hybrid',
+			initialFillMode: 'none',
+			initialSplatRadius: 3.8,
+			initialSplatDensity: 36,
+			initialSplatDistribution: 'stratified',
 			dyeAdvection: 'maccormack',
 			colorRampPreset: 'none',
 			ambientDrift: 0,
 			toneMapping: 'agx',
-			backColor: { r: 8, g: 7, b: 14 }
+			backColor: { r: 6, g: 6, b: 10 }
 		},
 		Glass: {
 			mode: 'fluid',
@@ -616,9 +626,13 @@
 		initialFillIntensity = 3.1;
 		initialFillHotHex = '#fffaf0';
 		initialFillSwirl = 22;
+		initialSplatRadius = 0;
+		initialSplatDensity = 0;
+		initialSplatDistribution = 'random';
 		initialDensityDissipation = 1.0;
 		initialDensityDissipationDuration = 0;
 		initialDensityDissipationCurve = 'linear';
+		interactionDensityDissipation = 0;
 		densityLockTarget = 0;
 		dyeAdvection = 'semilagrangian';
 		colorRampPreset = 'none';
@@ -715,9 +729,13 @@
 		if (p.initialFillIntensity !== undefined) initialFillIntensity = p.initialFillIntensity;
 		if (p.initialFillHotHex !== undefined) initialFillHotHex = p.initialFillHotHex;
 		if (p.initialFillSwirl !== undefined) initialFillSwirl = p.initialFillSwirl;
+		if (p.initialSplatRadius !== undefined) initialSplatRadius = p.initialSplatRadius;
+		if (p.initialSplatDensity !== undefined) initialSplatDensity = p.initialSplatDensity;
+		if (p.initialSplatDistribution !== undefined) initialSplatDistribution = p.initialSplatDistribution;
 		if (p.initialDensityDissipation !== undefined) initialDensityDissipation = p.initialDensityDissipation;
 		if (p.initialDensityDissipationDuration !== undefined) initialDensityDissipationDuration = p.initialDensityDissipationDuration;
 		if (p.initialDensityDissipationCurve !== undefined) initialDensityDissipationCurve = p.initialDensityDissipationCurve;
+		if (p.interactionDensityDissipation !== undefined) interactionDensityDissipation = p.interactionDensityDissipation;
 		if (p.densityLockTarget !== undefined) densityLockTarget = p.densityLockTarget;
 		if (p.dyeAdvection !== undefined) dyeAdvection = p.dyeAdvection;
 		if (p.colorRampPreset !== undefined) colorRampPreset = p.colorRampPreset;
@@ -752,7 +770,11 @@
 		if (def.config.dyeAdvection) dyeAdvection = def.config.dyeAdvection;
 		if (def.config.toneMapping) toneMapping = def.config.toneMapping;
 		if (def.config.initialDensityDissipationCurve) initialDensityDissipationCurve = def.config.initialDensityDissipationCurve;
+		if (def.config.interactionDensityDissipation) interactionDensityDissipation = def.config.interactionDensityDissipation;
 		if (def.config.densityLockTarget) densityLockTarget = def.config.densityLockTarget;
+		if (def.config.initialSplatRadius) initialSplatRadius = def.config.initialSplatRadius;
+		if (def.config.initialSplatDensity) initialSplatDensity = def.config.initialSplatDensity;
+		if (def.config.initialSplatDistribution) initialSplatDistribution = def.config.initialSplatDistribution;
 		if (def.config.initialFill) {
 			initialFillMode = def.config.initialFill.mode ?? 'palette';
 			if (def.config.initialFill.intensity !== undefined) initialFillIntensity = def.config.initialFill.intensity;
@@ -1135,8 +1157,15 @@
 			if (activeInitialFill) {
 				lines.push('\tinitialSplatCount={0}');
 				lines.push(`\tinitialFill={${configValueLiteral(activeInitialFill, 1)}}`);
+			} else if (initialSplatDensity > 0) {
+				lines.push('\tinitialSplatCount={0}');
+				lines.push(`\tinitialSplatDensity={${fmt(initialSplatDensity)}}`);
+				if (initialSplatRadius > 0) lines.push(`\tinitialSplatRadius={${fmt(initialSplatRadius)}}`);
+				if (initialSplatDistribution !== 'random') lines.push(`\tinitialSplatDistribution="${initialSplatDistribution}"`);
 			} else {
 				lines.push('\tinitialSplatCount={20}', '\tautoSplatBandHeight={1.6}');
+				if (initialSplatRadius > 0) lines.push(`\tinitialSplatRadius={${fmt(initialSplatRadius)}}`);
+				if (initialSplatDistribution !== 'random') lines.push(`\tinitialSplatDistribution="${initialSplatDistribution}"`);
 			}
 			if (initialDensityDissipationDuration > 0) {
 				lines.push(`\tinitialDensityDissipation={${fmt(initialDensityDissipation)}}`);
@@ -1144,6 +1173,9 @@
 				if (initialDensityDissipationCurve !== 'linear') {
 					lines.push(`\tinitialDensityDissipationCurve="${initialDensityDissipationCurve}"`);
 				}
+			}
+			if (interactionDensityDissipation > 0) {
+				lines.push(`\tinteractionDensityDissipation={${fmt(interactionDensityDissipation)}}`);
 			}
 			if (densityLockTarget > 0) lines.push(`\tdensityLockTarget={${fmt(densityLockTarget)}}`);
 			if (dyeAdvection !== 'semilagrangian') lines.push(`\tdyeAdvection="${dyeAdvection}"`);
@@ -1473,7 +1505,10 @@
 							lazy="once"
 							maxPixelRatio={1.5}
 							seed={4242}
-							initialSplatCount={activeInitialFill ? 0 : 20}
+							initialSplatCount={activeInitialFill || initialSplatDensity > 0 ? 0 : 20}
+							initialSplatRadius={initialSplatRadius > 0 ? initialSplatRadius : null}
+							initialSplatDensity={initialSplatDensity > 0 ? initialSplatDensity : null}
+							{initialSplatDistribution}
 							initialFill={activeInitialFill}
 							autoSplatRate={stickyAutoAnimate ? autoSplatRate : 0}
 							{autoSplatCount}
@@ -1486,6 +1521,7 @@
 							{initialDensityDissipation}
 							{initialDensityDissipationDuration}
 							{initialDensityDissipationCurve}
+							interactionDensityDissipation={interactionDensityDissipation > 0 ? interactionDensityDissipation : null}
 							densityLockTarget={densityLockTarget > 0 ? densityLockTarget : null}
 							{dyeAdvection}
 							colorRamp={activeColorRamp}
@@ -1787,6 +1823,7 @@
 							<select bind:value={pointerMode} onchange={markCustom} class="select">
 								<option value="splat">splat (paint)</option>
 								<option value="stir">stir (velocity only)</option>
+								<option value="hybrid">hybrid (hover stir · drag paint)</option>
 							</select>
 						</label>
 						<label class="knob-row">
@@ -1802,11 +1839,57 @@
 								}}
 								class="select"
 							>
-								<option value="none">off (random splats)</option>
+								<option value="none">off (multi-splats)</option>
 								<option value="palette">palette (RGB marbling)</option>
 								<option value="energy">energy (color ramp)</option>
 							</select>
 						</label>
+						{#if initialFillMode === 'none'}
+							<label class="knob-row">
+								<span class="knob-label">splatDist</span>
+								<select
+									bind:value={initialSplatDistribution}
+									onchange={() => {
+										markCustom();
+										fluidKey++;
+									}}
+									class="select"
+								>
+									<option value="random">random</option>
+									<option value="stratified">stratified (even)</option>
+								</select>
+							</label>
+							<label class="knob-row">
+								<span class="knob-label">initRadius</span>
+								<input
+									type="range"
+									min="0"
+									max="5"
+									step="0.1"
+									bind:value={initialSplatRadius}
+									onchange={() => {
+										markCustom();
+										fluidKey++;
+									}}
+								/>
+								<span class="knob-value">{initialSplatRadius > 0 ? initialSplatRadius.toFixed(1) : 'auto'}</span>
+							</label>
+							<label class="knob-row">
+								<span class="knob-label">initDensity</span>
+								<input
+									type="range"
+									min="0"
+									max="48"
+									step="2"
+									bind:value={initialSplatDensity}
+									onchange={() => {
+										markCustom();
+										fluidKey++;
+									}}
+								/>
+								<span class="knob-value">{initialSplatDensity > 0 ? initialSplatDensity : 'fixed'}</span>
+							</label>
+						{/if}
 						{#if initialFillMode !== 'none'}
 							<label class="knob-row">
 								<span class="knob-label">fillIntensity</span>
@@ -1860,21 +1943,27 @@
 						</label>
 						<label class="knob-row">
 							<span class="knob-label">initialDecay</span>
-							<input type="range" min="0" max="2.5" step="0.05" bind:value={initialDensityDissipation} oninput={markCustom} />
+							<input type="range" min="0" max="2.5" step="0.02" bind:value={initialDensityDissipation} oninput={markCustom} />
 							<span class="knob-value">{initialDensityDissipation.toFixed(2)}</span>
 						</label>
 						<label class="knob-row">
 							<span class="knob-label">coolDuration</span>
-							<input type="range" min="0" max="5" step="0.1" bind:value={initialDensityDissipationDuration} oninput={markCustom} />
+							<input type="range" min="0" max="20" step="0.5" bind:value={initialDensityDissipationDuration} oninput={markCustom} />
 							<span class="knob-value">{initialDensityDissipationDuration.toFixed(1)}s</span>
 						</label>
 						<label class="knob-row">
 							<span class="knob-label">decayCurve</span>
 							<select bind:value={initialDensityDissipationCurve} onchange={markCustom} class="select">
-								<option value="linear">linear</option>
+								<option value="exp">exp (asymptotic)</option>
 								<option value="easeOut">easeOut</option>
+								<option value="linear">linear</option>
 								<option value="step">step</option>
 							</select>
+						</label>
+						<label class="knob-row">
+							<span class="knob-label">dragDecay</span>
+							<input type="range" min="0" max="0.25" step="0.01" bind:value={interactionDensityDissipation} oninput={markCustom} />
+							<span class="knob-value">{interactionDensityDissipation > 0 ? interactionDensityDissipation.toFixed(2) : 'off'}</span>
 						</label>
 						<label class="knob-row">
 							<span class="knob-label">lockTarget</span>

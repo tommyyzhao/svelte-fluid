@@ -234,6 +234,10 @@ function structuredTypeReference(): string[] {
 	];
 	const aliases = [
 		'ToneMapping',
+		'PointerMode',
+		'DissipationCurve',
+		'InitialSplatDistribution',
+		'DyeAdvection',
 		'RevealCoverFit',
 		'LiquidTone',
 		'FluidButtonVariant',

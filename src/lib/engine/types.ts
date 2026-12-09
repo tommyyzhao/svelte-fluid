@@ -831,22 +831,26 @@ export type ToroidalProps = PresetBaseProps;
 /** Props consumed by `<Plasma />`. Sizing/seed/styling are forwarded, and `backColor` may be overridden so the preset adapts to its host page; all other physics props are hard-coded. */
 export type PlasmaProps = PresetBaseProps;
 
-/** Visual palette mode for `<Afterglow />`. */
-export type AfterglowVariant = 'marbling' | 'thermal';
+/** Visual opening/palette mode for `<Afterglow />`. */
+export type AfterglowVariant = 'splats' | 'marbling' | 'thermal';
 
 /**
- * Props consumed by `<Afterglow />`: an incandescent homogeneous opening that
- * cools into a locked, MacCormack-crisp tapestry stirred by the cursor without
- * spawning new splats or decaying further.
+ * Props consumed by `<Afterglow />`: a homogeneous multi-splat "Big Bang"
+ * opening that cools asymptotically into a locked, MacCormack-crisp tapestry.
+ * Hover stirs velocity-only; click-drag paints fine ribbons with whisper
+ * anti-whiteout cooling that re-locks on release.
  */
 export type AfterglowProps = InteractivePresetProps & {
 	/**
-	 * - `'marbling'` (default): curated cosmic-silk RGB marbling with AgX tone mapping.
-	 * - `'thermal'`: scalar energy field mapped through a hot-white → gold → crimson → indigo ramp.
+	 * - `'splats'` (default): stratified giant colliding multi-splats that cool smoothly into a locked tapestry.
+	 * - `'marbling'`: procedural cosmic-silk RGB marbling (`initialFill`) with AgX tone mapping.
+	 * - `'thermal'`: procedural energy field mapped through a hot-white → gold → crimson → indigo ramp.
 	 */
 	variant?: AfterglowVariant;
-	/** Override pointer interaction mode (`'stir'` default, or `'splat'` to paint new dye). */
+	/** Override pointer interaction mode (`'hybrid'` default, `'stir'`, or `'splat'`). */
 	pointerMode?: import('./engine-types.js').PointerMode;
+	/** Whisper density dissipation active only while click-dragging splats (`0.06` default; `null` disables). */
+	interactionDensityDissipation?: number | null;
 	/** Gentle bounded ambient curl drift after lock-in (`0` = settle-on-idle default). */
 	ambientDrift?: number;
 };

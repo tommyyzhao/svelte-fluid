@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FluidEngine, _setContextTier } from '../FluidEngine.js';
-import { AFTERGLOW_CONFIG, AFTERGLOW_THERMAL_CONFIG } from '../../presets/registry.js';
+import { AFTERGLOW_CONFIG, AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG } from '../../presets/registry.js';
 import type { FluidConfig } from '../types.js';
 
 const engines: FluidEngine[] = [];
@@ -77,8 +77,35 @@ function maxSpeed(engine: FluidEngine) {
 }
 
 describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () => {
-	it('initialFill populates the entire canvas homogeneously at t = 0 with zero dark corners', () => {
+	it('default Afterglow stratified giant multi-splats flood the canvas homogeneously, cool gently along exp curve, then lock', () => {
 		const { engine } = createEngine({ ...AFTERGLOW_CONFIG, seed: 101 });
+		const s0 = dyeStats(engine);
+		// Stratified giant opening splats cover the entire domain on frame 0 with no dark corners.
+		expect(s0.minLum).toBeGreaterThan(0.25);
+		expect(s0.meanLum).toBeGreaterThan(0.8);
+		expect(maxSpeed(engine)).toBeGreaterThan(10);
+
+		// Advance past the 10s exponential cooling tail (600 steps at 60 Hz) into exact zero-decay lock.
+		engine.advance(600, 1 / 60);
+		expect(engine.isDecayLocked).toBe(true);
+		const locked = dyeStats(engine);
+		// Cools from incandescent Big Bang into a lush, locked tapestry with vivid contrast.
+		expect(locked.meanLum).toBeLessThan(s0.meanLum * 0.85);
+		expect(locked.meanLum).toBeGreaterThan(0.5);
+		expect(locked.stdLum).toBeGreaterThan(0.05);
+
+		// Stirring after lock conserves dye mass.
+		for (let i = 0; i < 10; i++) {
+			const angle = (i / 10) * Math.PI * 2;
+			engine.stir(0.5 + 0.2 * Math.cos(angle), 0.5 + 0.2 * Math.sin(angle), -350 * Math.sin(angle), 350 * Math.cos(angle), 0.24);
+			engine.advance(3, 1 / 60);
+		}
+		const afterStir = dyeStats(engine);
+		expect(Math.abs(afterStir.meanLum - locked.meanLum) / locked.meanLum).toBeLessThan(0.06);
+	});
+
+	it('initialFill (marbling variant) populates the entire canvas homogeneously at t = 0 with zero dark corners', () => {
+		const { engine } = createEngine({ ...AFTERGLOW_MARBLING_CONFIG, seed: 101 });
 		const s0 = dyeStats(engine);
 		// Frame 0 sits bright across the whole domain (homogeneous incandescent opening).
 		expect(s0.minLum).toBeGreaterThan(0.5);
@@ -89,7 +116,7 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 
 	it('decays slightly into a rich tapestry, auto-locks at densityLockTarget, then conserves dye mass under stirring', () => {
 		const { engine } = createEngine({
-			...AFTERGLOW_CONFIG,
+			...AFTERGLOW_MARBLING_CONFIG,
 			seed: 202,
 			initialDensityDissipation: 1.4,
 			initialDensityDissipationDuration: 4.0,

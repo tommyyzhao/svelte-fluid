@@ -328,6 +328,7 @@ export const DEFAULTS: ResolvedConfig = {
 	INITIAL_DENSITY_DISSIPATION: 1,
 	INITIAL_DENSITY_DISSIPATION_DURATION: 0,
 	INITIAL_DENSITY_DISSIPATION_CURVE: 'linear' as const,
+	INTERACTION_DENSITY_DISSIPATION: null,
 	DENSITY_LOCK_TARGET: null,
 	DYE_ADVECTION: 'semilagrangian' as const,
 	COLOR_RAMP: null,
@@ -380,6 +381,9 @@ export const DEFAULTS: ResolvedConfig = {
 	SUNRAYS_WEIGHT: 1.0,
 	INITIAL_SPLAT_MIN: 5,
 	INITIAL_SPLAT_MAX: 25,
+	INITIAL_SPLAT_RADIUS: null,
+	INITIAL_SPLAT_DENSITY: null,
+	INITIAL_SPLAT_DISTRIBUTION: 'random' as const,
 	POINTER_INPUT: true,
 	POINTER_TARGET: 'canvas' as const,
 	SPLAT_ON_HOVER: false,
@@ -443,6 +447,9 @@ export function resolvePatch(patch: FluidConfig, current: ResolvedConfig): Resol
 	next.SEED = current.SEED;
 	next.INITIAL_SPLAT_MIN = current.INITIAL_SPLAT_MIN;
 	next.INITIAL_SPLAT_MAX = current.INITIAL_SPLAT_MAX;
+	next.INITIAL_SPLAT_RADIUS = current.INITIAL_SPLAT_RADIUS;
+	next.INITIAL_SPLAT_DENSITY = current.INITIAL_SPLAT_DENSITY;
+	next.INITIAL_SPLAT_DISTRIBUTION = current.INITIAL_SPLAT_DISTRIBUTION;
 	next.REQUIRE_HARDWARE_ACCELERATION = current.REQUIRE_HARDWARE_ACCELERATION;
 	return next;
 }
@@ -469,9 +476,16 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	if (
 		input.initialDensityDissipationCurve === 'linear' ||
 		input.initialDensityDissipationCurve === 'easeOut' ||
+		input.initialDensityDissipationCurve === 'exp' ||
 		input.initialDensityDissipationCurve === 'step'
 	) {
 		out.INITIAL_DENSITY_DISSIPATION_CURVE = input.initialDensityDissipationCurve;
+	}
+	if (input.interactionDensityDissipation !== undefined) {
+		out.INTERACTION_DENSITY_DISSIPATION =
+			input.interactionDensityDissipation === null || input.interactionDensityDissipation < 0
+				? null
+				: input.interactionDensityDissipation;
 	}
 	if (input.densityLockTarget !== undefined) {
 		out.DENSITY_LOCK_TARGET =
@@ -503,7 +517,7 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	) {
 		out.COLOR_RAMP_RANGE = [input.colorRampRange[0], input.colorRampRange[1]];
 	}
-	if (input.pointerMode === 'splat' || input.pointerMode === 'stir') {
+	if (input.pointerMode === 'splat' || input.pointerMode === 'stir' || input.pointerMode === 'hybrid') {
 		out.POINTER_MODE = input.pointerMode;
 	}
 	if (input.stirRadius !== undefined) {
@@ -611,6 +625,17 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	if (input.initialSplatCount !== undefined) {
 		out.INITIAL_SPLAT_MIN = splatCount(input.initialSplatCount, MAX_INITIAL_SPLATS);
 		out.INITIAL_SPLAT_MAX = out.INITIAL_SPLAT_MIN;
+	}
+	if (input.initialSplatRadius !== undefined) {
+		out.INITIAL_SPLAT_RADIUS =
+			input.initialSplatRadius === null || !(input.initialSplatRadius > 0) ? null : input.initialSplatRadius;
+	}
+	if (input.initialSplatDensity !== undefined) {
+		out.INITIAL_SPLAT_DENSITY =
+			input.initialSplatDensity === null || !(input.initialSplatDensity > 0) ? null : input.initialSplatDensity;
+	}
+	if (input.initialSplatDistribution === 'random' || input.initialSplatDistribution === 'stratified') {
+		out.INITIAL_SPLAT_DISTRIBUTION = input.initialSplatDistribution;
 	}
 	if (input.pointerInput !== undefined) out.POINTER_INPUT = input.pointerInput;
 	if (input.pointerTarget !== undefined) out.POINTER_TARGET = input.pointerTarget;
@@ -1501,22 +1526,56 @@ export class FluidEngine implements FluidHandle {
 	 * on simulation time (`simTime`) using `INITIAL_DENSITY_DISSIPATION_CURVE`
 	 * so paused/hidden tabs never skip the opening cool-down.
 	 */
+	private hasPressedPointer(): boolean {
+		for (const p of this.pointers) {
+			if (p.down) return true;
+		}
+		return false;
+	}
+
 	private currentDensityDissipation(): number {
-		if (this.manualDecayLock || this.targetDecayLock) {
-			return this.config.REVEAL || this.config.STICKY ? 1 : 0;
+		const isMultiplicative = this.config.REVEAL || this.config.STICKY;
+		if (this.manualDecayLock) {
+			return isMultiplicative ? 1 : 0;
 		}
-		const duration = this.config.INITIAL_DENSITY_DISSIPATION_DURATION;
-		if (duration <= 0) return this.config.DENSITY_DISSIPATION;
-		const elapsed = this.simTime;
-		if (elapsed >= duration) return this.config.DENSITY_DISSIPATION;
-		const t = Math.max(0, Math.min(1, elapsed / duration));
-		let eased = t;
-		if (this.config.INITIAL_DENSITY_DISSIPATION_CURVE === 'easeOut') {
-			eased = 1 - (1 - t) * (1 - t);
-		} else if (this.config.INITIAL_DENSITY_DISSIPATION_CURVE === 'step') {
-			eased = 0;
+		let base: number;
+		if (this.targetDecayLock) {
+			base = isMultiplicative ? 1 : 0;
+		} else {
+			const duration = this.config.INITIAL_DENSITY_DISSIPATION_DURATION;
+			if (duration <= 0) {
+				base = this.config.DENSITY_DISSIPATION;
+			} else {
+				const elapsed = this.simTime;
+				if (elapsed >= duration) {
+					base = this.config.DENSITY_DISSIPATION;
+				} else {
+					const t = Math.max(0, Math.min(1, elapsed / duration));
+					let eased = t;
+					if (this.config.INITIAL_DENSITY_DISSIPATION_CURVE === 'easeOut') {
+						eased = 1 - (1 - t) * (1 - t);
+					} else if (this.config.INITIAL_DENSITY_DISSIPATION_CURVE === 'exp') {
+						// Normalized exponential cooling tail (k = 4.6 -> e^-4.6 ≈ 0.01):
+						// mirrors a multi-stage asymptotic cool-down into exact steady-state lock.
+						const floor = Math.exp(-4.6);
+						const weight = (Math.exp(-4.6 * t) - floor) / (1 - floor);
+						eased = 1 - weight;
+					} else if (this.config.INITIAL_DENSITY_DISSIPATION_CURVE === 'step') {
+						eased = 0;
+					}
+					base = this.config.INITIAL_DENSITY_DISSIPATION * (1 - eased) + this.config.DENSITY_DISSIPATION * eased;
+				}
+			}
 		}
-		return this.config.INITIAL_DENSITY_DISSIPATION * (1 - eased) + this.config.DENSITY_DISSIPATION * eased;
+		if (
+			!isMultiplicative &&
+			this.config.INTERACTION_DENSITY_DISSIPATION !== null &&
+			this.config.POINTER_MODE !== 'stir' &&
+			this.hasPressedPointer()
+		) {
+			return Math.max(base, this.config.INTERACTION_DENSITY_DISSIPATION);
+		}
+		return base;
 	}
 
 	private splatTo(target: DoubleFBO, x: number, y: number, color: RGB, radius: number, stickyAmplify = 0, dose = 0): void {
@@ -1624,13 +1683,21 @@ export class FluidEngine implements FluidHandle {
 		}
 	}
 
-	private splatWithDose(x: number, y: number, dx: number, dy: number, color: RGB, dyeDose: number): void {
+	private splatWithDose(
+		x: number,
+		y: number,
+		dx: number,
+		dy: number,
+		color: RGB,
+		dyeDose: number,
+		radiusOverride?: number
+	): void {
 		if (this.disposed || this.contextLost || this.failed || !isFiniteSplat(x, y, dx, dy, color)) return;
 		// Conservatively activate even for a numerically zero splat. Proving a
 		// caller's future values are zero is not worth a false-idle solver.
 		this.wake();
 		this.cancelSettleProbe();
-		const radius = this.config.SPLAT_RADIUS / 100.0;
+		const radius = (radiusOverride ?? this.config.SPLAT_RADIUS) / 100.0;
 		if (!Number.isFinite(radius) || radius <= 0) return;
 		this.solverMayContainContent = true;
 		this.withGl(() => {
@@ -2527,7 +2594,7 @@ export class FluidEngine implements FluidHandle {
 		if (this.config.INITIAL_FILL) {
 			this.applyInitialFill(this.config.INITIAL_FILL);
 		}
-		this.multipleSplats(this.initialRandomSplatCount());
+		this.multipleSplats(this.initialRandomSplatCount(), true);
 		for (const s of this.openingPresetSplats) {
 			this.splat(s.x, s.y, s.dx, s.dy, s.color);
 		}
@@ -7249,7 +7316,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const n = pointer.sampleCount;
 		if (n <= 0) return;
 		const s = pointer.samples;
-		if (this.config.POINTER_MODE === 'stir') {
+		if (this.config.POINTER_MODE === 'stir' || (this.config.POINTER_MODE === 'hybrid' && !pointer.down)) {
 			const force = (this.config.STIR_FORCE ?? this.config.SPLAT_FORCE) * pointer.pressureScale;
 			const radius = this.config.STIR_RADIUS ?? this.config.SPLAT_RADIUS;
 			for (let i = 0; i < n; i++) {
@@ -7332,17 +7399,31 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		return Math.max(3.0, 10.0 * Math.sqrt(areaFraction));
 	}
 
-	private multipleSplats(amount: number): void {
+	private multipleSplats(amount: number, opening = false): void {
 		const hdr = this.hdrMultiplier();
 		const shape = this.config.CONTAINER_SHAPE;
 		const aspect = this.bufferWidth() / this.bufferHeight();
+		const radiusOverride = opening && this.config.INITIAL_SPLAT_RADIUS !== null ? this.config.INITIAL_SPLAT_RADIUS : undefined;
+		const stratified = opening && this.config.INITIAL_SPLAT_DISTRIBUTION === 'stratified';
+		// 2D plastic-constant R2 quasi-random sequence for even edge-to-edge coverage.
+		const r2Ox = stratified ? this.rng() : 0;
+		const r2Oy = stratified ? this.rng() : 0;
 		for (let i = 0; i < amount; i++) {
 			const color = generateColor(this.rng);
 			color.r *= hdr;
 			color.g *= hdr;
 			color.b *= hdr;
-			let x = this.rng();
-			let y = this.rng();
+			let x: number;
+			let y: number;
+			if (stratified) {
+				const u = (r2Ox + (i + 1) * 0.7548776662466927) % 1;
+				const v = (r2Oy + (i + 1) * 0.5698402909980532) % 1;
+				x = ((u + (this.rng() - 0.5) * 0.06) % 1 + 1) % 1;
+				y = ((v + (this.rng() - 0.5) * 0.06) % 1 + 1) % 1;
+			} else {
+				x = this.rng();
+				y = this.rng();
+			}
 			if (shape || this.config.OBSTRUCTIONS) {
 				const mc = this.getMaskCtx();
 				const octx = this.getObstructionCtx();
@@ -7360,11 +7441,16 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			}
 			const dx = 1000 * (this.rng() - 0.5);
 			const dy = 1000 * (this.rng() - 0.5);
-			this.splat(x, y, dx, dy, color);
+			this.splatWithDose(x, y, dx, dy, color, S.DYE_SPLAT_DOSE, radiusOverride);
 		}
 	}
 
 	private initialRandomSplatCount(): number {
+		if (this.config.INITIAL_SPLAT_DENSITY !== null && this.config.INITIAL_SPLAT_DENSITY > 0) {
+			const aspect = Math.max(0.25, this.bufferWidth() / Math.max(1, this.bufferHeight()));
+			const scale = aspect < 1 ? Math.max(0.5, aspect) : Math.min(2.2, Math.sqrt(aspect));
+			return Math.max(4, Math.min(MAX_INITIAL_SPLATS, Math.round(this.config.INITIAL_SPLAT_DENSITY * scale)));
+		}
 		const lo = this.config.INITIAL_SPLAT_MIN;
 		const hi = this.config.INITIAL_SPLAT_MAX;
 		if (lo === hi) return lo;

@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS, FluidEngine, resolveConfig } from '../FluidEngine.js';
+import { DEFAULTS, FluidEngine, resolveConfig, resolvePatch } from '../FluidEngine.js';
 import type { ResolvedConfig } from '../internal-types.js';
 import { forwardFluidHandle } from '../performance-governor.js';
 import { hasContinuousDriver, isInertSolver } from '../settle.js';
-import { AFTERGLOW_CONFIG, AFTERGLOW_THERMAL_CONFIG } from '../../presets/registry.js';
+import { AFTERGLOW_CONFIG, AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG } from '../../presets/registry.js';
 import type { FluidConfig, FluidHandle } from '../types.js';
 
 describe('afterglow / lock-in / stir engine capabilities', () => {
 	it('resolves defaults cleanly and clamps/sanitizes all new config fields', () => {
 		expect(DEFAULTS.INITIAL_DENSITY_DISSIPATION_CURVE).toBe('linear');
+		expect(DEFAULTS.INTERACTION_DENSITY_DISSIPATION).toBeNull();
 		expect(DEFAULTS.DENSITY_LOCK_TARGET).toBeNull();
+		expect(DEFAULTS.INITIAL_SPLAT_RADIUS).toBeNull();
+		expect(DEFAULTS.INITIAL_SPLAT_DENSITY).toBeNull();
+		expect(DEFAULTS.INITIAL_SPLAT_DISTRIBUTION).toBe('random');
 		expect(DEFAULTS.DYE_ADVECTION).toBe('semilagrangian');
 		expect(DEFAULTS.COLOR_RAMP).toBeNull();
 		expect(DEFAULTS.COLOR_RAMP_RANGE).toEqual([0, 1]);
@@ -243,8 +247,96 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(events).toEqual(['stir:0.5,0.5,10,20,0.2', 'lock', 'unlock', 'reseed']);
 	});
 
-	it('pins flagship Afterglow presets to homogeneous opening, zero steady decay, MacCormack dye, and stir-only cursor', () => {
-		for (const cfg of [AFTERGLOW_CONFIG, AFTERGLOW_THERMAL_CONFIG]) {
+	it('supports exp cooling curve, interactionDensityDissipation, hybrid pointerMode, and construct-only opening splat options', () => {
+		const resolved = resolveConfig(
+			{
+				initialDensityDissipationCurve: 'exp',
+				interactionDensityDissipation: 0.06,
+				pointerMode: 'hybrid',
+				initialSplatRadius: 2.8,
+				initialSplatDensity: 28,
+				initialSplatDistribution: 'stratified'
+			},
+			DEFAULTS
+		);
+		expect(resolved.INITIAL_DENSITY_DISSIPATION_CURVE).toBe('exp');
+		expect(resolved.INTERACTION_DENSITY_DISSIPATION).toBe(0.06);
+		expect(resolved.POINTER_MODE).toBe('hybrid');
+		expect(resolved.INITIAL_SPLAT_RADIUS).toBe(2.8);
+		expect(resolved.INITIAL_SPLAT_DENSITY).toBe(28);
+		expect(resolved.INITIAL_SPLAT_DISTRIBUTION).toBe('stratified');
+
+		// Construct-only fields survive runtime setConfig patches unchanged.
+		const patched = resolvePatch(
+			{
+				initialSplatRadius: 0.5,
+				initialSplatDensity: 10,
+				initialSplatDistribution: 'random',
+				interactionDensityDissipation: 0.12
+			},
+			resolved
+		);
+		expect(patched.INITIAL_SPLAT_RADIUS).toBe(2.8);
+		expect(patched.INITIAL_SPLAT_DENSITY).toBe(28);
+		expect(patched.INITIAL_SPLAT_DISTRIBUTION).toBe('stratified');
+		expect(patched.INTERACTION_DENSITY_DISSIPATION).toBe(0.12);
+
+		// Verify exponential cooling curve & interaction dissipation math directly.
+		const currentDiss = (FluidEngine.prototype as unknown as { currentDensityDissipation(): number })
+			.currentDensityDissipation;
+		const mockEngine = (simTime: number, down: boolean, manualDecayLock = false, pointerMode: 'splat' | 'stir' | 'hybrid' = 'hybrid') => ({
+			config: resolveConfig(
+				{
+					densityDissipation: 0,
+					initialDensityDissipation: 0.14,
+					initialDensityDissipationDuration: 10,
+					initialDensityDissipationCurve: 'exp',
+					interactionDensityDissipation: 0.06,
+					pointerMode
+				},
+				DEFAULTS
+			),
+			simTime,
+			manualDecayLock,
+			targetDecayLock: false,
+			pointers: [{ down }],
+			hasPressedPointer() {
+				return down;
+			}
+		});
+		const d0 = currentDiss.call(mockEngine(0, false));
+		const dEarly = currentDiss.call(mockEngine(0.8, false));
+		const dMid = currentDiss.call(mockEngine(3.2, false));
+		const dLocked = currentDiss.call(mockEngine(10, false));
+		expect(d0).toBeCloseTo(0.14, 5);
+		expect(dEarly).toBeLessThan(d0);
+		expect(dMid).toBeLessThan(dEarly * 0.4);
+		expect(dLocked).toBe(0);
+
+		// Dragging while locked briefly applies whisper anti-whiteout dissipation; releasing locks back to 0.
+		expect(currentDiss.call(mockEngine(12, true, false, 'hybrid'))).toBeCloseTo(0.06, 5);
+		expect(currentDiss.call(mockEngine(12, false, false, 'hybrid'))).toBe(0);
+		// Stir-only and explicit manual lock never inject interaction dissipation.
+		expect(currentDiss.call(mockEngine(12, true, false, 'stir'))).toBe(0);
+		expect(currentDiss.call(mockEngine(12, true, true, 'hybrid'))).toBe(0);
+	});
+
+	it('pins flagship Afterglow presets to stratified giant multi-splats default and procedural marbling/thermal variants', () => {
+		expect(AFTERGLOW_CONFIG.initialFill).toBeNull();
+		expect(AFTERGLOW_CONFIG.initialSplatDensity).toBeGreaterThanOrEqual(20);
+		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeGreaterThanOrEqual(2);
+		expect(AFTERGLOW_CONFIG.initialSplatDistribution).toBe('stratified');
+		expect(AFTERGLOW_CONFIG.densityDissipation).toBe(0);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeGreaterThan(0);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeLessThan(0.3);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipationDuration).toBeGreaterThanOrEqual(8);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipationCurve).toBe('exp');
+		expect(AFTERGLOW_CONFIG.interactionDensityDissipation).toBeGreaterThan(0);
+		expect(AFTERGLOW_CONFIG.dyeAdvection).toBe('maccormack');
+		expect(AFTERGLOW_CONFIG.pointerMode).toBe('hybrid');
+		expect(AFTERGLOW_CONFIG.ambientDrift).toBe(0);
+
+		for (const cfg of [AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG]) {
 			expect(cfg.initialSplatCount).toBe(0);
 			expect(cfg.initialFill).toBeTruthy();
 			expect(cfg.densityDissipation).toBe(0);
@@ -256,7 +348,7 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 			expect(cfg.pointerMode).toBe('stir');
 			expect(cfg.ambientDrift).toBe(0);
 		}
-		expect(AFTERGLOW_CONFIG.initialFill?.mode).toBe('palette');
+		expect(AFTERGLOW_MARBLING_CONFIG.initialFill?.mode).toBe('palette');
 		expect(AFTERGLOW_THERMAL_CONFIG.initialFill?.mode).toBe('energy');
 		expect(AFTERGLOW_THERMAL_CONFIG.colorRamp?.length).toBeGreaterThanOrEqual(4);
 	});

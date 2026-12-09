@@ -66,6 +66,7 @@ export type {
 	ToneMapping,
 	PointerMode,
 	DissipationCurve,
+	InitialSplatDistribution,
 	DyeAdvection,
 	InitialFillMode,
 	InitialFillConfig,

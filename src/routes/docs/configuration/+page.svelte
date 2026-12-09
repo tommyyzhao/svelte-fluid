@@ -72,9 +72,15 @@
 		</tr>
 		<tr>
 			<td><code>initialDensityDissipationCurve</code></td>
-			<td><code>'linear' | 'easeOut' | 'step'</code></td>
+			<td><code>'linear' | 'easeOut' | 'exp' | 'step'</code></td>
 			<td><code>'linear'</code></td>
-			<td>Easing curve for the initial dissipation ramp. <code>'easeOut'</code> decelerates smoothly into lock-in.</td>
+			<td>Easing curve for the initial dissipation ramp. <code>'exp'</code> produces a smooth asymptotic cooling tail into exact steady-state lock; <code>'easeOut'</code> decelerates quadratically.</td>
+		</tr>
+		<tr>
+			<td><code>interactionDensityDissipation</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code></td>
+			<td>Optional whisper density dissipation applied only while a pointer is pressed and splatting (<code>pointerMode</code> <code>'splat'</code> or <code>'hybrid'</code>), returning immediately to <code>densityDissipation</code> on release so locked canvases resist whiteout.</td>
 		</tr>
 		<tr>
 			<td><code>densityLockTarget</code></td>
@@ -102,9 +108,9 @@
 		</tr>
 		<tr>
 			<td><code>pointerMode</code></td>
-			<td><code>'splat' | 'stir'</code></td>
+			<td><code>'splat' | 'stir' | 'hybrid'</code></td>
 			<td><code>'splat'</code></td>
-			<td><code>'splat'</code> injects velocity + dye; <code>'stir'</code> injects velocity only (accelerates fluid without adding splats or thickness).</td>
+			<td><code>'splat'</code> injects velocity + dye; <code>'stir'</code> injects velocity only; <code>'hybrid'</code> stirs velocity-only on hover and paints crisp splats on press+drag.</td>
 		</tr>
 		<tr>
 			<td><code>stirRadius</code></td>
@@ -532,6 +538,24 @@
 			<td><code>number | undefined</code></td>
 			<td>—</td>
 			<td>Overrides min/max.</td>
+		</tr>
+		<tr>
+			<td><code>initialSplatRadius</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code></td>
+			<td>Optional radius override (same units as <code>splatRadius</code>) used only for opening splats at construction and <code>handle.reseed()</code>, enabling giant opening plumes with fine pointer strokes.</td>
+		</tr>
+		<tr>
+			<td><code>initialSplatDensity</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code></td>
+			<td>Aspect-balanced opening splat density (splats per unit square, clamped 4–64). Overrides <code>initialSplatCount*</code> when positive for uniform coverage across cards and ultrawides.</td>
+		</tr>
+		<tr>
+			<td><code>initialSplatDistribution</code></td>
+			<td><code>'random' | 'stratified'</code></td>
+			<td><code>'random'</code></td>
+			<td>Opening splat placement. <code>'stratified'</code> uses a 2D golden-ratio R2 low-discrepancy sequence with light jitter for homogeneous edge-to-edge opening coverage.</td>
 		</tr>
 		<tr>
 			<td><code>seed</code></td>
@@ -1075,6 +1099,7 @@
 <h3>Construct-only</h3>
 <p>
 	Ignored by <code>setConfig()</code> after construction: <code>seed</code>, <code>initialSplatCountMin</code>,
-	<code>initialSplatCountMax</code>, <code>initialSplatCount</code>, <code>presetSplats</code>,
+	<code>initialSplatCountMax</code>, <code>initialSplatCount</code>, <code>initialSplatRadius</code>,
+	<code>initialSplatDensity</code>, <code>initialSplatDistribution</code>, <code>presetSplats</code>,
 	<code>requireHardwareAcceleration</code>, <code>maxPixelRatio</code>, and <code>advectionScheme</code>.
 </p>

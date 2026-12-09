@@ -10,6 +10,7 @@ import type {
 	DyeAdvection,
 	FlowConfig,
 	InitialFillConfig,
+	InitialSplatDistribution,
 	Obstruction,
 	PointerMode,
 	RevealCoverFit,
@@ -29,6 +30,7 @@ export interface ResolvedConfig {
 	INITIAL_DENSITY_DISSIPATION: number;
 	INITIAL_DENSITY_DISSIPATION_DURATION: number;
 	INITIAL_DENSITY_DISSIPATION_CURVE: DissipationCurve;
+	INTERACTION_DENSITY_DISSIPATION: number | null;
 	DENSITY_LOCK_TARGET: number | null;
 	DYE_ADVECTION: DyeAdvection;
 	COLOR_RAMP: ReadonlyArray<RGB> | null;
@@ -81,6 +83,9 @@ export interface ResolvedConfig {
 	SUNRAYS_WEIGHT: number;
 	INITIAL_SPLAT_MIN: number;
 	INITIAL_SPLAT_MAX: number;
+	INITIAL_SPLAT_RADIUS: number | null;
+	INITIAL_SPLAT_DENSITY: number | null;
+	INITIAL_SPLAT_DISTRIBUTION: InitialSplatDistribution;
 	POINTER_INPUT: boolean;
 	POINTER_TARGET: 'canvas' | 'window';
 	SPLAT_ON_HOVER: boolean;

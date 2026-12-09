@@ -7,14 +7,19 @@
 		type DyeAdvection,
 		type FluidHandle,
 		type InitialFillConfig,
+		type InitialSplatDistribution,
 		type PointerMode,
 		type RGB,
 		type ToneMapping
 	} from '$lib/index.js';
-	import { AFTERGLOW_CONFIG, AFTERGLOW_THERMAL_CONFIG } from '$lib/presets/registry.js';
+	import {
+		AFTERGLOW_CONFIG,
+		AFTERGLOW_MARBLING_CONFIG,
+		AFTERGLOW_THERMAL_CONFIG
+	} from '$lib/presets/registry.js';
 	import SeoHead from '../components/SeoHead.svelte';
 
-	type LookId = 'marbling' | 'thermal' | 'aurora' | 'obsidian';
+	type LookId = 'splats' | 'splatsFlat' | 'marbling' | 'thermal' | 'aurora' | 'obsidian';
 	type StageMode = 'background' | 'card';
 	type CardShape = 'none' | 'roundedRect' | 'circle';
 
@@ -22,36 +27,95 @@
 		LookId,
 		{
 			label: string;
-			fillMode: 'palette' | 'energy';
+			opening: 'splats' | 'palette' | 'energy';
 			hotHex: string;
 			intensity: number;
 			contrast: number;
+			initialDecay: number;
+			coolDuration: number;
+			decayCurve: DissipationCurve;
 			lockTarget: number;
+			dragDecay: number;
+			velocityDissipation: number;
+			curl: number;
+			shading: boolean;
 			toneMapping: ToneMapping;
 			colorRamp: ReadonlyArray<RGB> | null;
 			colorRampRange: [number, number];
 			backColor: RGB;
 		}
 	> = {
-		marbling: {
-			label: 'Marbling (RGB + AgX)',
-			fillMode: 'palette',
+		splats: {
+			label: 'Big Bang Splats (Default)',
+			opening: 'splats',
 			hotHex: '#fffaf0',
-			intensity: AFTERGLOW_CONFIG.initialFill?.intensity ?? 3.1,
-			contrast: AFTERGLOW_CONFIG.initialFill?.contrast ?? 0.48,
-			lockTarget: AFTERGLOW_CONFIG.densityLockTarget ?? 1.25,
+			intensity: 3.1,
+			contrast: 0.48,
+			initialDecay: AFTERGLOW_CONFIG.initialDensityDissipation ?? 0.1,
+			coolDuration: AFTERGLOW_CONFIG.initialDensityDissipationDuration ?? 10,
+			decayCurve: AFTERGLOW_CONFIG.initialDensityDissipationCurve ?? 'exp',
+			lockTarget: 0,
+			dragDecay: AFTERGLOW_CONFIG.interactionDensityDissipation ?? 0.06,
+			velocityDissipation: AFTERGLOW_CONFIG.velocityDissipation ?? 0.62,
+			curl: AFTERGLOW_CONFIG.curl ?? 30,
+			shading: true,
 			toneMapping: 'agx',
 			colorRamp: null,
 			colorRampRange: [0, 1],
-			backColor: AFTERGLOW_CONFIG.backColor ?? { r: 8, g: 7, b: 14 }
+			backColor: AFTERGLOW_CONFIG.backColor ?? { r: 6, g: 6, b: 10 }
+		},
+		splatsFlat: {
+			label: 'Big Bang Splats (Flat Painterly)',
+			opening: 'splats',
+			hotHex: '#fffaf0',
+			intensity: 3.1,
+			contrast: 0.48,
+			initialDecay: 0.12,
+			coolDuration: 14,
+			decayCurve: 'exp',
+			lockTarget: 0,
+			dragDecay: 0.06,
+			velocityDissipation: 0.6,
+			curl: 30,
+			shading: false,
+			toneMapping: 'neutral',
+			colorRamp: null,
+			colorRampRange: [0, 1],
+			backColor: { r: 4, g: 4, b: 6 }
+		},
+		marbling: {
+			label: 'Marbling (Procedural Fill)',
+			opening: 'palette',
+			hotHex: '#fffaf0',
+			intensity: AFTERGLOW_MARBLING_CONFIG.initialFill?.intensity ?? 3.1,
+			contrast: AFTERGLOW_MARBLING_CONFIG.initialFill?.contrast ?? 0.48,
+			initialDecay: AFTERGLOW_MARBLING_CONFIG.initialDensityDissipation ?? 1.45,
+			coolDuration: AFTERGLOW_MARBLING_CONFIG.initialDensityDissipationDuration ?? 2.4,
+			decayCurve: AFTERGLOW_MARBLING_CONFIG.initialDensityDissipationCurve ?? 'easeOut',
+			lockTarget: AFTERGLOW_MARBLING_CONFIG.densityLockTarget ?? 1.25,
+			dragDecay: 0,
+			velocityDissipation: AFTERGLOW_MARBLING_CONFIG.velocityDissipation ?? 0.45,
+			curl: AFTERGLOW_MARBLING_CONFIG.curl ?? 14,
+			shading: true,
+			toneMapping: 'agx',
+			colorRamp: null,
+			colorRampRange: [0, 1],
+			backColor: AFTERGLOW_MARBLING_CONFIG.backColor ?? { r: 8, g: 7, b: 14 }
 		},
 		thermal: {
 			label: 'Thermal Ramp',
-			fillMode: 'energy',
+			opening: 'energy',
 			hotHex: '#fffaeb',
 			intensity: AFTERGLOW_THERMAL_CONFIG.initialFill?.intensity ?? 2.4,
 			contrast: AFTERGLOW_THERMAL_CONFIG.initialFill?.contrast ?? 0.52,
+			initialDecay: AFTERGLOW_THERMAL_CONFIG.initialDensityDissipation ?? 1.45,
+			coolDuration: AFTERGLOW_THERMAL_CONFIG.initialDensityDissipationDuration ?? 2.4,
+			decayCurve: 'easeOut',
 			lockTarget: AFTERGLOW_THERMAL_CONFIG.densityLockTarget ?? 1.05,
+			dragDecay: 0,
+			velocityDissipation: 0.45,
+			curl: 14,
+			shading: true,
 			toneMapping: 'agx',
 			colorRamp: AFTERGLOW_THERMAL_CONFIG.colorRamp ?? null,
 			colorRampRange: AFTERGLOW_THERMAL_CONFIG.colorRampRange ?? [0.42, 1.02],
@@ -59,11 +123,18 @@
 		},
 		aurora: {
 			label: 'Aurora Ramp',
-			fillMode: 'energy',
+			opening: 'energy',
 			hotHex: '#f5f8ff',
 			intensity: 2.4,
 			contrast: 0.52,
+			initialDecay: 1.45,
+			coolDuration: 2.4,
+			decayCurve: 'easeOut',
 			lockTarget: 1.05,
+			dragDecay: 0,
+			velocityDissipation: 0.45,
+			curl: 14,
+			shading: true,
 			toneMapping: 'agx',
 			colorRamp: [
 				{ r: 0.02, g: 0.03, b: 0.1 },
@@ -78,11 +149,18 @@
 		},
 		obsidian: {
 			label: 'Obsidian Silk',
-			fillMode: 'energy',
+			opening: 'energy',
 			hotHex: '#fffcf7',
 			intensity: 2.4,
 			contrast: 0.54,
+			initialDecay: 1.45,
+			coolDuration: 2.4,
+			decayCurve: 'easeOut',
 			lockTarget: 1.05,
+			dragDecay: 0,
+			velocityDissipation: 0.45,
+			curl: 14,
+			shading: true,
 			toneMapping: 'agx',
 			colorRamp: [
 				{ r: 0.04, g: 0.04, b: 0.06 },
@@ -108,22 +186,29 @@
 
 	let stageMode = $state<StageMode>('background');
 	let cardShape = $state<CardShape>('roundedRect');
-	let lookId = $state<LookId>('marbling');
-	let pointerMode = $state<PointerMode>('stir');
-	let fillIntensity = $state(LOOKS.marbling.intensity);
-	let fillContrast = $state(LOOKS.marbling.contrast);
+	let lookId = $state<LookId>('splats');
+	let pointerMode = $state<PointerMode>(AFTERGLOW_CONFIG.pointerMode ?? 'hybrid');
+	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 3.8);
+	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 36);
+	let initialSplatDistribution = $state<InitialSplatDistribution>(
+		AFTERGLOW_CONFIG.initialSplatDistribution ?? 'stratified'
+	);
+	let fillIntensity = $state(LOOKS.splats.intensity);
+	let fillContrast = $state(LOOKS.splats.contrast);
 	let fillSwirl = $state(22);
-	let hotHex = $state(LOOKS.marbling.hotHex);
-	let initialDecay = $state(AFTERGLOW_CONFIG.initialDensityDissipation ?? 1.65);
-	let coolDuration = $state(AFTERGLOW_CONFIG.initialDensityDissipationDuration ?? 2.1);
-	let decayCurve = $state<DissipationCurve>('easeOut');
-	let lockTarget = $state(LOOKS.marbling.lockTarget);
+	let hotHex = $state(LOOKS.splats.hotHex);
+	let initialDecay = $state(LOOKS.splats.initialDecay);
+	let coolDuration = $state(LOOKS.splats.coolDuration);
+	let decayCurve = $state<DissipationCurve>(LOOKS.splats.decayCurve);
+	let dragDecay = $state(LOOKS.splats.dragDecay);
+	let lockTarget = $state(LOOKS.splats.lockTarget);
 	let steadyDecay = $state(0);
-	let velocityDissipation = $state(0.45);
+	let velocityDissipation = $state(LOOKS.splats.velocityDissipation);
 	let ambientDrift = $state(0);
-	let stirRadius = $state(0.18);
-	let stirForce = $state(2600);
-	let curl = $state(14);
+	let pointerRadius = $state(AFTERGLOW_CONFIG.splatRadius ?? 0.34);
+	let pointerForce = $state(AFTERGLOW_CONFIG.splatForce ?? 4200);
+	let curl = $state(LOOKS.splats.curl);
+	let shading = $state(LOOKS.splats.shading);
 	let dyeAdvection = $state<DyeAdvection>('maccormack');
 	let controlsOpen = $state(true);
 	let showOverlayCopy = $state(true);
@@ -136,14 +221,17 @@
 	const look = $derived(LOOKS[lookId]);
 	const hotColor = $derived(hexToRgb01(hotHex));
 
-	const initialFill = $derived<InitialFillConfig>({
-		mode: look.fillMode,
-		hotColor,
-		colors: look.fillMode === 'palette' ? AFTERGLOW_CONFIG.initialFill?.colors : undefined,
-		intensity: fillIntensity,
-		scale: 2.3,
-		contrast: fillContrast,
-		swirl: fillSwirl
+	const initialFill = $derived.by<InitialFillConfig | null>(() => {
+		if (look.opening === 'splats') return null;
+		return {
+			mode: look.opening,
+			hotColor,
+			colors: look.opening === 'palette' ? AFTERGLOW_MARBLING_CONFIG.initialFill?.colors : undefined,
+			intensity: fillIntensity,
+			scale: 2.3,
+			contrast: fillContrast,
+			swirl: fillSwirl
+		};
 	});
 
 	const colorRamp = $derived.by<ReadonlyArray<RGB> | null>(() => {
@@ -179,7 +267,15 @@
 		fillIntensity = cfg.intensity;
 		fillContrast = cfg.contrast;
 		hotHex = cfg.hotHex;
+		initialDecay = cfg.initialDecay;
+		coolDuration = cfg.coolDuration;
+		decayCurve = cfg.decayCurve;
+		dragDecay = cfg.dragDecay;
 		lockTarget = cfg.lockTarget;
+		velocityDissipation = cfg.velocityDissipation;
+		curl = cfg.curl;
+		shading = cfg.shading;
+		pointerMode = cfg.opening === 'splats' ? 'hybrid' : 'stir';
 		stageKey++;
 	}
 
@@ -228,11 +324,15 @@
 				simResolution={128}
 				dyeResolution={512}
 				initialSplatCount={0}
+				initialSplatDensity={look.opening === 'splats' ? initialSplatDensity : null}
+				initialSplatRadius={look.opening === 'splats' ? initialSplatRadius : null}
+				{initialSplatDistribution}
 				{initialFill}
 				densityDissipation={steadyDecay}
 				initialDensityDissipation={initialDecay}
 				initialDensityDissipationDuration={coolDuration}
 				initialDensityDissipationCurve={decayCurve}
+				interactionDensityDissipation={dragDecay > 0 ? dragDecay : null}
 				densityLockTarget={lockTarget > 0 ? lockTarget : null}
 				{dyeAdvection}
 				{colorRamp}
@@ -240,23 +340,23 @@
 				{velocityDissipation}
 				{ambientDrift}
 				{curl}
-				vorticityAdaptive={0.5}
+				vorticityAdaptive={0.35}
 				pressure={0.8}
-				pressureIterations={16}
+				pressureIterations={24}
 				{pointerMode}
 				splatOnHover={true}
-				splatRadius={stirRadius}
-				{stirRadius}
-				splatForce={stirForce}
-				{stirForce}
-				shading={true}
-				specular={0.18}
+				splatRadius={pointerRadius}
+				stirRadius={pointerRadius * 0.72}
+				splatForce={pointerForce}
+				stirForce={pointerForce * 0.75}
+				{shading}
+				specular={shading ? 0.14 : 0}
 				toneMapping={look.toneMapping}
 				bloom={true}
 				bloomIterations={5}
 				bloomResolution={160}
-				bloomIntensity={0.55}
-				bloomThreshold={0.85}
+				bloomIntensity={0.45}
+				bloomThreshold={0.9}
 				sunrays={false}
 				backColor={look.backColor}
 			>
@@ -264,8 +364,8 @@
 					<div class="hero-copy">
 						<h1>Afterglow</h1>
 						<p>
-							Starts saturated, cools into a steady field, then stops decaying. Move the cursor to stir
-							without adding splats.
+							Giant stratified splats flood the canvas, cool gently along an asymptotic curve, then lock.
+							Hover to stir; click and drag to paint fine ribbons.
 						</p>
 					</div>
 				{/if}
@@ -282,11 +382,15 @@
 						simResolution={128}
 						dyeResolution={512}
 						initialSplatCount={0}
+						initialSplatDensity={look.opening === 'splats' ? initialSplatDensity : null}
+						initialSplatRadius={look.opening === 'splats' ? initialSplatRadius : null}
+						{initialSplatDistribution}
 						{initialFill}
 						densityDissipation={steadyDecay}
 						initialDensityDissipation={initialDecay}
 						initialDensityDissipationDuration={coolDuration}
 						initialDensityDissipationCurve={decayCurve}
+						interactionDensityDissipation={dragDecay > 0 ? dragDecay : null}
 						densityLockTarget={lockTarget > 0 ? lockTarget : null}
 						{dyeAdvection}
 						{colorRamp}
@@ -294,23 +398,23 @@
 						{velocityDissipation}
 						{ambientDrift}
 						{curl}
-						vorticityAdaptive={0.5}
+						vorticityAdaptive={0.35}
 						pressure={0.8}
-						pressureIterations={16}
+						pressureIterations={24}
 						{pointerMode}
 						splatOnHover={true}
-						splatRadius={stirRadius}
-						{stirRadius}
-						splatForce={stirForce}
-						{stirForce}
-						shading={true}
-						specular={0.18}
+						splatRadius={pointerRadius}
+						stirRadius={pointerRadius * 0.72}
+						splatForce={pointerForce}
+						stirForce={pointerForce * 0.75}
+						{shading}
+						specular={shading ? 0.14 : 0}
 						toneMapping={look.toneMapping}
 						bloom={true}
 						bloomIterations={5}
 						bloomResolution={160}
-						bloomIntensity={0.55}
-						bloomThreshold={0.85}
+						bloomIntensity={0.45}
+						bloomThreshold={0.9}
 						sunrays={false}
 						{containerShape}
 						backColor={look.backColor}
@@ -376,7 +480,7 @@
 				</div>
 
 				<div class="section">
-					<div class="section-title">Opening fill</div>
+					<div class="section-title">Opening</div>
 					<label class="row">
 						<span>look</span>
 						<select
@@ -388,49 +492,75 @@
 							{/each}
 						</select>
 					</label>
-					<label class="row">
-						<span>hotColor</span>
-						<div class="color-wrap">
-							<input type="color" bind:value={hotHex} onchange={reignite} aria-label="Hottest opening color" />
-							<code>{hotHex}</code>
-						</div>
-					</label>
-					<label class="row">
-						<span>intensity</span>
-						<input type="range" min="1" max="4.5" step="0.1" bind:value={fillIntensity} onchange={reignite} />
-						<span class="val">{fillIntensity.toFixed(1)}</span>
-					</label>
-					<label class="row">
-						<span>contrast</span>
-						<input type="range" min="0.1" max="0.9" step="0.02" bind:value={fillContrast} onchange={reignite} />
-						<span class="val">{fillContrast.toFixed(2)}</span>
-					</label>
-					<label class="row">
-						<span>initial swirl</span>
-						<input type="range" min="0" max="60" step="1" bind:value={fillSwirl} onchange={reignite} />
-						<span class="val">{fillSwirl}</span>
-					</label>
+					{#if look.opening === 'splats'}
+						<label class="row">
+							<span>splatDist</span>
+							<select bind:value={initialSplatDistribution} onchange={() => stageKey++}>
+								<option value="stratified">stratified (even)</option>
+								<option value="random">random</option>
+							</select>
+						</label>
+						<label class="row">
+							<span>initRadius</span>
+							<input type="range" min="0.5" max="5" step="0.1" bind:value={initialSplatRadius} onchange={() => stageKey++} />
+							<span class="val">{initialSplatRadius.toFixed(1)}</span>
+						</label>
+						<label class="row">
+							<span>initDensity</span>
+							<input type="range" min="6" max="48" step="2" bind:value={initialSplatDensity} onchange={() => stageKey++} />
+							<span class="val">{initialSplatDensity}</span>
+						</label>
+					{:else}
+						<label class="row">
+							<span>hotColor</span>
+							<div class="color-wrap">
+								<input type="color" bind:value={hotHex} onchange={reignite} aria-label="Hottest opening color" />
+								<code>{hotHex}</code>
+							</div>
+						</label>
+						<label class="row">
+							<span>intensity</span>
+							<input type="range" min="1" max="4.5" step="0.1" bind:value={fillIntensity} onchange={reignite} />
+							<span class="val">{fillIntensity.toFixed(1)}</span>
+						</label>
+						<label class="row">
+							<span>contrast</span>
+							<input type="range" min="0.1" max="0.9" step="0.02" bind:value={fillContrast} onchange={reignite} />
+							<span class="val">{fillContrast.toFixed(2)}</span>
+						</label>
+						<label class="row">
+							<span>initial swirl</span>
+							<input type="range" min="0" max="60" step="1" bind:value={fillSwirl} onchange={reignite} />
+							<span class="val">{fillSwirl}</span>
+						</label>
+					{/if}
 				</div>
 
 				<div class="section">
 					<div class="section-title">Decay → Lock-In</div>
 					<label class="row">
 						<span>initialDecay</span>
-						<input type="range" min="0" max="3" step="0.05" bind:value={initialDecay} />
+						<input type="range" min="0" max="2.5" step="0.02" bind:value={initialDecay} />
 						<span class="val">{initialDecay.toFixed(2)}</span>
 					</label>
 					<label class="row">
 						<span>coolDuration</span>
-						<input type="range" min="0" max="5" step="0.1" bind:value={coolDuration} />
+						<input type="range" min="0" max="20" step="0.5" bind:value={coolDuration} />
 						<span class="val">{coolDuration.toFixed(1)}s</span>
 					</label>
 					<label class="row">
 						<span>curve</span>
 						<select bind:value={decayCurve}>
+							<option value="exp">exp (asymptotic)</option>
 							<option value="easeOut">easeOut</option>
 							<option value="linear">linear</option>
 							<option value="step">step</option>
 						</select>
+					</label>
+					<label class="row">
+						<span>dragDecay</span>
+						<input type="range" min="0" max="0.25" step="0.01" bind:value={dragDecay} />
+						<span class="val">{dragDecay > 0 ? dragDecay.toFixed(2) : 'off'}</span>
 					</label>
 					<label class="row">
 						<span>lockTarget</span>
@@ -445,24 +575,27 @@
 				</div>
 
 				<div class="section">
-					<div class="section-title">Stirring &amp; Motion</div>
+					<div class="section-title">Interaction &amp; Motion</div>
 					<div class="seg">
+						<button type="button" class:active={pointerMode === 'hybrid'} onclick={() => (pointerMode = 'hybrid')}>
+							Hybrid
+						</button>
 						<button type="button" class:active={pointerMode === 'stir'} onclick={() => (pointerMode = 'stir')}>
-							Stir (velocity)
+							Stir
 						</button>
 						<button type="button" class:active={pointerMode === 'splat'} onclick={() => (pointerMode = 'splat')}>
-							Splat (paint)
+							Splat
 						</button>
 					</div>
 					<label class="row">
-						<span>stirRadius</span>
-						<input type="range" min="0.06" max="0.45" step="0.01" bind:value={stirRadius} />
-						<span class="val">{stirRadius.toFixed(2)}</span>
+						<span>pointerRadius</span>
+						<input type="range" min="0.06" max="0.6" step="0.01" bind:value={pointerRadius} />
+						<span class="val">{pointerRadius.toFixed(2)}</span>
 					</label>
 					<label class="row">
-						<span>stirForce</span>
-						<input type="range" min="600" max="6000" step="100" bind:value={stirForce} />
-						<span class="val">{stirForce}</span>
+						<span>pointerForce</span>
+						<input type="range" min="600" max="7000" step="100" bind:value={pointerForce} />
+						<span class="val">{pointerForce}</span>
 					</label>
 					<label class="row">
 						<span>velDamping</span>
@@ -476,8 +609,12 @@
 					</label>
 					<label class="row">
 						<span>curl</span>
-						<input type="range" min="0" max="40" step="1" bind:value={curl} />
+						<input type="range" min="0" max="50" step="1" bind:value={curl} />
 						<span class="val">{curl}</span>
+					</label>
+					<label class="check">
+						<input type="checkbox" bind:checked={shading} />
+						<span>Shading &amp; specular</span>
 					</label>
 					<label class="check">
 						<input

@@ -1,15 +1,17 @@
 <!--
   svelte-fluid — Afterglow preset
 
-  Visual intent: Big Bang cooling into a relic tapestry — opens in a luminous,
-  homogeneous incandescent glow, cools gently across the filmic/ramp shoulder
-  into sweeping marbled filaments, then locks decay to zero. Moving the cursor
-  stirs and accelerates the locked fluid (zero new splats, zero further decay),
-  kept crisp by 2nd-order MacCormack dye advection.
+  Visual intent: Big Bang cooling into a locked tapestry — opens with stratified
+  giant colliding multi-splats that flood the canvas homogeneously, cools gently
+  along an asymptotic exponential tail into rich marbled filaments, then locks
+  decay to exact zero. By default (`pointerMode="hybrid"`), hovering stirs the
+  locked tapestry velocity-only while click-dragging paints fine ribbons with a
+  whisper of anti-whiteout cooling that immediately re-locks on release.
 
-  Supports two visual modes via `variant`:
-  - `'marbling'` (default): curated cosmic-silk RGB marbling with AgX tone mapping.
-  - `'thermal'`: scalar energy field mapped through an HDR hot-white → gold → crimson → indigo ramp.
+  Supports three opening modes via `variant`:
+  - `'splats'` (default): stratified giant colliding multi-splats + AgX highlight roll-off.
+  - `'marbling'`: procedural cosmic-silk RGB marbling (`initialFill`) with AgX tone mapping.
+  - `'thermal'`: procedural energy field mapped through an HDR hot-white → gold → crimson → indigo ramp.
 -->
 
 <script lang="ts" module>
@@ -21,7 +23,7 @@
 	import { forwardFluidHandle } from '../engine/performance-governor.js';
 	import type { AfterglowProps, FluidHandle } from '../engine/types.js';
 	import { AFTERGLOW_CONFIG } from './registry.js';
-	import { AFTERGLOW_THERMAL_CONFIG } from './registry.js';
+	import { AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG } from './registry.js';
 
 	let {
 		width,
@@ -34,15 +36,23 @@
 		lazy,
 		pointerInput = true,
 		splatOnHover = true,
-		pointerMode = 'stir',
+		pointerMode,
+		interactionDensityDissipation,
 		ambientDrift = 0,
-		variant = 'marbling',
+		variant = 'splats',
+		transparent,
 		'aria-label': ariaLabel,
 		backColor
 	}: AfterglowProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
-	const thermal = $derived(variant === 'thermal');
+	const variantConfig = $derived(
+		variant === 'thermal'
+			? AFTERGLOW_THERMAL_CONFIG
+			: variant === 'marbling'
+				? AFTERGLOW_MARBLING_CONFIG
+				: AFTERGLOW_CONFIG
+	);
 
 	export const handle: FluidHandle = forwardFluidHandle(() => inner?.handle);
 </script>
@@ -50,10 +60,9 @@
 <Fluid
 	bind:this={inner}
 	{...AFTERGLOW_CONFIG}
-	initialFill={thermal ? AFTERGLOW_THERMAL_CONFIG.initialFill : AFTERGLOW_CONFIG.initialFill}
-	densityLockTarget={thermal ? AFTERGLOW_THERMAL_CONFIG.densityLockTarget : AFTERGLOW_CONFIG.densityLockTarget}
-	colorRamp={thermal ? AFTERGLOW_THERMAL_CONFIG.colorRamp : null}
-	colorRampRange={thermal ? AFTERGLOW_THERMAL_CONFIG.colorRampRange : undefined}
+	{...(variant === 'splats' ? {} : variantConfig)}
+	colorRamp={variant === 'thermal' ? AFTERGLOW_THERMAL_CONFIG.colorRamp : null}
+	colorRampRange={variant === 'thermal' ? AFTERGLOW_THERMAL_CONFIG.colorRampRange : undefined}
 	{width}
 	{height}
 	{maxPixelRatio}
@@ -64,8 +73,10 @@
 	{lazy}
 	{pointerInput}
 	{splatOnHover}
-	{pointerMode}
+	pointerMode={pointerMode ?? variantConfig.pointerMode}
+	interactionDensityDissipation={interactionDensityDissipation ?? variantConfig.interactionDensityDissipation}
 	{ambientDrift}
+	{transparent}
 	aria-label={ariaLabel}
 	backColor={backColor ?? AFTERGLOW_CONFIG.backColor}
 />

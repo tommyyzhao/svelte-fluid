@@ -6,10 +6,13 @@
 export type ToneMapping = 'neutral' | 'agx' | 'none';
 
 /** Pointer interaction mode. See {@link FluidConfig.pointerMode}. */
-export type PointerMode = 'splat' | 'stir';
+export type PointerMode = 'splat' | 'stir' | 'hybrid';
 
 /** Easing curve for the initial density-dissipation ramp. See {@link FluidConfig.initialDensityDissipationCurve}. */
-export type DissipationCurve = 'linear' | 'easeOut' | 'step';
+export type DissipationCurve = 'linear' | 'easeOut' | 'exp' | 'step';
+
+/** Spatial distribution for opening random splats. See {@link FluidConfig.initialSplatDistribution}. */
+export type InitialSplatDistribution = 'random' | 'stratified';
 
 /** Ordinary dye advection scheme. See {@link FluidConfig.dyeAdvection}. */
 export type DyeAdvection = 'semilagrangian' | 'maccormack';
@@ -539,11 +542,21 @@ export interface FluidConfig {
 	/**
 	 * Easing curve for the initial dissipation ramp.
 	 * - `'linear'` (default): uniform linear interpolation from `initialDensityDissipation` to `densityDissipation`.
-	 * - `'easeOut'`: decelerates smoothly into the steady-state value (ideal for graceful lock-in).
+	 * - `'easeOut'`: quadratic ease-out into the steady-state value.
+	 * - `'exp'`: smooth exponential decay tail (starts gently, drops rapidly across the first third, then whispers asymptoticaly to exact steady-state lock).
 	 * - `'step'`: holds `initialDensityDissipation` for the full duration, then snaps to `densityDissipation`.
 	 * Hot-updatable.
 	 */
 	initialDensityDissipationCurve?: DissipationCurve;
+	/**
+	 * Optional whisper density dissipation applied ONLY while a pointer is
+	 * actively pressed and injecting splats (`pointerMode` `'splat'` or `'hybrid'`),
+	 * immediately returning to `densityDissipation` on release. Prevents additive
+	 * whiteout on locked (`densityDissipation: 0`) canvases while keeping new
+	 * strokes permanently locked once released. Ignored when `handle.lockDecay()`
+	 * is manually engaged. Default `null` (disabled). Hot-updatable.
+	 */
+	interactionDensityDissipation?: number | null;
 	/**
 	 * Optional peak-dye lock threshold (0–HDR linear RGB). When positive and
 	 * `densityDissipation` is 0 (or lower than the initial dissipation), the
@@ -579,9 +592,11 @@ export interface FluidConfig {
 	colorRampRange?: [number, number];
 	/**
 	 * How pointer interaction affects the fluid.
-	 * - `'splat'` (default): injects both velocity and dye/thickness.
+	 * - `'splat'` (default): injects both velocity and dye/thickness on hover (if `splatOnHover`) and drag.
 	 * - `'stir'`: injects velocity only — accelerates and swirls existing fluid
 	 *   without introducing any new dye splats or thickness dose.
+	 * - `'hybrid'`: hover stirs velocity-only (zero new dye, zero decay); press + drag
+	 *   injects crisp splats (pair with `interactionDensityDissipation` to prevent whiteout).
 	 * Hot-updatable.
 	 */
 	pointerMode?: PointerMode;
@@ -806,6 +821,30 @@ export interface FluidConfig {
 	initialSplatCountMax?: number;
 	/** Exact initial splat count (overrides min/max if set). */
 	initialSplatCount?: number;
+	/**
+	 * Optional radius override (same units as `splatRadius`) applied ONLY to
+	 * opening splats at construction and `handle.reseed()`. Enables giant
+	 * overlapping opening plumes (e.g. `2.8–4.0`) paired with crisp fine pointer
+	 * strokes (`splatRadius: 0.25–0.35`) without runtime timers. Construct-only.
+	 * Default `null` (reuses `splatRadius`).
+	 */
+	initialSplatRadius?: number | null;
+	/**
+	 * Optional aspect-balanced opening splat density (splats per square canvas,
+	 * scaled cleanly for landscape and portrait aspect ratios and clamped to
+	 * `[4, 64]`). When positive, overrides `initialSplatCount*` so small cards
+	 * and ultrawide viewports achieve uniform opening coverage. Construct-only.
+	 * Default `null` (disabled).
+	 */
+	initialSplatDensity?: number | null;
+	/**
+	 * Spatial distribution for opening splats.
+	 * - `'random'` (default): uniform seeded PRNG placement.
+	 * - `'stratified'`: 2D golden-ratio R2 low-discrepancy placement with light
+	 *   jitter for homogeneous edge-to-edge opening coverage with zero dark corners.
+	 * Construct-only.
+	 */
+	initialSplatDistribution?: InitialSplatDistribution;
 	/**
 	 * Enable mouse / touch / pen input (Pointer Events). Default true.
 	 * A canvas-target instance sets `touch-action: none` on its canvas only
