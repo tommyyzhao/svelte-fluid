@@ -57,9 +57,9 @@
 			lockTarget: 0,
 			dragDecay: AFTERGLOW_CONFIG.interactionDensityDissipation ?? 0,
 			velocityDissipation: AFTERGLOW_CONFIG.velocityDissipation ?? 0.72,
-			curl: AFTERGLOW_CONFIG.curl ?? 20,
+			curl: AFTERGLOW_CONFIG.curl ?? 22,
 			shading: true,
-			toneMapping: 'agx',
+			toneMapping: AFTERGLOW_CONFIG.toneMapping ?? 'none',
 			colorRamp: null,
 			colorRampRange: [0, 1],
 			backColor: AFTERGLOW_CONFIG.backColor ?? { r: 6, g: 6, b: 10 }
@@ -70,15 +70,15 @@
 			hotHex: '#fffaf0',
 			intensity: 3.1,
 			contrast: 0.48,
-			initialDecay: 0.3,
-			coolDuration: 3.5,
+			initialDecay: 0.38,
+			coolDuration: 2.8,
 			decayCurve: 'exp',
 			lockTarget: 0,
 			dragDecay: 0,
-			velocityDissipation: 0.78,
-			curl: 20,
+			velocityDissipation: 0.72,
+			curl: 22,
 			shading: false,
-			toneMapping: 'neutral',
+			toneMapping: 'none',
 			colorRamp: null,
 			colorRampRange: [0, 1],
 			backColor: { r: 4, g: 4, b: 6 }
@@ -188,8 +188,8 @@
 	let cardShape = $state<CardShape>('roundedRect');
 	let lookId = $state<LookId>('splats');
 	let pointerMode = $state<PointerMode>(AFTERGLOW_CONFIG.pointerMode ?? 'hybrid');
-	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 3.8);
-	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 36);
+	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 1.25);
+	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 24);
 	let initialSplatDistribution = $state<InitialSplatDistribution>(
 		AFTERGLOW_CONFIG.initialSplatDistribution ?? 'stratified'
 	);
@@ -346,7 +346,7 @@
 				{colorRamp}
 				colorRampRange={look.colorRampRange}
 				{velocityDissipation}
-				viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.1}
+				viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.08}
 				viscosityIterations={AFTERGLOW_CONFIG.viscosityIterations ?? 4}
 				{ambientDrift}
 				{curl}
@@ -365,8 +365,8 @@
 				bloom={true}
 				bloomIterations={5}
 				bloomResolution={160}
-				bloomIntensity={0.45}
-				bloomThreshold={0.9}
+				bloomIntensity={0.35}
+				bloomThreshold={0.85}
 				sunrays={false}
 				backColor={look.backColor}
 			>
@@ -406,7 +406,7 @@
 						{colorRamp}
 						colorRampRange={look.colorRampRange}
 						{velocityDissipation}
-						viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.1}
+						viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.08}
 						viscosityIterations={AFTERGLOW_CONFIG.viscosityIterations ?? 4}
 						{ambientDrift}
 						{curl}

@@ -43,6 +43,7 @@ function dyeStats(engine: FluidEngine) {
 	let sumSq = 0;
 	let maxChan = 0;
 	let sumHeight = 0;
+	let sumSat = 0;
 	const n = data.length / 4;
 	for (let i = 0; i < data.length; i += 4) {
 		const r = data[i];
@@ -53,14 +54,25 @@ function dyeStats(engine: FluidEngine) {
 		const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
 		if (lum < minLum) minLum = lum;
 		if (lum > maxLum) maxLum = lum;
-		maxChan = Math.max(maxChan, r, g, b);
+		const hi = Math.max(r, g, b);
+		const lo = Math.min(r, g, b);
+		maxChan = Math.max(maxChan, hi);
+		sumSat += hi > 1e-4 ? (hi - lo) / hi : 0;
 		sumLum += lum;
 		sumSq += lum * lum;
 		sumHeight += a;
 	}
 	const meanLum = sumLum / n;
 	const variance = Math.max(0, sumSq / n - meanLum * meanLum);
-	return { minLum, maxLum, meanLum, stdLum: Math.sqrt(variance), maxChan, meanHeight: sumHeight / n };
+	return {
+		minLum,
+		maxLum,
+		meanLum,
+		stdLum: Math.sqrt(variance),
+		maxChan,
+		meanHeight: sumHeight / n,
+		meanSat: sumSat / n
+	};
 }
 
 function maxSpeed(engine: FluidEngine) {
@@ -88,19 +100,20 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		document.body.appendChild(canvas);
 		try {
 			const s0 = dyeStats(engine);
-			// Stratified giant opening splats cover the entire domain on frame 0 with no dark corners.
-			expect(s0.minLum).toBeGreaterThan(0.25);
-			expect(s0.meanLum).toBeGreaterThan(0.8);
+			// Stratified opening splats stay spatially distinct (preserving pure hue saturation instead of washing out to gray).
+			expect(s0.meanLum).toBeGreaterThan(0.35);
+			expect(s0.meanSat).toBeGreaterThan(0.45);
 			expect(maxSpeed(engine)).toBeGreaterThan(10);
 
-			// Advance past the 3.2s exponential cooling tail (210 steps at 60 Hz) into exact zero-decay lock.
-			engine.advance(210, 1 / 60);
+			// Advance past the 2.8s exponential cooling tail (180 steps at 60 Hz) into exact zero-decay lock.
+			engine.advance(180, 1 / 60);
 			expect(engine.isDecayLocked).toBe(true);
 			expect(engine.effectiveDensityDissipation).toBe(0);
 			const locked = dyeStats(engine);
-			// Cools gently from incandescent opening into a lush, locked tapestry with vivid contrast.
+			// Cools gently into vivid, saturated colored ribbons (never white-to-gray).
 			expect(locked.meanLum).toBeLessThan(s0.meanLum * 0.9);
-			expect(locked.meanLum).toBeGreaterThan(0.5);
+			expect(locked.meanLum).toBeGreaterThan(0.2);
+			expect(locked.meanSat).toBeGreaterThan(0.4);
 			expect(locked.stdLum).toBeGreaterThan(0.05);
 
 			// Regression test: hovering on a window-targeted FluidBackground must NEVER trigger
@@ -141,9 +154,9 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 				speed10s: speed10s.toFixed(4),
 				speed20s: speed20s.toFixed(4)
 			});
-			expect(Math.abs(after10s.meanLum - locked.meanLum) / locked.meanLum, statsMsg).toBeLessThan(0.04);
-			// Steady-state conservation: across a full subsequent 10s window, luminance stays locked within 1%.
-			expect(Math.abs(after20s.meanLum - after10s.meanLum) / after10s.meanLum, statsMsg).toBeLessThan(0.01);
+			expect(Math.abs(after10s.meanLum - locked.meanLum) / locked.meanLum, statsMsg).toBeLessThan(0.06);
+			// Steady-state conservation: across a full subsequent 10s window, luminance stays locked within 0.5%.
+			expect(Math.abs(after20s.meanLum - after10s.meanLum) / after10s.meanLum, statsMsg).toBeLessThan(0.005);
 			// Viscosity + adaptive vorticity damp micro-eddies cleanly below SETTLE_VELOCITY_EPSILON (0.5).
 			expect(speed10s, statsMsg).toBeLessThan(2);
 			expect(speed20s, statsMsg).toBeLessThan(0.5);

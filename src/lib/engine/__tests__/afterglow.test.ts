@@ -345,8 +345,10 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 	it('pins flagship Afterglow presets to 3.2s exp cooling lock, zero default interaction decay, and adaptive vorticity', () => {
 		expect(AFTERGLOW_CONFIG.initialFill).toBeNull();
 		expect(AFTERGLOW_CONFIG.initialSplatDensity).toBeGreaterThanOrEqual(20);
-		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeGreaterThanOrEqual(2);
+		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeGreaterThanOrEqual(0.8);
+		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeLessThanOrEqual(1.6);
 		expect(AFTERGLOW_CONFIG.initialSplatDistribution).toBe('stratified');
+		expect(AFTERGLOW_CONFIG.toneMapping).toBe('none');
 		expect(AFTERGLOW_CONFIG.densityDissipation).toBe(0);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeGreaterThan(0.2);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeLessThan(0.6);
