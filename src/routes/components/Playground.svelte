@@ -507,8 +507,8 @@
 			splatRadius: 0.32,
 			splatForce: 4200,
 			densityDissipation: 0,
-			initialDensityDissipation: 4.4,
-			initialDensityDissipationDuration: 2.8,
+			initialDensityDissipation: 1.25,
+			initialDensityDissipationDuration: 8.0,
 			initialDensityDissipationCurve: 'exp',
 			interactionDensityDissipation: 0,
 			densityLockTarget: 0,
@@ -527,9 +527,9 @@
 			glass: false,
 			pointerMode: 'hybrid',
 			initialFillMode: 'none',
-			initialSplatRadius: 2.25,
+			initialSplatRadius: 2.35,
 			initialSplatDensity: 24,
-			initialSplatIntensity: 10,
+			initialSplatIntensity: 14,
 			initialSplatDistribution: 'stratified',
 			dyeAdvection: 'maccormack',
 			colorRampPreset: 'none',
@@ -537,7 +537,7 @@
 			toneMapping: 'none',
 			backColor: { r: 6, g: 6, b: 10 },
 			initialBackColor: { r: 255, g: 255, b: 255 },
-			initialBackColorDuration: 2.2
+			initialBackColorDuration: 3.5
 		},
 		Glass: {
 			mode: 'fluid',

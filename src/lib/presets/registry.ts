@@ -760,13 +760,13 @@ export const TESLA_VALVE_CONFIG: PresetConfig = {
 export const AFTERGLOW_CONFIG: PresetConfig = {
 	initialSplatCount: 0,
 	initialSplatDensity: 24,
-	initialSplatRadius: 2.25,
-	initialSplatIntensity: 10,
+	initialSplatRadius: 2.35,
+	initialSplatIntensity: 14,
 	initialSplatDistribution: 'stratified',
 	initialFill: null,
 	densityDissipation: 0,
-	initialDensityDissipation: 4.4,
-	initialDensityDissipationDuration: 2.8,
+	initialDensityDissipation: 1.25,
+	initialDensityDissipationDuration: 8.0,
 	initialDensityDissipationCurve: 'exp',
 	interactionDensityDissipation: null,
 	densityLockTarget: null,
@@ -801,7 +801,7 @@ export const AFTERGLOW_CONFIG: PresetConfig = {
 	dyeResolution: 512,
 	backColor: { r: 6, g: 6, b: 10 },
 	initialBackColor: { r: 255, g: 255, b: 255 },
-	initialBackColorDuration: 2.2
+	initialBackColorDuration: 3.5
 };
 
 export const AFTERGLOW_MARBLING_CONFIG: PresetConfig = {

@@ -70,8 +70,8 @@
 			hotHex: '#fffaf0',
 			intensity: 3.1,
 			contrast: 0.48,
-			initialDecay: 4.4,
-			coolDuration: 2.8,
+			initialDecay: 1.25,
+			coolDuration: 8.0,
 			decayCurve: 'exp',
 			lockTarget: 0,
 			dragDecay: 0,
@@ -188,11 +188,11 @@
 	let cardShape = $state<CardShape>('roundedRect');
 	let lookId = $state<LookId>('splats');
 	let pointerMode = $state<PointerMode>(AFTERGLOW_CONFIG.pointerMode ?? 'hybrid');
-	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 2.25);
+	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 2.35);
 	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 24);
-	let initialSplatIntensity = $state(AFTERGLOW_CONFIG.initialSplatIntensity ?? 10);
+	let initialSplatIntensity = $state(AFTERGLOW_CONFIG.initialSplatIntensity ?? 14);
 	let initialBackColorHex = $state('#ffffff');
-	let initialBackColorDuration = $state(AFTERGLOW_CONFIG.initialBackColorDuration ?? 2.2);
+	let initialBackColorDuration = $state(AFTERGLOW_CONFIG.initialBackColorDuration ?? 3.5);
 	let useInitialBackColor = $state(AFTERGLOW_CONFIG.initialBackColor != null);
 	let initialSplatDistribution = $state<InitialSplatDistribution>(
 		AFTERGLOW_CONFIG.initialSplatDistribution ?? 'stratified'
@@ -559,7 +559,7 @@
 						</label>
 						<label class="row">
 							<span>initIntensity</span>
-							<input type="range" min="1" max="12" step="0.5" bind:value={initialSplatIntensity} onchange={() => stageKey++} />
+							<input type="range" min="1" max="20" step="0.5" bind:value={initialSplatIntensity} onchange={() => stageKey++} />
 							<span class="val">{initialSplatIntensity.toFixed(1)}×</span>
 						</label>
 					{:else}

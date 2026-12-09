@@ -106,21 +106,30 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		document.body.appendChild(canvas);
 		try {
 			const s0 = dyeStats(engine);
-			// Big Bang opening: 100% homogeneous pure-white clip (min(r,g,b) >= 1.0 across the canvas)
-			// while retaining a strong HDR chromatic ratio underneath so cooling reveals vivid colored ribbons.
-			expect(s0.whiteFraction, JSON.stringify({ minChan: s0.minChan, whiteFraction: s0.whiteFraction, s0Sat: s0.meanSat })).toBeGreaterThan(0.98);
+			// Big Bang opening: 100% homogeneous pure-white overexposure on frame 0
+			// while retaining a strong HDR chromatic ratio underneath so slow cooling reveals vivid ribbons.
+			expect(s0.whiteFraction, JSON.stringify({ minChan: s0.minChan, whiteFraction: s0.whiteFraction, s0Sat: s0.meanSat })).toBeGreaterThan(0.99);
 			expect(s0.meanSat).toBeGreaterThan(0.35);
 			expect(maxSpeed(engine)).toBeGreaterThan(10);
 
-			// Advance past the 2.8s exponential cooling tail (180 steps at 60 Hz) into exact zero-decay lock.
-			engine.advance(180, 1 / 60);
+			// At T+0.5s (30 steps at 60 Hz): STILL practically overblown white exposure (>85% clipped white),
+			// with only the tiniest microscopic hints of color beginning to emerge.
+			engine.advance(30, 1 / 60);
+			const sHalf = dyeStats(engine);
+			expect(
+				sHalf.whiteFraction,
+				JSON.stringify({ t05White: sHalf.whiteFraction, t05MinChan: sHalf.minChan, t05Lum: sHalf.meanLum, t05Sat: sHalf.meanSat })
+			).toBeGreaterThan(0.85);
+
+			// Advance through the slow asymptotic exponential cooling tail (8.0s total -> 465 more steps) into exact zero-decay lock.
+			engine.advance(465, 1 / 60);
 			expect(engine.isDecayLocked).toBe(true);
 			expect(engine.effectiveDensityDissipation).toBe(0);
 			const locked = dyeStats(engine);
-			// Cools straight out of pure white into vivid, saturated colored ribbons (never white-to-gray).
+			// Cools straight out of overblown white into vivid, luminous colored ribbons (never white-to-gray).
 			expect(locked.meanLum, JSON.stringify({ s0: s0.meanLum, locked: locked.meanLum, lockedSat: locked.meanSat, whiteFraction: locked.whiteFraction })).toBeLessThan(s0.meanLum * 0.25);
-			expect(locked.meanLum).toBeGreaterThan(0.3);
-			expect(locked.whiteFraction).toBeLessThan(0.15);
+			expect(locked.meanLum).toBeGreaterThan(0.35);
+			expect(locked.whiteFraction).toBeLessThan(0.3);
 			expect(locked.meanSat, JSON.stringify({ lockedSat: locked.meanSat, lockedLum: locked.meanLum })).toBeGreaterThan(0.35);
 			expect(locked.stdLum).toBeGreaterThan(0.05);
 
@@ -330,7 +339,7 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		hud.appendChild(btn);
 		document.body.append(canvas, hud);
 		try {
-			engine.advance(210, 1 / 60);
+			engine.advance(490, 1 / 60);
 			expect(engine.isDecayLocked).toBe(true);
 			const rect = canvas.getBoundingClientRect();
 
