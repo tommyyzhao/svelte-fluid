@@ -70,7 +70,7 @@
 			hotHex: '#fffaf0',
 			intensity: 3.1,
 			contrast: 0.48,
-			initialDecay: 1.25,
+			initialDecay: 1.95,
 			coolDuration: 8.0,
 			decayCurve: 'exp',
 			lockTarget: 0,
@@ -188,9 +188,9 @@
 	let cardShape = $state<CardShape>('roundedRect');
 	let lookId = $state<LookId>('splats');
 	let pointerMode = $state<PointerMode>(AFTERGLOW_CONFIG.pointerMode ?? 'hybrid');
-	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 2.35);
+	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 2.2);
 	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 24);
-	let initialSplatIntensity = $state(AFTERGLOW_CONFIG.initialSplatIntensity ?? 14);
+	let initialSplatIntensity = $state(AFTERGLOW_CONFIG.initialSplatIntensity ?? 12);
 	let initialBackColorHex = $state('#ffffff');
 	let initialBackColorDuration = $state(AFTERGLOW_CONFIG.initialBackColorDuration ?? 3.5);
 	let useInitialBackColor = $state(AFTERGLOW_CONFIG.initialBackColor != null);
@@ -385,8 +385,8 @@
 				bloom={true}
 				bloomIterations={5}
 				bloomResolution={160}
-				bloomIntensity={0.35}
-				bloomThreshold={0.85}
+				bloomIntensity={AFTERGLOW_CONFIG.bloomIntensity ?? 0.18}
+				bloomThreshold={AFTERGLOW_CONFIG.bloomThreshold ?? 1.05}
 				sunrays={false}
 				backColor={look.backColor}
 				{initialBackColor}
@@ -448,8 +448,8 @@
 						bloom={true}
 						bloomIterations={5}
 						bloomResolution={160}
-						bloomIntensity={0.35}
-						bloomThreshold={0.85}
+						bloomIntensity={AFTERGLOW_CONFIG.bloomIntensity ?? 0.18}
+						bloomThreshold={AFTERGLOW_CONFIG.bloomThreshold ?? 1.05}
 						sunrays={false}
 						{containerShape}
 						backColor={look.backColor}

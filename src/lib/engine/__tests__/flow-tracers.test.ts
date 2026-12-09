@@ -532,7 +532,7 @@ describe('passive flow tracers', () => {
 				.map((n) => n.toString(16).padStart(2, '0'))
 				.join('');
 		expect(await hash(displayShaderSource)).toBe(
-			'253c5417b4b5997a26dba7a04a6af4ad720840e8b98815533f5edf42c16460b1'
+			'63366c3eb2b16337e99c29128a0316b7e65d5c3134182ab0c07a9860386c5769'
 		);
 	});
 });

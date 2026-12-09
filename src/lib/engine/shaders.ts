@@ -884,7 +884,12 @@ ${DYE_GEOMETRY_GLSL}
         // colour, so opaque and transparent modes agree and light backColors
         // keep dye hue as in 0.8.0.
         float outAlpha = max(display.r, max(display.g, display.b));
-        if (uCompositeBackground > 1.5) {
+        if (uCompositeBackground > 2.5) {
+            // Clamped source-over during initialBackColor fade so HDR overexposure
+            // (>1) stays pure white instead of subtracting backColor via (1 - outAlpha).
+            display += uBackColor * max(1.0 - outAlpha, 0.0);
+            outAlpha = 1.0;
+        } else if (uCompositeBackground > 1.5) {
             // Container-only backdrop: paint backColor strictly inside cmask while
             // leaving exterior, holes, and obstructed zones transparent. Preserves
             // HDR dye darkening inside cmask = 1 and exact premultiplied AA on edges.

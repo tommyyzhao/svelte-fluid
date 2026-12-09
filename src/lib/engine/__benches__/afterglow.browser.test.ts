@@ -432,4 +432,67 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		engine.advance(45, 1 / 60);
 		expect(readCenterR()).toBeLessThan(4);
 	});
+
+	it('renders actual 16:9 screen pixels as 100% overexposed pure white at T+0s and >90% white at T+0.5s before opening into vivid ribbons', () => {
+		const canvas = document.createElement('canvas');
+		const w = 256;
+		const h = 144;
+		canvas.width = w;
+		canvas.height = h;
+		const engine = new FluidEngine({
+			canvas,
+			autoStart: false,
+			config: { ...AFTERGLOW_CONFIG, pointerInput: false, seed: 704 }
+		});
+		engines.push(engine);
+		const harness = engine as unknown as {
+			gl: WebGL2RenderingContext;
+			renderCore(target: null): void;
+		};
+		const screenStats = () => {
+			harness.renderCore(null);
+			const px = new Uint8Array(w * h * 4);
+			harness.gl.readPixels(0, 0, w, h, harness.gl.RGBA, harness.gl.UNSIGNED_BYTE, px);
+			let pureWhite = 0;
+			let nearWhite = 0;
+			let sumSat = 0;
+			let sumLum = 0;
+			const n = w * h;
+			for (let i = 0; i < px.length; i += 4) {
+				const r = px[i] / 255;
+				const g = px[i + 1] / 255;
+				const b = px[i + 2] / 255;
+				const hi = Math.max(r, g, b);
+				const lo = Math.min(r, g, b);
+				if (lo >= 0.98) pureWhite++;
+				if (lo >= 0.88) nearWhite++;
+				sumSat += hi > 1e-4 ? (hi - lo) / hi : 0;
+				sumLum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+			}
+			return {
+				pureWhite: +(pureWhite / n).toFixed(4),
+				nearWhite: +(nearWhite / n).toFixed(4),
+				meanSat: +(sumSat / n).toFixed(4),
+				meanLum: +(sumLum / n).toFixed(4)
+			};
+		};
+
+		// T+0.0s: completely overexposed pure white on the actual rendered framebuffer.
+		const t0 = screenStats();
+		expect(t0.pureWhite, JSON.stringify({ t0 })).toBeGreaterThan(0.99);
+		expect(t0.meanSat, JSON.stringify({ t0 })).toBeLessThan(0.01);
+
+		// T+0.5s: still practically overblown white exposure with only microscopic hints of color.
+		engine.advance(30, 1 / 60);
+		const t05 = screenStats();
+		expect(t05.nearWhite, JSON.stringify({ t0, t05 })).toBeGreaterThan(0.9);
+		expect(t05.meanSat, JSON.stringify({ t0, t05 })).toBeLessThan(0.06);
+
+		// T+8.0s (locked): rich, vivid colored ribbons (no longer overblown white).
+		engine.advance(465, 1 / 60);
+		const tLocked = screenStats();
+		expect(tLocked.pureWhite, JSON.stringify({ t0, t05, tLocked })).toBeLessThan(0.25);
+		expect(tLocked.meanSat, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.35);
+		expect(tLocked.meanLum, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.3);
+	});
 });

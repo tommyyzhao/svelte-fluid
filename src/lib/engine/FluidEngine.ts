@@ -6990,7 +6990,15 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			this.config.TRANSPARENT &&
 			this.config.CLIP_BACK_COLOR &&
 			(this.config.CONTAINER_SHAPE != null || (this.config.OBSTRUCTIONS?.length ?? 0) > 0);
-		gl.uniform1f(this.displayMaterial.uniforms.uCompositeBackground, backgroundColor ? 1.0 : clipBg ? 2.0 : 0.0);
+		const initialBgActive =
+			Boolean(backgroundColor) &&
+			this.normalizedInitialBackColor !== null &&
+			this.config.INITIAL_BACK_COLOR_DURATION > 0 &&
+			this.simTime < this.config.INITIAL_BACK_COLOR_DURATION;
+		gl.uniform1f(
+			this.displayMaterial.uniforms.uCompositeBackground,
+			initialBgActive ? 3.0 : backgroundColor ? 1.0 : clipBg ? 2.0 : 0.0
+		);
 		const bg = this.effectiveBackColor(backgroundColor ?? (clipBg ? this.normalizedBackColor : null));
 		gl.uniform3f(this.displayMaterial.uniforms.uBackColor, bg.r, bg.g, bg.b);
 		gl.uniform1i(this.displayMaterial.uniforms.uTexture, (this.emission ?? this.dye.read).attach(0));
