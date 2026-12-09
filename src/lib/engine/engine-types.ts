@@ -838,6 +838,15 @@ export interface FluidConfig {
 	 */
 	initialSplatDensity?: number | null;
 	/**
+	 * Optional HDR intensity multiplier applied ONLY to opening splats at
+	 * construction and `handle.reseed()` (default `null` = `1`). Values above `1`
+	 * (e.g. `5–8`) overdrive the opening burst into a homogeneous pure-white
+	 * clipped state (`min(r, g, b) > 1` everywhere) while preserving large
+	 * per-channel chromatic ratios so cooling reveals vivid colored silk ribbons
+	 * straight out of white instead of fading through gray. Construct-only.
+	 */
+	initialSplatIntensity?: number | null;
+	/**
 	 * Spatial distribution for opening splats.
 	 * - `'random'` (default): uniform seeded PRNG placement.
 	 * - `'stratified'`: 2D golden-ratio R2 low-discrepancy placement with light

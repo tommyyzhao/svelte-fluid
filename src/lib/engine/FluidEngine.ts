@@ -85,7 +85,7 @@ import {
 	updatePointerDownData,
 	updatePointerUpData
 } from './pointer.js';
-import { type Rng, generateColor, mulberry32, normalizeColor, randomSeed } from './rng.js';
+import { type Rng, HSVtoRGB, generateColor, mulberry32, normalizeColor, randomSeed } from './rng.js';
 import { fitDrawingBufferSize } from './resolution.js';
 import { flowCanDriveSolver } from './solver-activity.js';
 import { SETTLE_CHECKS, SETTLE_CHECK_INTERVAL, hasContinuousDriver, dyeVisibilityGain, heightVisibilityScale, isInertSolver, isQuiet, isQuietFlags } from './settle.js';
@@ -384,6 +384,7 @@ export const DEFAULTS: ResolvedConfig = {
 	INITIAL_SPLAT_MAX: 25,
 	INITIAL_SPLAT_RADIUS: null,
 	INITIAL_SPLAT_DENSITY: null,
+	INITIAL_SPLAT_INTENSITY: null,
 	INITIAL_SPLAT_DISTRIBUTION: 'random' as const,
 	POINTER_INPUT: true,
 	POINTER_TARGET: 'canvas' as const,
@@ -450,6 +451,7 @@ export function resolvePatch(patch: FluidConfig, current: ResolvedConfig): Resol
 	next.INITIAL_SPLAT_MAX = current.INITIAL_SPLAT_MAX;
 	next.INITIAL_SPLAT_RADIUS = current.INITIAL_SPLAT_RADIUS;
 	next.INITIAL_SPLAT_DENSITY = current.INITIAL_SPLAT_DENSITY;
+	next.INITIAL_SPLAT_INTENSITY = current.INITIAL_SPLAT_INTENSITY;
 	next.INITIAL_SPLAT_DISTRIBUTION = current.INITIAL_SPLAT_DISTRIBUTION;
 	next.REQUIRE_HARDWARE_ACCELERATION = current.REQUIRE_HARDWARE_ACCELERATION;
 	return next;
@@ -634,6 +636,12 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	if (input.initialSplatDensity !== undefined) {
 		out.INITIAL_SPLAT_DENSITY =
 			input.initialSplatDensity === null || !(input.initialSplatDensity > 0) ? null : input.initialSplatDensity;
+	}
+	if (input.initialSplatIntensity !== undefined) {
+		out.INITIAL_SPLAT_INTENSITY =
+			input.initialSplatIntensity === null || !Number.isFinite(input.initialSplatIntensity) || input.initialSplatIntensity <= 0
+				? null
+				: Math.min(20, Math.max(0.1, input.initialSplatIntensity));
 	}
 	if (input.initialSplatDistribution === 'random' || input.initialSplatDistribution === 'stratified') {
 		out.INITIAL_SPLAT_DISTRIBUTION = input.initialSplatDistribution;
@@ -7407,22 +7415,47 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const shape = this.config.CONTAINER_SHAPE;
 		const aspect = this.bufferWidth() / this.bufferHeight();
 		const radiusOverride = opening && this.config.INITIAL_SPLAT_RADIUS !== null ? this.config.INITIAL_SPLAT_RADIUS : undefined;
+		const intensityOverride = opening && this.config.INITIAL_SPLAT_INTENSITY !== null ? this.config.INITIAL_SPLAT_INTENSITY : 1;
+		// High-intensity Big Bang openings carry a small white-hot floor (sat 0.86 at intensity >= 5)
+		// so every pixel clips cleanly to homogeneous pure white at t=0 while keeping a ~7:1 channel
+		// ratio that blooms directly into vivid colored ribbons as dissipation cools below 1.0.
+		const openingSaturation = intensityOverride > 1 ? 1 - 0.14 * Math.min(1, (intensityOverride - 1) / 4) : 1;
 		const stratified = opening && this.config.INITIAL_SPLAT_DISTRIBUTION === 'stratified';
 		// 2D plastic-constant R2 quasi-random sequence for even edge-to-edge coverage.
 		const r2Ox = stratified ? this.rng() : 0;
 		const r2Oy = stratified ? this.rng() : 0;
 		for (let i = 0; i < amount; i++) {
-			const color = generateColor(this.rng);
-			color.r *= hdr;
-			color.g *= hdr;
-			color.b *= hdr;
+			let color: RGB;
+			if (openingSaturation < 1) {
+				color = HSVtoRGB(this.rng(), openingSaturation, 1.0);
+				const scale = 0.15 * hdr * intensityOverride;
+				color.r *= scale;
+				color.g *= scale;
+				color.b *= scale;
+			} else {
+				color = generateColor(this.rng);
+				const scale = hdr * intensityOverride;
+				color.r *= scale;
+				color.g *= scale;
+				color.b *= scale;
+			}
 			let x: number;
 			let y: number;
 			if (stratified) {
-				const u = (r2Ox + (i + 1) * 0.7548776662466927) % 1;
-				const v = (r2Oy + (i + 1) * 0.5698402909980532) % 1;
-				x = ((u + (this.rng() - 0.5) * 0.06) % 1 + 1) % 1;
-				y = ((v + (this.rng() - 0.5) * 0.06) % 1 + 1) % 1;
+				// Anchor the 4 corners on open canvases so corners don't suffer 4x lower
+				// quadrant density than the interior, then distribute the rest via R2.
+				if (!shape && amount >= 8 && i < 4) {
+					const cx = i % 2 === 0 ? 0.05 : 0.95;
+					const cy = i < 2 ? 0.05 : 0.95;
+					x = Math.max(0.01, Math.min(0.99, cx + (this.rng() - 0.5) * 0.06));
+					y = Math.max(0.01, Math.min(0.99, cy + (this.rng() - 0.5) * 0.06));
+				} else {
+					const idx = !shape && amount >= 8 ? i - 3 : i + 1;
+					const u = (r2Ox + idx * 0.7548776662466927) % 1;
+					const v = (r2Oy + idx * 0.5698402909980532) % 1;
+					x = ((u + (this.rng() - 0.5) * 0.06) % 1 + 1) % 1;
+					y = ((v + (this.rng() - 0.5) * 0.06) % 1 + 1) % 1;
+				}
 			} else {
 				x = this.rng();
 				y = this.rng();

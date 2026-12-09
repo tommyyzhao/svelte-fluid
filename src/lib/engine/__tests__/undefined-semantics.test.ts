@@ -76,6 +76,7 @@ const rich: Required<FluidConfig> = {
 	initialSplatCount: 4,
 	initialSplatRadius: 2.8,
 	initialSplatDensity: 24,
+	initialSplatIntensity: 6,
 	initialSplatDistribution: 'stratified',
 	pointerInput: false,
 	pointerTarget: 'window',

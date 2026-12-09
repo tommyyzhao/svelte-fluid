@@ -149,6 +149,7 @@
 	let initialFillSwirl = $state(22);
 	let initialSplatRadius = $state(0);
 	let initialSplatDensity = $state(0);
+	let initialSplatIntensity = $state(1);
 	let initialSplatDistribution = $state<InitialSplatDistribution>('random');
 	let initialDensityDissipation = $state(1.0);
 	let initialDensityDissipationDuration = $state(0);
@@ -463,6 +464,7 @@
 		initialFillSwirl?: number;
 		initialSplatRadius?: number;
 		initialSplatDensity?: number;
+		initialSplatIntensity?: number;
 		initialSplatDistribution?: InitialSplatDistribution;
 		initialDensityDissipation?: number;
 		initialDensityDissipationDuration?: number;
@@ -501,7 +503,7 @@
 			splatRadius: 0.32,
 			splatForce: 4200,
 			densityDissipation: 0,
-			initialDensityDissipation: 0.38,
+			initialDensityDissipation: 4.4,
 			initialDensityDissipationDuration: 2.8,
 			initialDensityDissipationCurve: 'exp',
 			interactionDensityDissipation: 0,
@@ -521,8 +523,9 @@
 			glass: false,
 			pointerMode: 'hybrid',
 			initialFillMode: 'none',
-			initialSplatRadius: 1.25,
+			initialSplatRadius: 2.25,
 			initialSplatDensity: 24,
+			initialSplatIntensity: 10,
 			initialSplatDistribution: 'stratified',
 			dyeAdvection: 'maccormack',
 			colorRampPreset: 'none',
@@ -632,6 +635,7 @@
 		initialFillSwirl = 22;
 		initialSplatRadius = 0;
 		initialSplatDensity = 0;
+		initialSplatIntensity = 1;
 		initialSplatDistribution = 'random';
 		initialDensityDissipation = 1.0;
 		initialDensityDissipationDuration = 0;
@@ -737,6 +741,7 @@
 		if (p.initialFillSwirl !== undefined) initialFillSwirl = p.initialFillSwirl;
 		if (p.initialSplatRadius !== undefined) initialSplatRadius = p.initialSplatRadius;
 		if (p.initialSplatDensity !== undefined) initialSplatDensity = p.initialSplatDensity;
+		if (p.initialSplatIntensity !== undefined) initialSplatIntensity = p.initialSplatIntensity;
 		if (p.initialSplatDistribution !== undefined) initialSplatDistribution = p.initialSplatDistribution;
 		if (p.initialDensityDissipation !== undefined) initialDensityDissipation = p.initialDensityDissipation;
 		if (p.initialDensityDissipationDuration !== undefined) initialDensityDissipationDuration = p.initialDensityDissipationDuration;
@@ -780,6 +785,7 @@
 		if (def.config.densityLockTarget) densityLockTarget = def.config.densityLockTarget;
 		if (def.config.initialSplatRadius) initialSplatRadius = def.config.initialSplatRadius;
 		if (def.config.initialSplatDensity) initialSplatDensity = def.config.initialSplatDensity;
+		if (def.config.initialSplatIntensity) initialSplatIntensity = def.config.initialSplatIntensity;
 		if (def.config.initialSplatDistribution) initialSplatDistribution = def.config.initialSplatDistribution;
 		if (def.config.initialFill) {
 			initialFillMode = def.config.initialFill.mode ?? 'palette';
@@ -1514,6 +1520,7 @@
 							initialSplatCount={activeInitialFill || initialSplatDensity > 0 ? 0 : 20}
 							initialSplatRadius={initialSplatRadius > 0 ? initialSplatRadius : null}
 							initialSplatDensity={initialSplatDensity > 0 ? initialSplatDensity : null}
+							initialSplatIntensity={initialSplatIntensity !== 1 ? initialSplatIntensity : null}
 							{initialSplatDistribution}
 							initialFill={activeInitialFill}
 							autoSplatRate={stickyAutoAnimate ? autoSplatRate : 0}

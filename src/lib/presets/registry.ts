@@ -760,11 +760,12 @@ export const TESLA_VALVE_CONFIG: PresetConfig = {
 export const AFTERGLOW_CONFIG: PresetConfig = {
 	initialSplatCount: 0,
 	initialSplatDensity: 24,
-	initialSplatRadius: 1.25,
+	initialSplatRadius: 2.25,
+	initialSplatIntensity: 10,
 	initialSplatDistribution: 'stratified',
 	initialFill: null,
 	densityDissipation: 0,
-	initialDensityDissipation: 0.38,
+	initialDensityDissipation: 4.4,
 	initialDensityDissipationDuration: 2.8,
 	initialDensityDissipationCurve: 'exp',
 	interactionDensityDissipation: null,
@@ -805,6 +806,7 @@ export const AFTERGLOW_MARBLING_CONFIG: PresetConfig = {
 	...AFTERGLOW_CONFIG,
 	initialSplatDensity: null,
 	initialSplatRadius: null,
+	initialSplatIntensity: null,
 	initialSplatDistribution: 'random',
 	initialFill: {
 		mode: 'palette',

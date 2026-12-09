@@ -275,7 +275,7 @@ describe('floor needs a reference and spares passing pixels', () => {
 		expect(maxDelta).toBeLessThanOrEqual(2);
 		expect(checked).toBeGreaterThan(100);
 		// Undyed black is already 3.12:1 against #6e6e6e: it must stay exactly black.
-		const empty = { ...base, initialSplatCount: 0, presetSplats: [], autoSplatRate: 0 };
+		const empty = { ...base, initialSplatCount: 0, initialSplatDensity: null, initialFill: null, presetSplats: [], autoSplatRate: 0 };
 		const blank = await frame({ ...empty, minContrast: 3, contrastColor: ref }, W, H, 1);
 		const blankOff = await frame({ ...empty, minContrast: 0 }, W, H, 1);
 		expect(blank.every((v, i) => v === blankOff[i])).toBe(true);
@@ -425,7 +425,7 @@ describe('FluidText outline halo vs page (ADR-0086)', () => {
 			for (const [pn, page] of Object.entries(pages)) {
 				const lp = relativeLuminance(page.r / 255, page.g / 255, page.b / 255);
 				const px = await frame(FIX ? { ...cfg, minContrast: 3, contrastColor: page, contrastMode: 'outline' } : cfg);
-				const band = await frame({ ...cfg, initialSplatCount: 0, presetSplats: [], autoSplatRate: 0, bloom: false, minContrast: 3, contrastColor: page, contrastMode: 'outline' }, W, H, 1);
+				const band = await frame({ ...cfg, initialSplatCount: 0, initialSplatDensity: null, initialFill: null, presetSplats: [], autoSplatRate: 0, bloom: false, minContrast: 3, contrastColor: page, contrastMode: 'outline' }, W, H, 1);
 				if (FIX) {
 					// Interior pixels (eroded one pixel: the edge ramp is the halo's own AA) equal the minContrast=1 render exactly.
 					expectPixelsEqual(px, plain, erodedInterior);

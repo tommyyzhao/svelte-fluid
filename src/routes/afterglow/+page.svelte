@@ -70,7 +70,7 @@
 			hotHex: '#fffaf0',
 			intensity: 3.1,
 			contrast: 0.48,
-			initialDecay: 0.38,
+			initialDecay: 4.4,
 			coolDuration: 2.8,
 			decayCurve: 'exp',
 			lockTarget: 0,
@@ -188,8 +188,9 @@
 	let cardShape = $state<CardShape>('roundedRect');
 	let lookId = $state<LookId>('splats');
 	let pointerMode = $state<PointerMode>(AFTERGLOW_CONFIG.pointerMode ?? 'hybrid');
-	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 1.25);
+	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 2.25);
 	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 24);
+	let initialSplatIntensity = $state(AFTERGLOW_CONFIG.initialSplatIntensity ?? 10);
 	let initialSplatDistribution = $state<InitialSplatDistribution>(
 		AFTERGLOW_CONFIG.initialSplatDistribution ?? 'stratified'
 	);
@@ -334,6 +335,7 @@
 				initialSplatCount={0}
 				initialSplatDensity={look.opening === 'splats' ? initialSplatDensity : null}
 				initialSplatRadius={look.opening === 'splats' ? initialSplatRadius : null}
+				initialSplatIntensity={look.opening === 'splats' ? initialSplatIntensity : null}
 				{initialSplatDistribution}
 				{initialFill}
 				densityDissipation={steadyDecay}
@@ -394,6 +396,7 @@
 						initialSplatCount={0}
 						initialSplatDensity={look.opening === 'splats' ? initialSplatDensity : null}
 						initialSplatRadius={look.opening === 'splats' ? initialSplatRadius : null}
+						initialSplatIntensity={look.opening === 'splats' ? initialSplatIntensity : null}
 						{initialSplatDistribution}
 						{initialFill}
 						densityDissipation={steadyDecay}
@@ -532,6 +535,11 @@
 							<input type="range" min="6" max="48" step="2" bind:value={initialSplatDensity} onchange={() => stageKey++} />
 							<span class="val">{initialSplatDensity}</span>
 						</label>
+						<label class="row">
+							<span>initIntensity</span>
+							<input type="range" min="1" max="12" step="0.5" bind:value={initialSplatIntensity} onchange={() => stageKey++} />
+							<span class="val">{initialSplatIntensity.toFixed(1)}×</span>
+						</label>
 					{:else}
 						<label class="row">
 							<span>hotColor</span>
@@ -562,7 +570,7 @@
 					<div class="section-title">Decay → Lock-In</div>
 					<label class="row">
 						<span>initialDecay</span>
-						<input type="range" min="0" max="2.5" step="0.02" bind:value={initialDecay} />
+						<input type="range" min="0" max="6" step="0.05" bind:value={initialDecay} />
 						<span class="val">{initialDecay.toFixed(2)}</span>
 					</label>
 					<label class="row">

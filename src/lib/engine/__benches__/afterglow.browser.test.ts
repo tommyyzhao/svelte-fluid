@@ -42,6 +42,8 @@ function dyeStats(engine: FluidEngine) {
 	let sumLum = 0;
 	let sumSq = 0;
 	let maxChan = 0;
+	let minChan = Infinity;
+	let whitePixels = 0;
 	let sumHeight = 0;
 	let sumSat = 0;
 	const n = data.length / 4;
@@ -56,6 +58,8 @@ function dyeStats(engine: FluidEngine) {
 		if (lum > maxLum) maxLum = lum;
 		const hi = Math.max(r, g, b);
 		const lo = Math.min(r, g, b);
+		if (lo < minChan) minChan = lo;
+		if (lo >= 1.0) whitePixels++;
 		maxChan = Math.max(maxChan, hi);
 		sumSat += hi > 1e-4 ? (hi - lo) / hi : 0;
 		sumLum += lum;
@@ -70,6 +74,8 @@ function dyeStats(engine: FluidEngine) {
 		meanLum,
 		stdLum: Math.sqrt(variance),
 		maxChan,
+		minChan,
+		whiteFraction: whitePixels / n,
 		meanHeight: sumHeight / n,
 		meanSat: sumSat / n
 	};
@@ -100,9 +106,10 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		document.body.appendChild(canvas);
 		try {
 			const s0 = dyeStats(engine);
-			// Stratified opening splats stay spatially distinct (preserving pure hue saturation instead of washing out to gray).
-			expect(s0.meanLum).toBeGreaterThan(0.35);
-			expect(s0.meanSat).toBeGreaterThan(0.45);
+			// Big Bang opening: 100% homogeneous pure-white clip (min(r,g,b) >= 1.0 across the canvas)
+			// while retaining a strong HDR chromatic ratio underneath so cooling reveals vivid colored ribbons.
+			expect(s0.whiteFraction, JSON.stringify({ minChan: s0.minChan, whiteFraction: s0.whiteFraction, s0Sat: s0.meanSat })).toBeGreaterThan(0.98);
+			expect(s0.meanSat).toBeGreaterThan(0.35);
 			expect(maxSpeed(engine)).toBeGreaterThan(10);
 
 			// Advance past the 2.8s exponential cooling tail (180 steps at 60 Hz) into exact zero-decay lock.
@@ -110,10 +117,11 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 			expect(engine.isDecayLocked).toBe(true);
 			expect(engine.effectiveDensityDissipation).toBe(0);
 			const locked = dyeStats(engine);
-			// Cools gently into vivid, saturated colored ribbons (never white-to-gray).
-			expect(locked.meanLum).toBeLessThan(s0.meanLum * 0.9);
-			expect(locked.meanLum).toBeGreaterThan(0.2);
-			expect(locked.meanSat).toBeGreaterThan(0.4);
+			// Cools straight out of pure white into vivid, saturated colored ribbons (never white-to-gray).
+			expect(locked.meanLum, JSON.stringify({ s0: s0.meanLum, locked: locked.meanLum, lockedSat: locked.meanSat, whiteFraction: locked.whiteFraction })).toBeLessThan(s0.meanLum * 0.25);
+			expect(locked.meanLum).toBeGreaterThan(0.3);
+			expect(locked.whiteFraction).toBeLessThan(0.15);
+			expect(locked.meanSat, JSON.stringify({ lockedSat: locked.meanSat, lockedLum: locked.meanLum })).toBeGreaterThan(0.35);
 			expect(locked.stdLum).toBeGreaterThan(0.05);
 
 			// Regression test: hovering on a window-targeted FluidBackground must NEVER trigger

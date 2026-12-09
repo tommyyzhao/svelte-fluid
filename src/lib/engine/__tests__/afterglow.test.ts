@@ -13,6 +13,7 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(DEFAULTS.DENSITY_LOCK_TARGET).toBeNull();
 		expect(DEFAULTS.INITIAL_SPLAT_RADIUS).toBeNull();
 		expect(DEFAULTS.INITIAL_SPLAT_DENSITY).toBeNull();
+		expect(DEFAULTS.INITIAL_SPLAT_INTENSITY).toBeNull();
 		expect(DEFAULTS.INITIAL_SPLAT_DISTRIBUTION).toBe('random');
 		expect(DEFAULTS.DYE_ADVECTION).toBe('semilagrangian');
 		expect(DEFAULTS.COLOR_RAMP).toBeNull();
@@ -262,6 +263,7 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 				pointerMode: 'hybrid',
 				initialSplatRadius: 2.8,
 				initialSplatDensity: 28,
+				initialSplatIntensity: 7,
 				initialSplatDistribution: 'stratified'
 			},
 			DEFAULTS
@@ -271,6 +273,7 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(resolved.POINTER_MODE).toBe('hybrid');
 		expect(resolved.INITIAL_SPLAT_RADIUS).toBe(2.8);
 		expect(resolved.INITIAL_SPLAT_DENSITY).toBe(28);
+		expect(resolved.INITIAL_SPLAT_INTENSITY).toBe(7);
 		expect(resolved.INITIAL_SPLAT_DISTRIBUTION).toBe('stratified');
 
 		// Construct-only fields survive runtime setConfig patches unchanged.
@@ -278,6 +281,7 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 			{
 				initialSplatRadius: 0.5,
 				initialSplatDensity: 10,
+				initialSplatIntensity: 2,
 				initialSplatDistribution: 'random',
 				interactionDensityDissipation: 0.12
 			},
@@ -285,6 +289,7 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		);
 		expect(patched.INITIAL_SPLAT_RADIUS).toBe(2.8);
 		expect(patched.INITIAL_SPLAT_DENSITY).toBe(28);
+		expect(patched.INITIAL_SPLAT_INTENSITY).toBe(7);
 		expect(patched.INITIAL_SPLAT_DISTRIBUTION).toBe('stratified');
 		expect(patched.INTERACTION_DENSITY_DISSIPATION).toBe(0.12);
 
@@ -345,13 +350,14 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 	it('pins flagship Afterglow presets to 3.2s exp cooling lock, zero default interaction decay, and adaptive vorticity', () => {
 		expect(AFTERGLOW_CONFIG.initialFill).toBeNull();
 		expect(AFTERGLOW_CONFIG.initialSplatDensity).toBeGreaterThanOrEqual(20);
-		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeGreaterThanOrEqual(0.8);
-		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeLessThanOrEqual(1.6);
+		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeGreaterThanOrEqual(1.5);
+		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeLessThanOrEqual(2.8);
+		expect(AFTERGLOW_CONFIG.initialSplatIntensity).toBeGreaterThanOrEqual(4);
 		expect(AFTERGLOW_CONFIG.initialSplatDistribution).toBe('stratified');
 		expect(AFTERGLOW_CONFIG.toneMapping).toBe('none');
 		expect(AFTERGLOW_CONFIG.densityDissipation).toBe(0);
-		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeGreaterThan(0.2);
-		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeLessThan(0.6);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeGreaterThan(2);
+		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeLessThan(6);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipationDuration).toBeGreaterThanOrEqual(2.5);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipationDuration).toBeLessThanOrEqual(4.5);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipationCurve).toBe('exp');

@@ -85,6 +85,7 @@ export interface ResolvedConfig {
 	INITIAL_SPLAT_MAX: number;
 	INITIAL_SPLAT_RADIUS: number | null;
 	INITIAL_SPLAT_DENSITY: number | null;
+	INITIAL_SPLAT_INTENSITY: number | null;
 	INITIAL_SPLAT_DISTRIBUTION: InitialSplatDistribution;
 	POINTER_INPUT: boolean;
 	POINTER_TARGET: 'canvas' | 'window';
