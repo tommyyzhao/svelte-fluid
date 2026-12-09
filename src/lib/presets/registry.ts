@@ -799,7 +799,9 @@ export const AFTERGLOW_CONFIG: PresetConfig = {
 	sunrays: false,
 	simResolution: 128,
 	dyeResolution: 512,
-	backColor: { r: 6, g: 6, b: 10 }
+	backColor: { r: 6, g: 6, b: 10 },
+	initialBackColor: { r: 255, g: 255, b: 255 },
+	initialBackColorDuration: 2.2
 };
 
 export const AFTERGLOW_MARBLING_CONFIG: PresetConfig = {

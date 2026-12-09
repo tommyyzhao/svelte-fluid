@@ -387,4 +387,40 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 			canvas.remove();
 		}
 	});
+
+	it('holds initialBackColor during the opening plateau and smoothly fades to backColor over initialBackColorDuration', () => {
+		const { engine } = createEngine({
+			initialSplatCount: 0,
+			initialSplatDensity: null,
+			initialFill: null,
+			backColor: { r: 0, g: 0, b: 0 },
+			initialBackColor: { r: 255, g: 255, b: 255 },
+			initialBackColorDuration: 2.0
+		});
+		const harness = engine as unknown as {
+			gl: WebGL2RenderingContext;
+			renderCore(target: null): void;
+		};
+		const readCenterR = () => {
+			harness.renderCore(null);
+			const px = new Uint8Array(4);
+			harness.gl.readPixels(64, 64, 1, 1, harness.gl.RGBA, harness.gl.UNSIGNED_BYTE, px);
+			return px[0];
+		};
+
+		// t = 0s and t = 0.5s (inside 35% hold plateau = 0.7s): backdrop stays pure white.
+		expect(readCenterR()).toBeGreaterThan(250);
+		engine.advance(30, 1 / 60);
+		expect(readCenterR()).toBeGreaterThan(250);
+
+		// Mid-fade (t = 1.35s): halfway between white and black.
+		engine.advance(51, 1 / 60);
+		const mid = readCenterR();
+		expect(mid).toBeGreaterThan(80);
+		expect(mid).toBeLessThan(185);
+
+		// Post-fade (t = 2.1s): settled cleanly on backColor (black).
+		engine.advance(45, 1 / 60);
+		expect(readCenterR()).toBeLessThan(4);
+	});
 });

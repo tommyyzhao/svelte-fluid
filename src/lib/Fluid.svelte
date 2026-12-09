@@ -78,6 +78,8 @@
 		maxFps,
 		paused,
 		backColor,
+		initialBackColor,
+		initialBackColorDuration,
 		transparent,
 		clipBackColor,
 		minContrast,
@@ -222,6 +224,16 @@
 		return backColor ? `rgb(${backColor.r}, ${backColor.g}, ${backColor.b})` : '#000';
 	});
 
+	const canvasBackground = $derived(
+		transparent || reveal
+			? 'transparent'
+			: initialBackColor
+				? `rgb(${initialBackColor.r}, ${initialBackColor.g}, ${initialBackColor.b})`
+				: backColor
+					? `rgb(${backColor.r}, ${backColor.g}, ${backColor.b})`
+					: undefined
+	);
+
 	// Context slot management for lazy mode. Browsers cap WebGL contexts
 	// at ~16 per tab — calling loseContext() after dispose frees the slot
 	// so other instances can use it. We save the extension ref because
@@ -298,6 +310,8 @@
 			maxFps,
 			paused,
 			backColor,
+			initialBackColor,
+			initialBackColorDuration,
 			transparent,
 			clipBackColor,
 			minContrast,
@@ -769,7 +783,7 @@
 >
 	<canvas
 		bind:this={canvasEl}
-		style:background={transparent || reveal ? 'transparent' : undefined}
+		style:background={canvasBackground}
 		{...rest}
 		aria-hidden={failureReason ? 'true' : (ariaHidden ?? decorativeDefault)}
 	></canvas>

@@ -191,6 +191,9 @@
 	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 2.25);
 	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 24);
 	let initialSplatIntensity = $state(AFTERGLOW_CONFIG.initialSplatIntensity ?? 10);
+	let initialBackColorHex = $state('#ffffff');
+	let initialBackColorDuration = $state(AFTERGLOW_CONFIG.initialBackColorDuration ?? 2.2);
+	let useInitialBackColor = $state(AFTERGLOW_CONFIG.initialBackColor != null);
 	let initialSplatDistribution = $state<InitialSplatDistribution>(
 		AFTERGLOW_CONFIG.initialSplatDistribution ?? 'stratified'
 	);
@@ -220,6 +223,16 @@
 
 	let bgRef = $state<{ handle: FluidHandle } | undefined>(undefined);
 	let cardRef = $state<{ handle: FluidHandle } | undefined>(undefined);
+
+	function hexToRgb255(hex: string): RGB {
+		const clean = hex.replace('#', '').trim();
+		if (clean.length !== 6) return { r: 255, g: 255, b: 255 };
+		const n = Number.parseInt(clean, 16);
+		if (!Number.isFinite(n)) return { r: 255, g: 255, b: 255 };
+		return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+	}
+
+	const initialBackColor = $derived<RGB | null>(useInitialBackColor ? hexToRgb255(initialBackColorHex) : null);
 
 	const look = $derived(LOOKS[lookId]);
 	const hotColor = $derived(hexToRgb01(hotHex));
@@ -323,7 +336,12 @@
 	noindex
 />
 
-<div class="preview-root">
+<div
+	class="preview-root"
+	style:background={stageMode === 'background' && initialBackColor
+		? `rgb(${initialBackColor.r}, ${initialBackColor.g}, ${initialBackColor.b})`
+		: undefined}
+>
 	{#if stageMode === 'background'}
 		{#key stageKey}
 			<FluidBackground
@@ -371,6 +389,8 @@
 				bloomThreshold={0.85}
 				sunrays={false}
 				backColor={look.backColor}
+				{initialBackColor}
+				{initialBackColorDuration}
 			>
 				{#if showOverlayCopy}
 					<div class="hero-copy">
@@ -428,11 +448,13 @@
 						bloom={true}
 						bloomIterations={5}
 						bloomResolution={160}
-						bloomIntensity={0.45}
-						bloomThreshold={0.9}
+						bloomIntensity={0.35}
+						bloomThreshold={0.85}
 						sunrays={false}
 						{containerShape}
 						backColor={look.backColor}
+						{initialBackColor}
+						{initialBackColorDuration}
 						aria-label="Afterglow preview container"
 					/>
 				{/key}
@@ -602,6 +624,24 @@
 						<input type="range" min="0" max="1" step="0.02" bind:value={steadyDecay} />
 						<span class="val">{steadyDecay.toFixed(2)}</span>
 					</label>
+					<label class="row check">
+						<input type="checkbox" bind:checked={useInitialBackColor} onchange={() => stageKey++} />
+						<span>Match initial backdrop (no dark load flash)</span>
+					</label>
+					{#if useInitialBackColor}
+						<label class="row">
+							<span>initBg</span>
+							<div class="color-wrap">
+								<input type="color" bind:value={initialBackColorHex} onchange={() => stageKey++} aria-label="Initial backdrop color" />
+								<code>{initialBackColorHex}</code>
+							</div>
+						</label>
+						<label class="row">
+							<span>bgFade</span>
+							<input type="range" min="0" max="6" step="0.1" bind:value={initialBackColorDuration} onchange={() => stageKey++} />
+							<span class="val">{initialBackColorDuration.toFixed(1)}s</span>
+						</label>
+					{/if}
 				</div>
 
 				<div class="section">

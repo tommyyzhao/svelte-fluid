@@ -56,6 +56,8 @@ const rich: Required<FluidConfig> = {
 	maxFps: 30,
 	paused: true,
 	backColor: c,
+	initialBackColor: { r: 255, g: 255, b: 255 },
+	initialBackColorDuration: 2.2,
 	transparent: true,
 	clipBackColor: true,
 	minContrast: 4.5,

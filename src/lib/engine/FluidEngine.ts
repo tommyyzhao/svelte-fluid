@@ -365,6 +365,8 @@ export const DEFAULTS: ResolvedConfig = {
 	MAX_FPS: 0,
 	PAUSED: false,
 	BACK_COLOR: { r: 0, g: 0, b: 0 },
+	INITIAL_BACK_COLOR: null,
+	INITIAL_BACK_COLOR_DURATION: 0,
 	TRANSPARENT: false,
 	CLIP_BACK_COLOR: false,
 	MIN_CONTRAST: 0,
@@ -605,6 +607,15 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	else if (input.maxFps !== undefined && input.maxFps >= 0) out.MAX_FPS = input.maxFps;
 	if (input.paused !== undefined) out.PAUSED = input.paused;
 	if (input.backColor !== undefined) out.BACK_COLOR = input.backColor;
+	if (input.initialBackColor !== undefined) {
+		out.INITIAL_BACK_COLOR = input.initialBackColor === null ? null : input.initialBackColor;
+	}
+	if (input.initialBackColorDuration !== undefined) {
+		out.INITIAL_BACK_COLOR_DURATION =
+			Number.isFinite(input.initialBackColorDuration) && input.initialBackColorDuration > 0
+				? input.initialBackColorDuration
+				: 0;
+	}
 	if (input.transparent !== undefined) out.TRANSPARENT = input.transparent;
 	if (input.clipBackColor !== undefined) out.CLIP_BACK_COLOR = input.clipBackColor;
 	if (input.minContrast !== undefined) out.MIN_CONTRAST = Number.isFinite(input.minContrast) ? Math.min(21, Math.max(0, input.minContrast)) : 0;
@@ -1247,6 +1258,8 @@ export class FluidEngine implements FluidHandle {
 	private pointerListenersInstalled = false;
 	private rafRunning = false;
 	private normalizedBackColor: RGB = { r: 0, g: 0, b: 0 };
+	private normalizedInitialBackColor: RGB | null = null;
+	private activeBackColor: RGB = { r: 0, g: 0, b: 0 };
 	private contextLost = false;
 	private dyeMayContainContent = false;
 	/** Monotonic within a live context; reset only when fresh zero fields are created. */
@@ -1340,6 +1353,9 @@ export class FluidEngine implements FluidHandle {
 		this.onFrameError = opts.onFrameError;
 		this.deterministicMode = !this.autoStart;
 		this.normalizedBackColor = normalizeColor(this.config.BACK_COLOR);
+		this.normalizedInitialBackColor = this.config.INITIAL_BACK_COLOR
+			? normalizeColor(this.config.INITIAL_BACK_COLOR)
+			: null;
 		this.rng = mulberry32(this.config.SEED);
 
 		// Any construction failure (a context that cannot be created, a
@@ -1590,6 +1606,30 @@ export class FluidEngine implements FluidHandle {
 		return base;
 	}
 
+	private effectiveBackColor(base: RGB | null): RGB {
+		if (!base) {
+			this.activeBackColor.r = 0;
+			this.activeBackColor.g = 0;
+			this.activeBackColor.b = 0;
+			return this.activeBackColor;
+		}
+		const init = this.normalizedInitialBackColor;
+		const dur = this.config.INITIAL_BACK_COLOR_DURATION;
+		if (!init || !(dur > 0) || this.simTime >= dur) {
+			return base;
+		}
+		const t = Math.max(0, Math.min(1, this.simTime / dur));
+		// Hold at the opening saturation colour for the first 35% of the window,
+		// then smoothstep-fade into the steady-state backColor.
+		const hold = 0.35;
+		const s = t <= hold ? 0 : (t - hold) / (1 - hold);
+		const blend = s * s * (3 - 2 * s);
+		this.activeBackColor.r = init.r + (base.r - init.r) * blend;
+		this.activeBackColor.g = init.g + (base.g - init.g) * blend;
+		this.activeBackColor.b = init.b + (base.b - init.b) * blend;
+		return this.activeBackColor;
+	}
+
 	private splatTo(target: DoubleFBO, x: number, y: number, color: RGB, radius: number, stickyAmplify = 0, dose = 0): void {
 		const gl = this.gl;
 		this.splatProgram.bind();
@@ -1777,11 +1817,18 @@ export class FluidEngine implements FluidHandle {
 		const deterministic = this.deterministicMode;
 		this.deterministicMode = true;
 		this.simTime = 0;
-		// When an opening cool-down ramp is paired with initialFill, advance past the
-		// ramp so prefers-reduced-motion lands on the cooled tapestry instead of the hot flash.
+		// When an opening cool-down or backdrop fade is configured, advance past both
+		// ramps so prefers-reduced-motion lands on the cooled tapestry instead of the hot flash.
+		const bgDur = this.config.INITIAL_BACK_COLOR ? this.config.INITIAL_BACK_COLOR_DURATION : 0;
+		const rampDur = Math.max(
+			this.config.INITIAL_FILL || (this.config.INITIAL_SPLAT_INTENSITY ?? 1) > 1
+				? this.config.INITIAL_DENSITY_DISSIPATION_DURATION
+				: 0,
+			bgDur
+		);
 		const steps =
-			this.config.INITIAL_FILL && this.config.INITIAL_DENSITY_DISSIPATION_DURATION > 0
-				? Math.min(240, Math.max(STILL_STEPS, Math.ceil((this.config.INITIAL_DENSITY_DISSIPATION_DURATION + 0.15) / STILL_DT)))
+			rampDur > 0
+				? Math.min(240, Math.max(STILL_STEPS, Math.ceil((rampDur + 0.15) / STILL_DT)))
 				: STILL_STEPS;
 		try {
 			this.advance(steps, STILL_DT);
@@ -2368,6 +2415,9 @@ export class FluidEngine implements FluidHandle {
 		if (performanceResetChanged) this.resetPerformanceGovernor();
 		if (a.BACK_COLOR !== b.BACK_COLOR) {
 			this.normalizedBackColor = normalizeColor(b.BACK_COLOR);
+		}
+		if (a.INITIAL_BACK_COLOR !== b.INITIAL_BACK_COLOR) {
+			this.normalizedInitialBackColor = b.INITIAL_BACK_COLOR ? normalizeColor(b.INITIAL_BACK_COLOR) : null;
 		}
 
 		const applyResourceChanges = () => {
@@ -6941,7 +6991,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			this.config.CLIP_BACK_COLOR &&
 			(this.config.CONTAINER_SHAPE != null || (this.config.OBSTRUCTIONS?.length ?? 0) > 0);
 		gl.uniform1f(this.displayMaterial.uniforms.uCompositeBackground, backgroundColor ? 1.0 : clipBg ? 2.0 : 0.0);
-		const bg = backgroundColor ?? (clipBg ? this.normalizedBackColor : { r: 0, g: 0, b: 0 });
+		const bg = this.effectiveBackColor(backgroundColor ?? (clipBg ? this.normalizedBackColor : null));
 		gl.uniform3f(this.displayMaterial.uniforms.uBackColor, bg.r, bg.g, bg.b);
 		gl.uniform1i(this.displayMaterial.uniforms.uTexture, (this.emission ?? this.dye.read).attach(0));
 		if (this.colorRampActive()) {

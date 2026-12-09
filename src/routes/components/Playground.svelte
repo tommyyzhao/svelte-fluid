@@ -150,6 +150,8 @@
 	let initialSplatRadius = $state(0);
 	let initialSplatDensity = $state(0);
 	let initialSplatIntensity = $state(1);
+	let initialBackColor = $state<RGB | null>(null);
+	let initialBackColorDuration = $state(0);
 	let initialSplatDistribution = $state<InitialSplatDistribution>('random');
 	let initialDensityDissipation = $state(1.0);
 	let initialDensityDissipationDuration = $state(0);
@@ -477,6 +479,8 @@
 		toneMapping?: ToneMapping;
 		autoSplatRate?: number;
 		backColor?: RGB;
+		initialBackColor?: RGB | null;
+		initialBackColorDuration?: number;
 	};
 
 	const QUICK_PRESETS: Record<string, QuickPreset> = {
@@ -531,7 +535,9 @@
 			colorRampPreset: 'none',
 			ambientDrift: 0,
 			toneMapping: 'none',
-			backColor: { r: 6, g: 6, b: 10 }
+			backColor: { r: 6, g: 6, b: 10 },
+			initialBackColor: { r: 255, g: 255, b: 255 },
+			initialBackColorDuration: 2.2
 		},
 		Glass: {
 			mode: 'fluid',
@@ -636,6 +642,8 @@
 		initialSplatRadius = 0;
 		initialSplatDensity = 0;
 		initialSplatIntensity = 1;
+		initialBackColor = null;
+		initialBackColorDuration = 0;
 		initialSplatDistribution = 'random';
 		initialDensityDissipation = 1.0;
 		initialDensityDissipationDuration = 0;
@@ -756,6 +764,8 @@
 			backColor = { ...p.backColor };
 			backColorCustom = true;
 		}
+		if (p.initialBackColor !== undefined) initialBackColor = p.initialBackColor ? { ...p.initialBackColor } : null;
+		if (p.initialBackColorDuration !== undefined) initialBackColorDuration = p.initialBackColorDuration;
 		activeQuick = name;
 		if (container !== undefined) {
 			containerType = container;
@@ -786,6 +796,8 @@
 		if (def.config.initialSplatRadius) initialSplatRadius = def.config.initialSplatRadius;
 		if (def.config.initialSplatDensity) initialSplatDensity = def.config.initialSplatDensity;
 		if (def.config.initialSplatIntensity) initialSplatIntensity = def.config.initialSplatIntensity;
+		if (def.config.initialBackColor !== undefined) initialBackColor = def.config.initialBackColor ? { ...def.config.initialBackColor } : null;
+		if (def.config.initialBackColorDuration !== undefined) initialBackColorDuration = def.config.initialBackColorDuration;
 		if (def.config.initialSplatDistribution) initialSplatDistribution = def.config.initialSplatDistribution;
 		if (def.config.initialFill) {
 			initialFillMode = def.config.initialFill.mode ?? 'palette';
@@ -1441,6 +1453,8 @@
 							{splatOnHover}
 							{transparent}
 							{backColor}
+							{initialBackColor}
+							{initialBackColorDuration}
 							containerShape={containerType !== 'none' ? containerShape : undefined}
 							{glass}
 						/>
@@ -1558,6 +1572,8 @@
 							{splatOnHover}
 							{transparent}
 							{backColor}
+							{initialBackColor}
+							{initialBackColorDuration}
 							containerShape={containerType !== 'none' ? containerShape : undefined}
 							{glass}
 							aria-label="Interactive playground"

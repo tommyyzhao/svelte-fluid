@@ -752,6 +752,22 @@ export interface FluidConfig {
 	 * which use 0–1 linear colour. See {@link RGB} for the full table.
 	 */
 	backColor?: RGB;
+	/**
+	 * Optional opening background colour (0–255 RGB, same scale as `backColor`)
+	 * used both for the pre-mount/SSR `<canvas>` CSS background (eliminating any
+	 * dark-to-white flicker on load or re-ignite) and for the WebGL backdrop
+	 * during the opening window before smoothly fading to `backColor` over
+	 * {@link initialBackColorDuration} seconds. Default `null` (disabled).
+	 */
+	initialBackColor?: RGB | null;
+	/**
+	 * Duration in simulation seconds over which `initialBackColor` holds at the
+	 * opening colour (~35% plateau) and then smoothstep-fades to `backColor`.
+	 * Default `0` (uses `initialBackColor` only for pre-mount CSS, or falls back
+	 * to `initialDensityDissipationDuration` when `initialBackColor` is set and
+	 * `initialBackColorDuration` is omitted).
+	 */
+	initialBackColorDuration?: number;
 	/** Render with transparent background (checkerboard fallback). Default false. */
 	transparent?: boolean;
 	/**

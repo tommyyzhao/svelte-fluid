@@ -853,6 +853,10 @@ export type AfterglowProps = InteractivePresetProps & {
 	interactionDensityDissipation?: number | null;
 	/** Gentle bounded ambient curl drift after lock-in (`0` = settle-on-idle default). */
 	ambientDrift?: number;
+	/** Opening backdrop colour (0–255 RGB) held briefly before fading to `backColor` to avoid a dark-to-white load flash. */
+	initialBackColor?: RGB | null;
+	/** Seconds to hold and smooth-fade `initialBackColor` into `backColor`. */
+	initialBackColorDuration?: number;
 };
 
 /** Props consumed by `<Aurora />`. */

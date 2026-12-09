@@ -15,6 +15,8 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(DEFAULTS.INITIAL_SPLAT_DENSITY).toBeNull();
 		expect(DEFAULTS.INITIAL_SPLAT_INTENSITY).toBeNull();
 		expect(DEFAULTS.INITIAL_SPLAT_DISTRIBUTION).toBe('random');
+		expect(DEFAULTS.INITIAL_BACK_COLOR).toBeNull();
+		expect(DEFAULTS.INITIAL_BACK_COLOR_DURATION).toBe(0);
 		expect(DEFAULTS.DYE_ADVECTION).toBe('semilagrangian');
 		expect(DEFAULTS.COLOR_RAMP).toBeNull();
 		expect(DEFAULTS.COLOR_RAMP_RANGE).toEqual([0, 1]);
@@ -181,6 +183,18 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		};
 		expect(hasContinuousDriver(base, 5)).toBe(false);
 		expect(hasContinuousDriver({ ...base, AMBIENT_DRIFT: 6 }, 5)).toBe(true);
+		expect(
+			hasContinuousDriver(
+				{ ...base, INITIAL_BACK_COLOR: { r: 255, g: 255, b: 255 }, INITIAL_BACK_COLOR_DURATION: 2.2 },
+				1.0
+			)
+		).toBe(true);
+		expect(
+			hasContinuousDriver(
+				{ ...base, INITIAL_BACK_COLOR: { r: 255, g: 255, b: 255 }, INITIAL_BACK_COLOR_DURATION: 2.2 },
+				2.5
+			)
+		).toBe(false);
 
 		const inert = resolveConfig(
 			{ densityDissipation: 0, pressure: 0, curl: 0, ambientDrift: 0 },
@@ -354,6 +368,8 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(AFTERGLOW_CONFIG.initialSplatRadius).toBeLessThanOrEqual(2.8);
 		expect(AFTERGLOW_CONFIG.initialSplatIntensity).toBeGreaterThanOrEqual(4);
 		expect(AFTERGLOW_CONFIG.initialSplatDistribution).toBe('stratified');
+		expect(AFTERGLOW_CONFIG.initialBackColor).toEqual({ r: 255, g: 255, b: 255 });
+		expect(AFTERGLOW_CONFIG.initialBackColorDuration).toBeGreaterThanOrEqual(1.5);
 		expect(AFTERGLOW_CONFIG.toneMapping).toBe('none');
 		expect(AFTERGLOW_CONFIG.densityDissipation).toBe(0);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipation).toBeGreaterThan(2);

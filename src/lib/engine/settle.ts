@@ -51,6 +51,8 @@ export function hasContinuousDriver(
 		FLOW: FlowConfig | null | undefined;
 		COLORFUL: boolean;
 		INITIAL_DENSITY_DISSIPATION_DURATION: number;
+		INITIAL_BACK_COLOR?: { r: number; g: number; b: number } | null;
+		INITIAL_BACK_COLOR_DURATION?: number;
 		AMBIENT_DRIFT?: number;
 	},
 	elapsedSec: number
@@ -60,7 +62,9 @@ export function hasContinuousDriver(
 	if (flowCanDriveSolver(c.FLOW)) return true;
 	const p = c.FLOW?.prescribed;
 	if (p && (p.velocity || Object.values(p.scalars ?? {}).some((f) => f !== undefined))) return true;
-	return c.INITIAL_DENSITY_DISSIPATION_DURATION > 0 && elapsedSec < c.INITIAL_DENSITY_DISSIPATION_DURATION;
+	if (c.INITIAL_DENSITY_DISSIPATION_DURATION > 0 && elapsedSec < c.INITIAL_DENSITY_DISSIPATION_DURATION) return true;
+	const bgDur = c.INITIAL_BACK_COLOR ? (c.INITIAL_BACK_COLOR_DURATION ?? 0) : 0;
+	return bgDur > 0 && elapsedSec < bgDur;
 }
 
 /**
@@ -88,7 +92,9 @@ export function isInertSolver(c: ResolvedConfig, elapsedSec: number, dimensions:
 		Number.isFinite(c.VELOCITY_DISSIPATION) && c.VELOCITY_DISSIPATION >= 0 &&
 		Number.isFinite(elapsedSec) && elapsedSec >= 0 &&
 		Number.isFinite(c.INITIAL_DENSITY_DISSIPATION_DURATION) && c.INITIAL_DENSITY_DISSIPATION_DURATION >= 0 &&
-		elapsedSec >= c.INITIAL_DENSITY_DISSIPATION_DURATION && dimensions.length === 4 &&
+		elapsedSec >= c.INITIAL_DENSITY_DISSIPATION_DURATION &&
+		(!c.INITIAL_BACK_COLOR || elapsedSec >= (c.INITIAL_BACK_COLOR_DURATION ?? 0)) &&
+		dimensions.length === 4 &&
 		dimensions.every((n) => Number.isInteger(n) && n > 0 && Number.isInteger(Math.log2(n)));
 }
 

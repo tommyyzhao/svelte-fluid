@@ -42,7 +42,9 @@
 		variant = 'splats',
 		transparent,
 		'aria-label': ariaLabel,
-		backColor
+		backColor,
+		initialBackColor,
+		initialBackColorDuration
 	}: AfterglowProps = $props();
 
 	let inner = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -79,4 +81,6 @@
 	{transparent}
 	aria-label={ariaLabel}
 	backColor={backColor ?? AFTERGLOW_CONFIG.backColor}
+	initialBackColor={initialBackColor !== undefined ? initialBackColor : variantConfig.initialBackColor}
+	initialBackColorDuration={initialBackColorDuration ?? variantConfig.initialBackColorDuration}
 />

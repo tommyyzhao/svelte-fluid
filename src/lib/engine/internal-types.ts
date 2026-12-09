@@ -66,6 +66,8 @@ export interface ResolvedConfig {
 	MAX_FPS: number;
 	PAUSED: boolean;
 	BACK_COLOR: RGB;
+	INITIAL_BACK_COLOR: RGB | null;
+	INITIAL_BACK_COLOR_DURATION: number;
 	TRANSPARENT: boolean;
 	CLIP_BACK_COLOR: boolean;
 	MIN_CONTRAST: number;
