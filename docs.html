@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" href="./favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#0a0a0a" />
+
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+			rel="stylesheet"
+		/>
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="svelte-fluid" />
+		<meta property="og:image" content="https://svelte-fluid.dev/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta
+			property="og:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:image" content="https://svelte-fluid.dev/og.png" />
+		<meta
+			name="twitter:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+		<link href="./_app/immutable/entry/start.mEnxbk7e.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/9NdSNoPA.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/CQcXs6Ru.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/g9kBWqyp.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/CEyJ4v2W.js" rel="modulepreload">
+		<link href="./_app/immutable/entry/app.Dw0evlVf.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/Deh6TSIZ.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/CHZSxb4J.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/BMWn2iTz.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/Dp07ucuS.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/Bua3rMp2.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/BDkks6oX.js" rel="modulepreload">
+		<link href="./_app/immutable/nodes/0.BhLgao5h.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/CQxtHUOw.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/uqA01v9P.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/DYqNFeEo.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/D0SdHEju.js" rel="modulepreload">
+		<link href="./_app/immutable/nodes/2.DLEKaMfZ.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/CXvBdJ2J.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/D0JTnN8R.js" rel="modulepreload">
+		<link href="./_app/immutable/nodes/5.BweQK_nj.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/D40dM2Ym.js" rel="modulepreload">
+		<!--12qhfyh--><link rel="canonical" href="https://svelte-fluid.dev/docs"/> <meta property="og:url" content="https://svelte-fluid.dev/docs"/><!----><!--yeooi6--><meta name="description" content="Install and use svelte-fluid in Svelte 5 and SvelteKit: interactive WebGL fluid backgrounds, liquid-glass buttons, shaped containers, presets, and FAQ."/> <meta property="og:title" content="Getting Started — svelte-fluid"/> <meta property="og:description" content="Install and use svelte-fluid in Svelte 5 and SvelteKit: interactive WebGL fluid backgrounds, liquid-glass buttons, shaped containers, presets, and FAQ."/> <meta name="twitter:title" content="Getting Started — svelte-fluid"/> <meta name="twitter:description" content="Install and use svelte-fluid in Svelte 5 and SvelteKit: interactive WebGL fluid backgrounds, liquid-glass buttons, shaped containers, presets, and FAQ."/> <!--[0--><link rel="alternate" type="text/markdown" href="https://svelte-fluid.dev/llms.txt"/><!--]--> <!--[-1--><!--]--> <!--[0--><!----><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Getting Started with svelte-fluid","description":"Install and use svelte-fluid in Svelte 5 and SvelteKit.","url":"https://svelte-fluid.dev/docs","author":{"@type":"Person","name":"Tommy Zhao","url":"https://github.com/tommyyzhao"},"isPartOf":{"@id":"https://svelte-fluid.dev/#website"},"about":{"@id":"https://svelte-fluid.dev/#software"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://svelte-fluid.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://svelte-fluid.dev/docs"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is svelte-fluid SSR-safe in SvelteKit?","acceptedAnswer":{"@type":"Answer","text":"Yes. All WebGL context creation and animation loops are deferred to onMount, so server-side rendering and static prerendering produce clean HTML without accessing browser globals."}},{"@type":"Question","name":"What happens if WebGL is unavailable or disabled?","acceptedAnswer":{"@type":"Answer","text":"Fluid components never throw on missing WebGL. They render a fallback snippet if supplied, else a poster image, else the solid backColor with a visually-hidden message. FluidButton, MetaballButton, and the seven interface primitives fall back to plain styled native HTML controls."}},{"@type":"Question","name":"How many fluid canvases can I put on one page?","acceptedAnswer":{"@type":"Answer","text":"The first eight eligible WebGL2 Fluid canvases own dedicated contexts; additional WebGL2 canvases share a single host context and shader cache alongside FluidButton, MetaballButton, and all interface primitives. Add lazy={true} or lazy=\"once\" on long pages to bound live GPU memory."}},{"@type":"Question","name":"Can I use the fluid engine without Svelte?","acceptedAnswer":{"@type":"Answer","text":"Yes. Import FluidEngine or MetaballEngine from svelte-fluid/engine — a standalone TypeScript entrypoint with zero runtime dependencies that never loads .svelte files."}},{"@type":"Question","name":"When should I use svelte-fluid instead of Three.js or a custom WebGL shader?","acceptedAnswer":{"@type":"Answer","text":"Use svelte-fluid when you want a self-contained, zero-dependency 2D Navier-Stokes fluid solver, container SDF masking, liquid-glass refraction, image distortion, or fluid UI primitives out of the box with Svelte 5 reactivity. Use Three.js or a custom renderer when you need full 3D scene graphs, meshes, or custom lighting pipelines."}}]}]}</script><!----><!--]--><!----><title>Getting Started — svelte-fluid</title>
+		<link href="./_app/immutable/assets/0.CNH3VBf8.css" rel="stylesheet">
+		<link href="./_app/immutable/assets/2.BEacBBlg.css" rel="stylesheet">
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents"><!--[--><!--[0--><!--[--><!--[0--><!--[--><div class="docs-shell svelte-1bpnej" style="--paper: #f7f8fa; --card: #ffffff; --surface: rgba(255, 255, 255, 0.72); --code-bg: rgba(17, 19, 24, 0.04); --ink: #111318; --ink-soft: rgba(17, 19, 24, 0.62); --ink-faint: rgba(17, 19, 24, 0.14); --hairline: rgba(17, 19, 24, 0.11); --rule: rgba(17, 19, 24, 0.18); --hover: rgba(17, 19, 24, 0.045); --accent: #175cd3"><button class="mobile-menu-btn svelte-1bpnej" aria-label="Toggle menu"><!--[-1-->☰<!--]--></button>  <aside class="sidebar svelte-1bpnej"><div class="sidebar-header svelte-1bpnej"><a href="./" class="sidebar-brand svelte-1bpnej"><img src="./favicon.svg" alt="" width="18" height="18" class="svelte-1bpnej"/> <span class="sidebar-logo svelte-1bpnej">svelte-fluid</span></a></div> <nav class="sidebar-nav svelte-1bpnej" aria-label="Documentation"><!--[--><a href="./docs" class="nav-link svelte-1bpnej">Getting Started</a><a href="./docs/components" class="nav-link svelte-1bpnej">Components</a><a href="./docs/configuration" class="nav-link svelte-1bpnej">Configuration</a><a href="./docs/shapes" class="nav-link svelte-1bpnej">Container Shapes</a><a href="./docs/presets" class="nav-link svelte-1bpnej">Presets</a><a href="./docs/api" class="nav-link svelte-1bpnej">API Reference</a><a href="./docs/recipes/splash-cursor" class="nav-link svelte-1bpnej">Recipe: Splash cursor</a><a href="./docs/recipes/fluid-background" class="nav-link svelte-1bpnej">Recipe: Fluid background</a><a href="./docs/recipes/liquid-glass-buttons" class="nav-link svelte-1bpnej">Recipe: Liquid glass buttons</a><a href="./docs/recipes/image-distortion-reveal" class="nav-link svelte-1bpnej">Recipe: Distortion &amp; reveal</a><a href="./for-agents" class="nav-link svelte-1bpnej">For Agents</a><!--]--></nav> <div class="sidebar-footer svelte-1bpnej"><button type="button" class="sidebar-theme-toggle svelte-1bpnej" aria-label="Switch to dark theme" aria-pressed="false"><!--[-1--><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.1 10.1A5.6 5.6 0 0 1 5.9 2.9a5.6 5.6 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg> <span>Dark mode</span><!--]--></button> <a href="./playground" class="back-link svelte-1bpnej">Playground →</a> <a href="./" class="back-link svelte-1bpnej">← Back to home</a> <a href="https://github.com/tommyyzhao/svelte-fluid" rel="noreferrer" target="_blank" class="back-link svelte-1bpnej">GitHub ↗</a></div></aside> <main class="docs-content svelte-1bpnej"><!--[--><!----> <h1>Getting Started</h1> <h2>Install</h2> <pre><code>npm install svelte-fluid</code></pre> <pre><code>bun add svelte-fluid
+pnpm add svelte-fluid
+yarn add svelte-fluid</code></pre> <p>Requires <strong>Svelte 5</strong>. No runtime dependencies.</p> <h2>Your first fluid</h2> <p><code>&lt;Fluid></code> fills its parent, so give the parent a size.</p> <pre><code>&lt;script lang="ts">
+  import { Fluid } from 'svelte-fluid';
+&lt;/script>
+
+&lt;div style="width: 100%; height: 400px">
+  &lt;Fluid />
+&lt;/div></code></pre> <p>A starter config that keeps moving without input:</p> <pre><code>&lt;div style="width: 100%; height: 400px">
+  &lt;Fluid
+    seed={42}
+    initialSplatCount={20}
+    autoSplatRate={0.25}
+    autoSplatCount={2}
+    densityDissipation={0.35}
+    velocityDissipation={0.08}
+    curl={45}
+    splatRadius={0.2}
+    bloomIntensity={1.2}
+    sunraysWeight={0.6}
+    backColor={{ r: 6, g: 10, b: 26 }}
+  />
+&lt;/div></code></pre> <h2>Use a preset</h2> <p>Presets are <code>&lt;Fluid></code> wrappers with a fixed config. No props required:</p> <pre><code>&lt;script lang="ts">
+  import { LavaLamp, Plasma, Aurora } from 'svelte-fluid';
+&lt;/script>
+
+&lt;!-- Warm blobs in a glass vessel -->
+&lt;LavaLamp />
+
+&lt;!-- Rapid color jets with vivid bloom -->
+&lt;Plasma />
+
+&lt;!-- Northern-lights ribbons -->
+&lt;Aurora /></code></pre> <p>See all 14 presets on the <a href="./docs/presets">Presets</a> page.</p> <h2>Customize</h2> <pre><code>&lt;Fluid
+  curl={30}
+  splatRadius={0.18}
+  splatForce={2400}
+  densityDissipation={0.5}
+  velocityDissipation={0.3}
+  bloom
+  shading
+  colorful
+/></code></pre> <p>All 90+ props: <a href="./docs/configuration">Configuration</a>.</p> <h2>Container shapes</h2> <p>The boundary is a physical wall, not a visual clip.</p> <pre><code>&lt;Fluid containerShape={{ type: 'circle', cx: 0.5, cy: 0.5, radius: 0.45 }}  />
+
+&lt;Fluid containerShape={{ type: 'roundedRect', cx: 0.5, cy: 0.5,
+  halfW: 0.35, halfH: 0.4, cornerRadius: 0.06 }}  /></code></pre> <p>Types: <code>circle</code>, <code>frame</code>, <code>roundedRect</code>, <code>annulus</code>, <code>svgPath</code>. See <a href="./docs/shapes">Container Shapes</a>.</p> <h2>Components</h2> <table><thead><tr><th>Component</th><th>What it does</th></tr></thead><tbody><tr><td><code><a href="./docs/components#fluid">&lt;Fluid></a></code></td><td>The simulation canvas. Takes every FluidConfig prop.</td></tr><tr><td><code><a href="./docs/components#fluidbutton">&lt;FluidButton></a></code></td><td>Native button or link with a live fluid core behind liquid glass.</td></tr><tr><td><code><a href="./docs/components#metaballbutton">&lt;MetaballButton></a></code></td><td>Native button or link backed by a Rayleigh–Lamb capillary metaball droplet.</td></tr><tr><td><code><a href="./docs/components#fluidbackground">&lt;FluidBackground></a></code></td><td>Full-viewport fluid behind page content with DOM exclusion zones.</td></tr><tr><td><code><a href="./docs/components#fluidreveal">&lt;FluidReveal></a></code></td><td>Fluid as an opacity mask over your content.</td></tr><tr><td><code><a href="./docs/components#fluiddistortion">&lt;FluidDistortion></a></code></td><td>Fluid warps an image.</td></tr><tr><td><code><a href="./docs/components#fluidstick">&lt;FluidStick></a></code></td><td>Dye clings to text or an SVG path.</td></tr><tr><td><code><a href="./docs/components#fluidtext">&lt;FluidText></a></code></td><td>Fluid confined inside text letterforms.</td></tr><tr><td><code><a href="./docs/components#inkpaper">&lt;InkPaper></a></code></td><td>Paper that takes watercolour strokes.</td></tr><tr><td><code><a href="./docs/components#liquidbutton">&lt;LiquidButton></a></code></td><td>Deprecated; use <code>FluidButton</code>. Native button with a liquid surface.</td></tr><tr><td><code><a href="./docs/components#liquidsegmented">&lt;LiquidSegmented></a></code></td><td>Native radio group; the selected option sits on a liquid lens.</td></tr><tr><td><code><a href="./docs/components#liquiddropzone">&lt;LiquidDropZone></a></code></td><td>Native file picker and drop target with a meniscus along its edge.</td></tr><tr><td><code><a href="./docs/components#liquidcaustics">&lt;LiquidCaustics></a></code></td><td>Caustic light over live content.</td></tr><tr><td><code><a href="./docs/components#liquidtoggle">&lt;LiquidToggle></a></code></td><td>Native checkbox switch with a sliding liquid lens.</td></tr><tr><td><code><a href="./docs/components#enameltext">&lt;EnamelText></a></code></td><td>Display text in glazed enamel that dents under a press.</td></tr></tbody></table> <p>Programmatic control: <a href="./docs/api">API Reference</a>.</p> <h2>Recipes</h2> <ul><li><a href="./docs/recipes/splash-cursor">Splash cursor</a> — full-viewport pointer-following fluid trail (copy-paste or shadcn-svelte)</li> <li><a href="./docs/recipes/fluid-background">Fluid background</a> — page wrapper with DOM exclusions, SVG cutouts, and contrast floor</li> <li><a href="./docs/recipes/liquid-glass-buttons">Liquid glass &amp; metaball buttons</a> — <code>FluidButton</code>, <code>MetaballButton</code>, and dense-toolbar WebGL budgets</li> <li><a href="./docs/recipes/image-distortion-reveal">Image distortion &amp; fluid reveal</a> — pressure/acceleration/velocity warps and wipe covers</li></ul> <h2>FAQ &amp; trade-offs</h2> <!--[--><h3>Is svelte-fluid SSR-safe in SvelteKit?</h3> <p>Yes. All WebGL context creation and animation loops are deferred to onMount, so server-side rendering and static prerendering produce clean HTML without accessing browser globals.</p><h3>What happens if WebGL is unavailable or disabled?</h3> <p>Fluid components never throw on missing WebGL. They render a fallback snippet if supplied, else a poster image, else the solid backColor with a visually-hidden message. FluidButton, MetaballButton, and the seven interface primitives fall back to plain styled native HTML controls.</p><h3>How many fluid canvases can I put on one page?</h3> <p>The first eight eligible WebGL2 Fluid canvases own dedicated contexts; additional WebGL2 canvases share a single host context and shader cache alongside FluidButton, MetaballButton, and all interface primitives. Add lazy={true} or lazy="once" on long pages to bound live GPU memory.</p><h3>Can I use the fluid engine without Svelte?</h3> <p>Yes. Import FluidEngine or MetaballEngine from svelte-fluid/engine — a standalone TypeScript entrypoint with zero runtime dependencies that never loads .svelte files.</p><h3>When should I use svelte-fluid instead of Three.js or a custom WebGL shader?</h3> <p>Use svelte-fluid when you want a self-contained, zero-dependency 2D Navier-Stokes fluid solver, container SDF masking, liquid-glass refraction, image distortion, or fluid UI primitives out of the box with Svelte 5 reactivity. Use Three.js or a custom renderer when you need full 3D scene graphs, meshes, or custom lighting pipelines.</p><!--]--><!--]--><!----></main></div><!--]--><!--]--><!----><!--]--><!--]--> <!--[-1--><!--]--><!--]-->
+			
+			<script>
+				{
+					__sveltekit_q5b94t = {
+						base: new URL(".", location).pathname.slice(0, -1)
+					};
+
+					const element = document.currentScript.parentElement;
+
+					Promise.all([
+						import("./_app/immutable/entry/start.mEnxbk7e.js"),
+						import("./_app/immutable/entry/app.Dw0evlVf.js")
+					]).then(([kit, app]) => {
+						kit.start(app, element, {
+							node_ids: [0, 2, 5],
+							data: [null,null,null],
+							form: null,
+							error: null
+						});
+					});
+				}
+			</script>
+		</div>
+	</body>
+</html>

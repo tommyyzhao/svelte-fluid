@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" href="../../favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#0a0a0a" />
+
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+			rel="stylesheet"
+		/>
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="svelte-fluid" />
+		<meta property="og:image" content="https://svelte-fluid.dev/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta
+			property="og:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:image" content="https://svelte-fluid.dev/og.png" />
+		<meta
+			name="twitter:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+		<link href="../../_app/immutable/entry/start.mEnxbk7e.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/9NdSNoPA.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CQcXs6Ru.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/g9kBWqyp.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CEyJ4v2W.js" rel="modulepreload">
+		<link href="../../_app/immutable/entry/app.Dw0evlVf.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Deh6TSIZ.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CHZSxb4J.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BMWn2iTz.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Dp07ucuS.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Bua3rMp2.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BDkks6oX.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/0.BhLgao5h.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CQxtHUOw.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/uqA01v9P.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/DYqNFeEo.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D0SdHEju.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/2.DLEKaMfZ.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CXvBdJ2J.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D0JTnN8R.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/12.CE619i47.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CR2yHvkp.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/DGg3FeKi.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Bi_Yfr52.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BpactaK-.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BGMiNDqt.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D40dM2Ym.js" rel="modulepreload">
+		<!--12qhfyh--><link rel="canonical" href="https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons"/> <meta property="og:url" content="https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons"/><!----><!--yeooi6--><meta name="description" content="Build Snell-refracting liquid-glass buttons (FluidButton) and Rayleigh-Lamb capillary metaball buttons (MetaballButton) in Svelte 5 on a shared WebGL2 context."/> <meta property="og:title" content="Liquid Glass &amp; Metaball Buttons for Svelte 5 — svelte-fluid"/> <meta property="og:description" content="Build Snell-refracting liquid-glass buttons (FluidButton) and Rayleigh-Lamb capillary metaball buttons (MetaballButton) in Svelte 5 on a shared WebGL2 context."/> <meta name="twitter:title" content="Liquid Glass &amp; Metaball Buttons for Svelte 5 — svelte-fluid"/> <meta name="twitter:description" content="Build Snell-refracting liquid-glass buttons (FluidButton) and Rayleigh-Lamb capillary metaball buttons (MetaballButton) in Svelte 5 on a shared WebGL2 context."/> <!--[0--><link rel="alternate" type="text/markdown" href="https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons.md"/><!--]--> <!--[-1--><!--]--> <!--[0--><!----><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"HowTo","name":"Build liquid-glass and metaball buttons in Svelte 5","description":"Use FluidButton and MetaballButton for refracting liquid-glass and capillary droplet controls with native button/link semantics and automatic WebGL fallback.","url":"https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons","step":[{"@type":"HowToStep","position":1,"name":"Use FluidButton for glass-bezel buttons and links","text":"Render \u003cFluidButton variant=\"primary\"> for hero actions or \u003cFluidButton fluid={false} shape=\"circle\" size=\"icon\" aria-label=\"...\"> for dense toolbars."},{"@type":"HowToStep","position":2,"name":"Use MetaballButton for deforming droplet controls","text":"Choose look (\"glass\", \"mercury\", \"gel\", or \"fluid\") and material (\"water\", \"mercury\", \"jelly\", or \"honey\") with attract/repel cursor interaction."}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://svelte-fluid.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://svelte-fluid.dev/docs"},{"@type":"ListItem","position":3,"name":"Liquid glass & metaball buttons","item":"https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons"}]}]}</script><!----><!--]--><!----><title>Liquid Glass &amp; Metaball Buttons for Svelte 5 — svelte-fluid</title>
+		<link href="../../_app/immutable/assets/0.CNH3VBf8.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/2.BEacBBlg.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/Fluid.C5fxozMd.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/FluidButton.DPobHg9o.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/MetaballButton.DEFGjy-t.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/12.Cv9AHDy2.css" rel="stylesheet">
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents"><!--[--><!--[0--><!--[--><!--[0--><!--[--><div class="docs-shell svelte-1bpnej" style="--paper: #f7f8fa; --card: #ffffff; --surface: rgba(255, 255, 255, 0.72); --code-bg: rgba(17, 19, 24, 0.04); --ink: #111318; --ink-soft: rgba(17, 19, 24, 0.62); --ink-faint: rgba(17, 19, 24, 0.14); --hairline: rgba(17, 19, 24, 0.11); --rule: rgba(17, 19, 24, 0.18); --hover: rgba(17, 19, 24, 0.045); --accent: #175cd3"><button class="mobile-menu-btn svelte-1bpnej" aria-label="Toggle menu"><!--[-1-->☰<!--]--></button>  <aside class="sidebar svelte-1bpnej"><div class="sidebar-header svelte-1bpnej"><a href="../../" class="sidebar-brand svelte-1bpnej"><img src="../../favicon.svg" alt="" width="18" height="18" class="svelte-1bpnej"/> <span class="sidebar-logo svelte-1bpnej">svelte-fluid</span></a></div> <nav class="sidebar-nav svelte-1bpnej" aria-label="Documentation"><!--[--><a href="../../docs" class="nav-link svelte-1bpnej">Getting Started</a><a href="../../docs/components" class="nav-link svelte-1bpnej">Components</a><a href="../../docs/configuration" class="nav-link svelte-1bpnej">Configuration</a><a href="../../docs/shapes" class="nav-link svelte-1bpnej">Container Shapes</a><a href="../../docs/presets" class="nav-link svelte-1bpnej">Presets</a><a href="../../docs/api" class="nav-link svelte-1bpnej">API Reference</a><a href="../../docs/recipes/splash-cursor" class="nav-link svelte-1bpnej">Recipe: Splash cursor</a><a href="../../docs/recipes/fluid-background" class="nav-link svelte-1bpnej">Recipe: Fluid background</a><a href="../../docs/recipes/liquid-glass-buttons" class="nav-link svelte-1bpnej">Recipe: Liquid glass buttons</a><a href="../../docs/recipes/image-distortion-reveal" class="nav-link svelte-1bpnej">Recipe: Distortion &amp; reveal</a><a href="../../for-agents" class="nav-link svelte-1bpnej">For Agents</a><!--]--></nav> <div class="sidebar-footer svelte-1bpnej"><button type="button" class="sidebar-theme-toggle svelte-1bpnej" aria-label="Switch to dark theme" aria-pressed="false"><!--[-1--><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.1 10.1A5.6 5.6 0 0 1 5.9 2.9a5.6 5.6 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg> <span>Dark mode</span><!--]--></button> <a href="../../playground" class="back-link svelte-1bpnej">Playground →</a> <a href="../../" class="back-link svelte-1bpnej">← Back to home</a> <a href="https://github.com/tommyyzhao/svelte-fluid" rel="noreferrer" target="_blank" class="back-link svelte-1bpnej">GitHub ↗</a></div></aside> <main class="docs-content svelte-1bpnej"><!--[--><!----> <h1>Liquid glass &amp; metaball buttons</h1> <p class="subtitle">Native <code>&lt;button></code> and <code>&lt;a href></code> controls on the shared WebGL2 host
+	context, with automatic plain-control fallback and <code>prefers-reduced-motion</code> support.</p> <div class="live-row svelte-ptt0ii"><!--[-1--><button type="button" class="fluid-btn fb-size-md fb-shape-pill svelte-zx4cxf fb-magnetic" style="--fb-radius: 999px; --fb-text: #faf6ee; --fb-bg: #1b1815; --fb-border: rgba(255, 255, 255, 0.2); --fb-rim: rgba(255, 255, 255, 0.65); --fb-rim-fill: rgba(255, 232, 200, 0.34); --fb-sheen: rgba(255, 248, 236, 0.32); --fb-scrim: rgba(18, 16, 14, 0.24); --fb-shadow: 0 8px 24px rgba(26, 24, 20, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 2px rgba(0, 0, 0, 0.35); --fb-filter: blur(0.4px) saturate(1.12) contrast(1.08); --fb-backdrop: none; --fb-opacity: 0.96; --fb-wash: radial-gradient(88% 120% at 22% 28%, rgba(214, 71, 36, 0.62), transparent 66%), radial-gradient(84% 120% at 78% 72%, rgba(240, 148, 46, 0.5704), transparent 64%), radial-gradient(68% 95% at 52% 46%, rgba(158, 46, 41, 0.42160000000000003), transparent 70%); --fb-mx: 28.0%; --fb-my: 22.0%; --fb-angle: 135deg; --fb-rx: 50.0%; --fb-ry: 50.0%"><span class="fb-css-liquid svelte-zx4cxf fb-hidden" aria-hidden="true"></span> <!--[0--><span class="fb-fluid-layer svelte-zx4cxf fb-ready" aria-hidden="true"><div class="svelte-fluid-container svelte-1gcaqe3"><canvas aria-hidden="true" style="background: rgb(22, 20, 18);" class="svelte-1gcaqe3"></canvas> <!--[-1--><!--]--></div><!----></span><!--]--> <span class="fb-scrim svelte-zx4cxf" aria-hidden="true"></span> <!--[-1--><!--]--> <span class="fb-rim-stroke svelte-zx4cxf" aria-hidden="true"></span> <span class="fb-rim svelte-zx4cxf" aria-hidden="true"></span> <span class="fb-content svelte-zx4cxf"><!---->FluidButton<!----></span><!----></button><!--]--><!----> <!--[-1--><button type="button" class="metaball-button metaball-size-md metaball-shape-pill metaball-look-glass  svelte-1tqrqu7" style="--mb-bleed: 56px; --mb-radius: 999px; --mb-text: var(--ink, #1a1814); --mb-fallback-bg: rgba(255, 255, 255, 0.62);"><canvas class="metaball-canvas svelte-1tqrqu7" aria-hidden="true"></canvas> <span class="metaball-label svelte-1tqrqu7"><!---->Metaball Glass<!----></span></button><!--]--><!----> <!--[-1--><button type="button" class="metaball-button metaball-size-md metaball-shape-pill metaball-look-mercury  svelte-1tqrqu7" style="--mb-bleed: 56px; --mb-radius: 999px; --mb-text: #14171d; --mb-fallback-bg: linear-gradient(180deg, #f3f6fb 0%, #c8d0dc 52%, #e8ecf2 100%);"><canvas class="metaball-canvas svelte-1tqrqu7" aria-hidden="true"></canvas> <span class="metaball-label svelte-1tqrqu7"><!---->Chrome<!----></span></button><!--]--><!----></div> <h2 id="fluid-button">Liquid-glass FluidButton</h2> <p><code>&lt;FluidButton></code> renders a real button (or anchor when <code>href</code> is set) with
+	Snell's-law bezel refraction, chromatic dispersion, and an optional Navier–Stokes fluid core. Use <code>fluid={false}</code> on repeated utility actions to keep GPU cost near zero.</p> <pre><code>&lt;script lang="ts">
+  import { FluidButton } from 'svelte-fluid';
+  let count = $state(0);
+&lt;/script>
+
+&lt;!-- Hero button with live Navier-Stokes fluid behind refracting glass -->
+&lt;FluidButton variant="primary" motion="ambient" onclick={() => count++}>
+  Clicks: {count}
+&lt;/FluidButton>
+
+&lt;!-- Dense toolbar icon button: glass optics with zero WebGL simulation cost -->
+&lt;FluidButton fluid={false} shape="circle" size="icon" aria-label="Play" onclick={() => count++}>
+  &lt;svg viewBox="0 0 16 16" aria-hidden="true">&lt;path d="M5 3.5v9l7-4.5z" fill="currentColor" />&lt;/svg>
+&lt;/FluidButton></code></pre> <h2 id="metaball-button">Capillary MetaballButton</h2> <p><code>&lt;MetaballButton></code> simulates a deforming droplet with Rayleigh–Lamb capillary modes
+	and Plateau–Rayleigh neck pinch-off recoil across four looks (<code>glass</code>, <code>mercury</code>, <code>gel</code>, <code>fluid</code>) and four physical materials (<code>water</code>, <code>mercury</code>, <code>jelly</code>, <code>honey</code>).</p> <pre><code>&lt;script lang="ts">
+  import { MetaballButton } from 'svelte-fluid';
+&lt;/script>
+
+&lt;MetaballButton look="glass" material="water" cursorMode="attract" pinchOff>
+  Liquid Glass
+&lt;/MetaballButton>
+
+&lt;MetaballButton look="mercury" material="mercury" cursorMode="attract" pinchOff>
+  Chrome
+&lt;/MetaballButton>
+
+&lt;MetaballButton look="gel" material="jelly" accent="#2484f5">
+  Tinted Gel
+&lt;/MetaballButton></code></pre> <h2 id="notes">Notes</h2> <ul><li><strong>Shared WebGL2 host.</strong> Every <code>FluidButton</code> and <code>MetaballButton</code> shares one WebGL2 context, so pages with many buttons never hit the browser context limit.</li> <li><strong>Legibility on bright backdrops.</strong> Raise <code>glassAlpha</code> (0.3–0.5) and <code>frostiness</code> (px) when button labels sit over high-contrast imagery.</li> <li><strong>Prefer over LiquidButton.</strong> <code>LiquidButton</code> is deprecated in favour of <code>FluidButton</code>. See all props in <a href="../../docs/components#fluidbutton">Components</a>.</li></ul><!--]--><!----></main></div><!--]--><!--]--><!----><!--]--><!--]--> <!--[-1--><!--]--><!--]-->
+			
+			<script>
+				{
+					__sveltekit_q5b94t = {
+						base: new URL("../..", location).pathname.slice(0, -1)
+					};
+
+					const element = document.currentScript.parentElement;
+
+					Promise.all([
+						import("../../_app/immutable/entry/start.mEnxbk7e.js"),
+						import("../../_app/immutable/entry/app.Dw0evlVf.js")
+					]).then(([kit, app]) => {
+						kit.start(app, element, {
+							node_ids: [0, 2, 12],
+							data: [null,null,null],
+							form: null,
+							error: null
+						});
+					});
+				}
+			</script>
+		</div>
+	</body>
+</html>

@@ -1,0 +1,77 @@
+# svelte-fluid
+
+> WebGL Navier–Stokes fluid simulation as a Svelte 5 component library. Multi-instance, resize-stable, deterministic seeding. MIT licensed, zero runtime dependencies.
+
+svelte-fluid renders interactive fluid on a canvas through a thin Svelte 5 wrapper around a framework-agnostic WebGL Navier–Stokes engine (Stam 1999/2003; Harris, GPU Gems Ch. 38, 2004). Fifteen components (six fluid components, FluidButton, MetaballButton, and seven interface primitives on a shared WebGL2 host) and fifteen zero-config presets. Requires Svelte 5. For vanilla JS/TS without Svelte, import `FluidEngine` or `MetaballEngine` from `svelte-fluid/engine`. For buttons, use `FluidButton` or `MetaballButton`, not the deprecated `LiquidButton`.
+
+## Pick the right component
+
+| Task | Import | Deep reference |
+| --- | --- | --- |
+| Interactive page background with DOM exclusions | `FluidBackground` | [fluid-background.md](https://svelte-fluid.dev/docs/recipes/fluid-background.md) |
+| Pointer-following splash cursor overlay | `Fluid` (transparent + window) | [splash-cursor.md](https://svelte-fluid.dev/docs/recipes/splash-cursor.md) |
+| Liquid-glass button or link | `FluidButton` | [liquid-glass-buttons.md](https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons.md) |
+| Capillary metaball droplet button | `MetaballButton` | [liquid-glass-buttons.md](https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons.md) |
+| Fluid image warp on hover | `FluidDistortion` | [image-distortion-reveal.md](https://svelte-fluid.dev/docs/recipes/image-distortion-reveal.md) |
+| Wipe-to-reveal cover over content | `FluidReveal` | [image-distortion-reveal.md](https://svelte-fluid.dev/docs/recipes/image-distortion-reveal.md) |
+| Fluid inside text letterforms | `FluidText` | [components.md](https://svelte-fluid.dev/docs/components.md) |
+| Dye sticking to a word or SVG path | `FluidStick` | [components.md](https://svelte-fluid.dev/docs/components.md) |
+| Zero-config artistic / flow scene | Any of the 15 presets | [presets.md](https://svelte-fluid.dev/docs/presets.md) |
+| Non-Svelte / vanilla JS or TS app | `FluidEngine` from `svelte-fluid/engine` | [api.md](https://svelte-fluid.dev/docs/api.md) |
+
+## Agent resources
+
+- [SKILL.md](https://svelte-fluid.dev/SKILL.md): compact Agent Skill (<= 18 KB, YAML frontmatter, mental model, golden recipes, gotchas) — also bundled at `node_modules/svelte-fluid/SKILL.md` and installable via `npx skills add tommyyzhao/svelte-fluid`
+- [llms-full.txt](https://svelte-fluid.dev/llms-full.txt): exhaustive single-file reference (all props, structured types, flow physics and all 15 preset recipes)
+
+## Docs (HTML and Markdown mirrors)
+
+- [Getting Started & FAQ](https://svelte-fluid.dev/docs) ([Markdown](https://svelte-fluid.dev/llms.txt)): install, first component, choosing a component, FAQ and trade-offs
+- [Components](https://svelte-fluid.dev/docs/components) ([Markdown](https://svelte-fluid.dev/docs/components.md)): all 15 components, own props, examples, keyboard and reduced-motion behaviour
+- [Configuration](https://svelte-fluid.dev/docs/configuration) ([Markdown](https://svelte-fluid.dev/docs/configuration.md)): complete FluidConfig prop reference (90+ props) and 4-bucket update rules
+- [Container shapes](https://svelte-fluid.dev/docs/shapes) ([Markdown](https://svelte-fluid.dev/docs/shapes.md)): ContainerShape variants, interior obstructions and SVG/text masks
+- [Presets](https://svelte-fluid.dev/docs/presets) ([Markdown](https://svelte-fluid.dev/docs/presets.md)): all 15 presets with narrow prop list and forkable <Fluid> recipes
+- [Imperative API & Flow](https://svelte-fluid.dev/docs/api) ([Markdown](https://svelte-fluid.dev/docs/api.md)): FluidHandle, FluidEngine, MetaballEngine, FlowConfig and structured types
+
+## Recipes
+
+- [Splash cursor](https://svelte-fluid.dev/docs/recipes/splash-cursor) ([Markdown](https://svelte-fluid.dev/docs/recipes/splash-cursor.md)): full-viewport pointer-following fluid cursor (copy-paste or shadcn-svelte registry)
+- [Fluid background](https://svelte-fluid.dev/docs/recipes/fluid-background) ([Markdown](https://svelte-fluid.dev/docs/recipes/fluid-background.md)): page wrapper with DOM exclusions, SVG cutouts and WCAG contrast floor
+- [Liquid glass & metaball buttons](https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons) ([Markdown](https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons.md)): FluidButton and MetaballButton variants, icon buttons and WebGL budgets
+- [Image distortion & fluid reveal](https://svelte-fluid.dev/docs/recipes/image-distortion-reveal) ([Markdown](https://svelte-fluid.dev/docs/recipes/image-distortion-reveal.md)): FluidDistortion fields (pressure/acceleration/velocity) and FluidReveal covers
+
+## Components (15)
+
+- Fluid: Core component. Renders the WebGL fluid sim on a canvas; accepts all FluidConfig props.
+- FluidBackground: Fixed full-viewport fluid behind page content, with DOM exclusion zones.
+- FluidReveal: Uses the fluid as an opacity mask to reveal slotted content underneath.
+- FluidDistortion: Fluid-driven image warping of a supplied src image; `distortionField` picks pressure (default), acceleration or velocity.
+- FluidStick: Physics-level dye sticking to text/shape masks (e.g. a word).
+- FluidText: Fluid confined inside text letterforms — wraps Fluid with an svgPath text-mode container and auto aspect-ratio via measureText().
+- FluidButton: Native <button> or <a href> with a live fluid core behind refracting glass, on the shared WebGL2 host. Ten variants (glass, primary, secondary, frosted, paper, obsidian, prismatic, milk, neon, subtle), five shapes. Glass axes: glassAlpha (tint for legibility), frostiness (blur px), glassChromatic (chromatic aberration); fluid={false} keeps the glass with no WebGL for dense UIs. Prefer icon buttons (shape="circle", size="icon", aria-label) over text-only buttons.
+- MetaballButton: Native <button> or <a href> backed by a Rayleigh-Lamb capillary metaball droplet on the shared WebGL2 host (and standalone MetaballEngine). Four looks (glass, mercury, gel, fluid), four physical materials (mercury, water, jelly, honey), attract/repel cursor modes with Plateau-Rayleigh neck pinch-off recoil, magnetic momentum-driven pinched droplets with gradual mass loss and optional gravity, clamped label inertia, reduced-motion still state, and plain-button fallback without WebGL2.
+- InkPaper: Interface primitive. A div whose background is paper taking watercolour strokes; children render above (`data-ink-resist` keeps a box dry, `data-ink-wick` blooms pigment on focus/hover). Props: paper, pigments, brush, seed.
+- LiquidButton: Deprecated: use FluidButton for new code. Interface primitive. Native <button> with a lit liquid surface that ripples on press. Props: tone, plus every button attribute.
+- LiquidSegmented: Interface primitive. Native radio group (fieldset/legend) whose selected option sits on a liquid lens. Props: options, bind:value, name, legend, tone, disabled, onchange, plus fieldset attributes.
+- LiquidDropZone: Interface primitive. Native file picker (label + hidden input) and drop target with a meniscus along its edge. Props: accept, multiple, label, onfiles, announce, tone, disabled, name.
+- LiquidCaustics: Interface primitive. Wrapper that lays caustic light over live content where the user acts; text stays crisp and 4.5:1. Props: tone, intensity.
+- LiquidToggle: Interface primitive. Native checkbox role="switch" with a sliding height-field liquid lens. Props: bind:checked, onchange, tone, disabled; label as children.
+- EnamelText: Interface primitive. Display text (a native <span>, place it inside your own <h2>) shaded as glazed enamel whose relief gives under a press; text stays selectable. Props: text, tone, color.
+
+## Presets (14)
+
+- FuzzyLiquid (classic): Macro-still pastel clouds with crisp, fractal lace micro-ruffles (zero viscosity, high curl, MacCormack + AgX) that cool gently and lock.
+- LavaLamp (classic): Warm buoyant blobs rising in a glass vessel.
+- Plasma (classic): A visual fluid preset of full-spectrum jets churning at the center.
+- InkInWater (classic): Ink droplets sinking through dark water.
+- FrozenSwirl (classic): A single icy whirlpool that spins out and freezes in place.
+- Aurora (classic): Green and magenta ribbons, like northern lights.
+- CircularFluid (container): Fluid swirling inside a circular container.
+- FrameFluid (container): Fluid circulating around a rectangular cutout.
+- AnnularFluid (container): A ring-vortex orbiting between two concentric circles.
+- SvgPathFluid (container): Fluid confined to an ampersand glyph (text container shape).
+- Toroidal (container): Full-spectrum flow circulating in a ring.
+- GasFlare (flow): A hot buoyant flame whose origin tracks your cursor.
+- Venturi (flow): Flow accelerating through a pinched throat.
+- Karman (flow): Flow past a cylinder, evoking a von Kármán vortex street.
+- TeslaValve (flow): A pulsed hot jet through a Tesla-valve channel.

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" href="../../favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#0a0a0a" />
+
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+			rel="stylesheet"
+		/>
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="svelte-fluid" />
+		<meta property="og:image" content="https://svelte-fluid.dev/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta
+			property="og:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:image" content="https://svelte-fluid.dev/og.png" />
+		<meta
+			name="twitter:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+		<link href="../../_app/immutable/entry/start.mEnxbk7e.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/9NdSNoPA.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CQcXs6Ru.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/g9kBWqyp.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CEyJ4v2W.js" rel="modulepreload">
+		<link href="../../_app/immutable/entry/app.Dw0evlVf.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Deh6TSIZ.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CHZSxb4J.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BMWn2iTz.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Dp07ucuS.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Bua3rMp2.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BDkks6oX.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/0.BhLgao5h.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CQxtHUOw.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/uqA01v9P.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/DYqNFeEo.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D0SdHEju.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/2.DLEKaMfZ.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CXvBdJ2J.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D0JTnN8R.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/13.Db7C9zIb.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CR2yHvkp.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/DGg3FeKi.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Bi_Yfr52.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D40dM2Ym.js" rel="modulepreload">
+		<!--12qhfyh--><link rel="canonical" href="https://svelte-fluid.dev/docs/recipes/splash-cursor"/> <meta property="og:url" content="https://svelte-fluid.dev/docs/recipes/splash-cursor"/><!----><!--yeooi6--><meta name="description" content="A full-viewport, transparent, pointer-following fluid splash cursor for Svelte 5 and SvelteKit on WebGL. Copy-paste snippet or shadcn-svelte install."/> <meta property="og:title" content="Splash cursor for Svelte 5 — svelte-fluid"/> <meta property="og:description" content="A full-viewport, transparent, pointer-following fluid splash cursor for Svelte 5 and SvelteKit on WebGL. Copy-paste snippet or shadcn-svelte install."/> <meta name="twitter:title" content="Splash cursor for Svelte 5 — svelte-fluid"/> <meta name="twitter:description" content="A full-viewport, transparent, pointer-following fluid splash cursor for Svelte 5 and SvelteKit on WebGL. Copy-paste snippet or shadcn-svelte install."/> <!--[0--><link rel="alternate" type="text/markdown" href="https://svelte-fluid.dev/docs/recipes/splash-cursor.md"/><!--]--> <!--[-1--><!--]--> <!--[0--><!----><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"HowTo","name":"Add a WebGL fluid splash cursor in Svelte 5","description":"Add a full-viewport, transparent, pointer-following fluid splash cursor to Svelte 5 or SvelteKit using svelte-fluid.","url":"https://svelte-fluid.dev/docs/recipes/splash-cursor","step":[{"@type":"HowToStep","position":1,"name":"Install svelte-fluid or add via shadcn-svelte","text":"Run npx shadcn-svelte@latest add https://svelte-fluid.dev/r/splash-cursor.json or npm install svelte-fluid."},{"@type":"HowToStep","position":2,"name":"Mount SplashCursor once in your root layout","text":"Render \u003cSplashCursor /> or a fixed pointer-events:none wrapper around \u003cFluid transparent pointerTarget=\"window\" splatOnHover />."}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://svelte-fluid.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://svelte-fluid.dev/docs"},{"@type":"ListItem","position":3,"name":"Splash cursor","item":"https://svelte-fluid.dev/docs/recipes/splash-cursor"}]}]}</script><!----><!--]--><!----><title>Splash cursor for Svelte 5 — svelte-fluid</title>
+		<link href="../../_app/immutable/assets/0.CNH3VBf8.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/2.BEacBBlg.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/Fluid.C5fxozMd.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/FluidButton.DPobHg9o.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/13.BYeEDIyU.css" rel="stylesheet">
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents"><!--[--><!--[0--><!--[--><!--[0--><!--[--><div class="docs-shell svelte-1bpnej" style="--paper: #f7f8fa; --card: #ffffff; --surface: rgba(255, 255, 255, 0.72); --code-bg: rgba(17, 19, 24, 0.04); --ink: #111318; --ink-soft: rgba(17, 19, 24, 0.62); --ink-faint: rgba(17, 19, 24, 0.14); --hairline: rgba(17, 19, 24, 0.11); --rule: rgba(17, 19, 24, 0.18); --hover: rgba(17, 19, 24, 0.045); --accent: #175cd3"><button class="mobile-menu-btn svelte-1bpnej" aria-label="Toggle menu"><!--[-1-->☰<!--]--></button>  <aside class="sidebar svelte-1bpnej"><div class="sidebar-header svelte-1bpnej"><a href="../../" class="sidebar-brand svelte-1bpnej"><img src="../../favicon.svg" alt="" width="18" height="18" class="svelte-1bpnej"/> <span class="sidebar-logo svelte-1bpnej">svelte-fluid</span></a></div> <nav class="sidebar-nav svelte-1bpnej" aria-label="Documentation"><!--[--><a href="../../docs" class="nav-link svelte-1bpnej">Getting Started</a><a href="../../docs/components" class="nav-link svelte-1bpnej">Components</a><a href="../../docs/configuration" class="nav-link svelte-1bpnej">Configuration</a><a href="../../docs/shapes" class="nav-link svelte-1bpnej">Container Shapes</a><a href="../../docs/presets" class="nav-link svelte-1bpnej">Presets</a><a href="../../docs/api" class="nav-link svelte-1bpnej">API Reference</a><a href="../../docs/recipes/splash-cursor" class="nav-link svelte-1bpnej">Recipe: Splash cursor</a><a href="../../docs/recipes/fluid-background" class="nav-link svelte-1bpnej">Recipe: Fluid background</a><a href="../../docs/recipes/liquid-glass-buttons" class="nav-link svelte-1bpnej">Recipe: Liquid glass buttons</a><a href="../../docs/recipes/image-distortion-reveal" class="nav-link svelte-1bpnej">Recipe: Distortion &amp; reveal</a><a href="../../for-agents" class="nav-link svelte-1bpnej">For Agents</a><!--]--></nav> <div class="sidebar-footer svelte-1bpnej"><button type="button" class="sidebar-theme-toggle svelte-1bpnej" aria-label="Switch to dark theme" aria-pressed="false"><!--[-1--><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.1 10.1A5.6 5.6 0 0 1 5.9 2.9a5.6 5.6 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg> <span>Dark mode</span><!--]--></button> <a href="../../playground" class="back-link svelte-1bpnej">Playground →</a> <a href="../../" class="back-link svelte-1bpnej">← Back to home</a> <a href="https://github.com/tommyyzhao/svelte-fluid" rel="noreferrer" target="_blank" class="back-link svelte-1bpnej">GitHub ↗</a></div></aside> <main class="docs-content svelte-1bpnej"><!--[--><!----> <!--[-1--><!--]--> <h1>Splash cursor for Svelte</h1> <p class="subtitle">A full-viewport fluid trail that follows the pointer.</p> <div class="demo-row svelte-x2xcct"><!--[-1--><button type="button" class="fluid-btn fb-size-sm fb-shape-pill svelte-zx4cxf fb-magnetic" style="--fb-radius: 999px; --fb-text: var(--ink, #1a1814); --fb-bg: rgba(244, 237, 224, 0.16); --fb-border: rgba(26, 24, 20, 0.18); --fb-rim: rgba(255, 255, 255, 0.92); --fb-rim-fill: rgba(255, 250, 240, 0.55); --fb-sheen: rgba(255, 255, 255, 0.58); --fb-scrim: rgba(244, 237, 224, 0.08); --fb-shadow: 0 3px 12px rgba(26, 24, 20, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.78), inset 0 -1px 2px rgba(26, 24, 20, 0.09); --fb-filter: blur(0.4px) saturate(0.68) brightness(1.06) contrast(1.03); --fb-backdrop: blur(1.5px) saturate(135%); --fb-opacity: 0.8; --fb-wash: radial-gradient(88% 120% at 22% 28%, rgba(245, 92, 71, 0.52), transparent 66%), radial-gradient(84% 120% at 78% 72%, rgba(230, 61, 153, 0.47840000000000005), transparent 64%), radial-gradient(68% 95% at 52% 46%, rgba(250, 163, 41, 0.3536), transparent 70%); --fb-mx: 28.0%; --fb-my: 22.0%; --fb-angle: 135deg; --fb-rx: 50.0%; --fb-ry: 50.0%" aria-pressed="false"><span class="fb-css-liquid svelte-zx4cxf" aria-hidden="true"></span> <!--[-1--><!--]--> <span class="fb-scrim svelte-zx4cxf" aria-hidden="true"></span> <!--[-1--><!--]--> <span class="fb-rim-stroke svelte-zx4cxf" aria-hidden="true"></span> <span class="fb-rim svelte-zx4cxf" aria-hidden="true"></span> <span class="fb-content svelte-zx4cxf"><!---->Turn demo on<!----></span><!----></button><!--]--><!----> <span>Renders nothing under <code>prefers-reduced-motion</code>.</span></div> <h2 id="install">Install with shadcn-svelte</h2> <pre><code>npx shadcn-svelte@latest add https://svelte-fluid.dev/r/splash-cursor.json</code></pre> <p>Adds <code>SplashCursor.svelte</code> to your components folder and installs <code>svelte-fluid</code>. Render it once, for example in the root <code>+layout.svelte</code>:</p> <pre><code>&lt;script lang="ts">
+  import SplashCursor from '$lib/components/splash-cursor/SplashCursor.svelte';
+&lt;/script>
+
+&lt;SplashCursor /></code></pre> <p>Any <code>&lt;Fluid></code> prop passes through: <code>&lt;SplashCursor splatRadius={0.12} densityDissipation={1} /></code>.</p> <h2 id="snippet">Copy-paste snippet</h2> <p>Requires <code>svelte-fluid</code> and Svelte 5.</p> <pre><code>&lt;script lang="ts">
+  import { Fluid } from 'svelte-fluid';
+&lt;/script>
+
+&lt;div class="splash-cursor" aria-hidden="true">
+  &lt;Fluid transparent pointerTarget="window" splatOnHover bloom={false} sunrays={false}
+    densityDissipation={2} velocityDissipation={2} pressure={0.1} curl={3} splatRadius={0.25} />
+&lt;/div>
+
+&lt;style>
+  .splash-cursor { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
+&lt;/style></code></pre> <h2 id="notes">Notes</h2> <ul><li><strong>Pointer events.</strong> The wrapper is <code>pointer-events: none</code>, so all input reaches your page. <code>pointerTarget="window"</code> makes the engine listen on <code>window</code>.</li> <li><strong>z-index.</strong> <code>9999</code> draws the splash over everything, including modals. Lower it
+		(for example <code>z-index: 0</code> on a page with an opaque background layer) to draw it behind
+		content.</li> <li><strong>Transparency.</strong> <code>transparent</code> composites the dye with premultiplied alpha over your page. Lower <code>densityDissipation</code> for longer trails.</li> <li><strong>Cost.</strong> One viewport-sized canvas; <code>bloom</code> and <code>sunrays</code> are off. It renders at native DPR; pass <code>maxPixelRatio={2}</code> to cap it.</li></ul> <h2 id="fallback">Fallback behavior</h2> <ul><li>No WebGL, or no half-float texture support: <code>&lt;Fluid></code> renders its inert fallback, which
+		is transparent here, so the page is unchanged and nothing intercepts input. Use <code>isWebGLAvailable()</code> to branch on support yourself.</li> <li><code>prefers-reduced-motion: reduce</code>: the shadcn wrapper renders nothing. In the raw snippet,
+		wrap the block in your own <code>matchMedia</code> check.</li> <li>The effect is decorative: the wrapper is <code>aria-hidden</code> and never takes focus.</li> <li>SSR-safe: the engine starts in <code>onMount</code>; the server renders only the empty wrapper.</li></ul> <p>See also <a href="../../docs/components#fluidbackground"><code>FluidBackground</code></a> and <a href="../../docs/configuration">Configuration</a>.</p><!--]--><!----></main></div><!--]--><!--]--><!----><!--]--><!--]--> <!--[-1--><!--]--><!--]-->
+			
+			<script>
+				{
+					__sveltekit_q5b94t = {
+						base: new URL("../..", location).pathname.slice(0, -1)
+					};
+
+					const element = document.currentScript.parentElement;
+
+					Promise.all([
+						import("../../_app/immutable/entry/start.mEnxbk7e.js"),
+						import("../../_app/immutable/entry/app.Dw0evlVf.js")
+					]).then(([kit, app]) => {
+						kit.start(app, element, {
+							node_ids: [0, 2, 13],
+							data: [null,null,null],
+							form: null,
+							error: null
+						});
+					});
+				}
+			</script>
+		</div>
+	</body>
+</html>

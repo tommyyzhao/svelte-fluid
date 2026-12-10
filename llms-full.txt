@@ -1,0 +1,2744 @@
+---
+name: svelte-fluid
+description: Use when building WebGL fluid simulations, interactive fluid backgrounds, splash cursors, liquid-glass or metaball buttons, fluid text masks, image distortion, reveal masks, or flow scenes with svelte-fluid in Svelte 5, SvelteKit, or vanilla TypeScript.
+---
+
+# svelte-fluid — Agent Skill
+
+> WebGL Navier–Stokes fluid simulation as a Svelte 5 component library.
+> Multi-instance, resize-stable, deterministic seeding. MIT, zero runtime dependencies.
+
+Package: `svelte-fluid` · Peer: `svelte ^5.0.0` · Site: https://svelte-fluid.dev · Repo: https://github.com/tommyyzhao/svelte-fluid
+
+## Install & entrypoints
+
+```sh
+npm install svelte-fluid   # or: bun add svelte-fluid | pnpm add svelte-fluid
+```
+
+- `svelte-fluid` — all 15 Svelte 5 components, 15 presets, `FluidEngine`, `MetaballEngine`, `isWebGLAvailable`, and all public TypeScript types.
+- `svelte-fluid/engine` — standalone framework-agnostic TypeScript entry (`FluidEngine`, `MetaballEngine`, types). Never imports `.svelte` files.
+- `svelte-fluid/experimental` — cellular `LiquidEngine` and `createSteppedFluidEngine`.
+- Local agent docs also ship inside the package at `node_modules/svelte-fluid/llms.txt` and `node_modules/svelte-fluid/SKILL.md`.
+
+## Mental model (engine architecture)
+
+- **Solver:** GPU Eulerian incompressible Navier–Stokes (Stam 1999/2003; Harris GPU Gems Ch. 38, 2004): advection → (viscosity) → divergence → Jacobi pressure → gradient subtract, dye advection, vorticity confinement (`curl`), optional shading/bloom/sunrays/glass/tone mapping.
+- **WebGL context budget:** First 8 eligible `<Fluid>` canvases own dedicated contexts; later WebGL2 canvases share one host context + program cache with `FluidButton`, `MetaballButton`, and all 7 interface primitives. WebGL1 and `requireHardwareAcceleration` always own their context. Set `lazy` (`true` or `'once'`) on dense pages.
+- **Resize & DPR:** Live dye, velocity, programs, and context survive layout resize. Native DPR by default; pass `maxPixelRatio={2}` to cap physical pixels, and `maxFps={60}` to cap presented FPS (Maximum PRESENTED frames per second; simulation still advances every animation frame).
+- **SSR & resilience:** All WebGL work runs in `onMount` (SSR-safe). Without WebGL, `<Fluid>` renders `fallback` snippet → `poster` image → `backColor` + visually-hidden message; interface primitives fall back to plain styled native controls. `autoPause` defaults to `true`. `autoPerformance` is opt-in with `autoPerformanceTargetFrameMs` (default `1000/60`).
+- **setConfig 4 buckets:** Hot scalars apply next frame; keyword toggles (`shading`, `bloom`, `sunrays`, `toneMapping`, `reveal`, `distortion`, `distortionField`) recompile display shader; resolution props rebuild only their owning FBOs; `seed`, `initialSplatCount*`, `presetSplats`, `advectionScheme`, and `requireHardwareAcceleration` are construct-only.
+- **Coordinates & colour ranges:** Normalized `x` left→right, `y` **bottom→top**. `backColor`, `contrastColor`, `obstructionColor` are **0–255 RGB** objects `{ r, g, b }`. Splats, flow dye, reveal colours, and `autoSplatColor` are **0–1 linear/HDR** (`> 1` drives bloom). Never pass CSS strings or arrays for `RGB`.
+- **Transparent shaped vessels:** Pair `transparent` + `containerShape` + `clipBackColor` to keep `backColor` strictly inside the container mask with a transparent exterior.
+
+## Components (15)
+
+- `<Fluid>` — Core component. Renders the WebGL fluid sim on a canvas; accepts all FluidConfig props.
+- `<FluidBackground>` — Fixed full-viewport fluid behind page content, with DOM exclusion zones.
+- `<FluidReveal>` — Uses the fluid as an opacity mask to reveal slotted content underneath.
+- `<FluidDistortion>` — Fluid-driven image warping of a supplied src image; `distortionField` picks pressure (default), acceleration or velocity.
+- `<FluidStick>` — Physics-level dye sticking to text/shape masks (e.g. a word).
+- `<FluidText>` — Fluid confined inside text letterforms — wraps Fluid with an svgPath text-mode container and auto aspect-ratio via measureText().
+- `<FluidButton>` — Native <button> or <a href> with a live fluid core behind refracting glass, on the shared WebGL2 host. Ten variants (glass, primary, secondary, frosted, paper, obsidian, prismatic, milk, neon, subtle), five shapes. Glass axes: glassAlpha (tint for legibility), frostiness (blur px), glassChromatic (chromatic aberration); fluid={false} keeps the glass with no WebGL for dense UIs. Prefer icon buttons (shape="circle", size="icon", aria-label) over text-only buttons.
+- `<MetaballButton>` — Native <button> or <a href> backed by a Rayleigh-Lamb capillary metaball droplet on the shared WebGL2 host (and standalone MetaballEngine). Four looks (glass, mercury, gel, fluid), four physical materials (mercury, water, jelly, honey), attract/repel cursor modes with Plateau-Rayleigh neck pinch-off recoil, magnetic momentum-driven pinched droplets with gradual mass loss and optional gravity, clamped label inertia, reduced-motion still state, and plain-button fallback without WebGL2.
+- `<InkPaper>` — Interface primitive. A div whose background is paper taking watercolour strokes; children render above (`data-ink-resist` keeps a box dry, `data-ink-wick` blooms pigment on focus/hover). Props: paper, pigments, brush, seed.
+- `<LiquidButton>` — Deprecated: use FluidButton for new code. Interface primitive. Native <button> with a lit liquid surface that ripples on press. Props: tone, plus every button attribute.
+- `<LiquidSegmented>` — Interface primitive. Native radio group (fieldset/legend) whose selected option sits on a liquid lens. Props: options, bind:value, name, legend, tone, disabled, onchange, plus fieldset attributes.
+- `<LiquidDropZone>` — Interface primitive. Native file picker (label + hidden input) and drop target with a meniscus along its edge. Props: accept, multiple, label, onfiles, announce, tone, disabled, name.
+- `<LiquidCaustics>` — Interface primitive. Wrapper that lays caustic light over live content where the user acts; text stays crisp and 4.5:1. Props: tone, intensity.
+- `<LiquidToggle>` — Interface primitive. Native checkbox role="switch" with a sliding height-field liquid lens. Props: bind:checked, onchange, tone, disabled; label as children.
+- `<EnamelText>` — Interface primitive. Display text (a native <span>, place it inside your own <h2>) shaded as glazed enamel whose relief gives under a press; text stays selectable. Props: text, tone, color.
+
+## Golden Svelte 5 recipes
+
+### 1. Minimal fluid canvas
+
+```svelte
+<script lang="ts">
+  import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+  <Fluid seed={42} initialSplatCount={16} curl={35} />
+</div>
+```
+
+### 2. Interactive background with DOM exclusions
+
+Wrap page content inside `<FluidBackground>`. Its canvas is `position: fixed; z-index: 0` and its slot wrapper has `pointer-events: none; z-index: 1`. Keep content surfaces transparent where fluid should show, restore `pointer-events: auto` on interactive controls, and remember `exclude` queries ONLY descendants inside the slot. Opaque full-page children hide it. Use `data-fluid-exclude-path` + `data-fluid-exclude-viewbox` for non-rectangular cutouts.
+
+```svelte
+<script lang="ts">
+  import { FluidBackground } from 'svelte-fluid';
+</script>
+
+<FluidBackground exclude="[data-fluid-exclude]" style="color: white" minContrast={4.5}>
+  <main style="min-height: 100vh; padding: 2rem; background: transparent">
+    <h1>Moving colour, still content</h1>
+    <a data-fluid-exclude href="/" style="pointer-events: auto">Home</a>
+  </main>
+</FluidBackground>
+```
+
+### 3. Liquid-glass buttons, metaball buttons, and interface primitives
+
+Prefer `<FluidButton>` (or `<MetaballButton>`) over deprecated `<LiquidButton>`. Use `fluid={false}` on dense toolbars so only hero buttons run Navier–Stokes. Raise `glassAlpha` (0.3–0.5) for legible text on glass.
+
+```svelte
+<script lang="ts">
+  import { FluidButton, MetaballButton, LiquidToggle, EnamelText } from 'svelte-fluid';
+  let on = $state(false);
+</script>
+
+<FluidButton variant="primary" onclick={() => (on = !on)}>Save</FluidButton>
+<FluidButton fluid={false} shape="circle" size="icon" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg></FluidButton>
+<MetaballButton look="glass" material="water" cursorMode="attract" pinchOff>Droplet</MetaballButton>
+<LiquidToggle bind:checked={on}>Notifications</LiquidToggle>
+<h2><EnamelText text="Harbour" /></h2>
+```
+
+### 4. Image distortion and reveal
+
+Give `<FluidDistortion>` an explicit size (or definite CSS parent height). `src` is required; `posterAlt` is the accessible name (there is no `alt` prop). `distortionField` defaults to `pressure` (`acceleration` or `velocity` optional). `distortion` is a boolean flag, not a strength — use `distortionPower` and `intensity`.
+
+```svelte
+<script lang="ts">
+  import { FluidDistortion, FluidReveal } from 'svelte-fluid';
+</script>
+
+<FluidDistortion src="/hero.jpg" width={640} height={360} distortionPower={0.4} intensity={24} />
+<FluidReveal revealSensitivity={1.5} autoAnimate>
+  <img src="/hero.jpg" alt="Revealed artwork" style="width: 100%; height: 100%; object-fit: cover" />
+</FluidReveal>
+```
+
+### 5. Imperative FluidHandle via `bind:this` (strict TypeScript)
+
+`bind:this` binds `{ handle: FluidHandle }`, NOT a raw `FluidHandle`. Guard while unbound; use `onReady` for startup splats.
+
+```svelte
+<script lang="ts">
+  import { Fluid, type FluidHandle } from 'svelte-fluid';
+  let fluid = $state<{ handle: FluidHandle } | undefined>(undefined);
+</script>
+
+<div style="height: 320px">
+  <Fluid bind:this={fluid} onReady={() => fluid?.handle.splat(0.5, 0.5, 100, 0, { r: 0.2, g: 0.5, b: 1 })} />
+</div>
+<button onclick={() => fluid?.handle.randomSplats(5)}>Splat</button>
+```
+
+### 6. Standalone engine without Svelte
+
+```ts
+import { FluidEngine } from 'svelte-fluid/engine';
+const engine = new FluidEngine({ canvas, config: { curl: 25, seed: 42 } });
+engine.splat(0.5, 0.5, 120, 0, { r: 0.3, g: 0.7, b: 1 });
+engine.dispose();
+```
+
+## Presets (15 zero-config wrappers)
+
+Presets accept ONLY narrow common props: `width?: number`, `height?: number` (CSS px), `class?`, `style?`, `seed?`, `lazy?`, `maxPixelRatio?`, `maxFps?`, `splatOnHover?`, `aria-label?`, `backColor?: RGB`, `transparent?: boolean` (shaped vessels clip `backColor` to the interior when `transparent` is set). Flow scenes also accept `pointerInput?`; `TeslaValve` adds `wallColor?`; `FrameFluid` adds `innerCornerRadius?` and `outerCornerRadius?`. Fork a raw `<Fluid>` recipe from `/docs/presets.md` for anything else.
+
+- **FuzzyLiquid** (classic) — Macro-still pastel clouds with crisp, fractal lace micro-ruffles (zero viscosity, high curl, MacCormack + AgX) that cool gently and lock.
+- **LavaLamp** (classic) — Warm buoyant blobs rising in a glass vessel.
+- **Plasma** (classic) — A visual fluid preset of full-spectrum jets churning at the center.
+- **InkInWater** (classic) — Ink droplets sinking through dark water.
+- **FrozenSwirl** (classic) — A single icy whirlpool that spins out and freezes in place.
+- **Aurora** (classic) — Green and magenta ribbons, like northern lights.
+- **CircularFluid** (container) — Fluid swirling inside a circular container.
+- **FrameFluid** (container) — Fluid circulating around a rectangular cutout.
+- **AnnularFluid** (container) — A ring-vortex orbiting between two concentric circles.
+- **SvgPathFluid** (container) — Fluid confined to an ampersand glyph (text container shape).
+- **Toroidal** (container) — Full-spectrum flow circulating in a ring.
+- **GasFlare** (flow) — A hot buoyant flame whose origin tracks your cursor.
+- **Venturi** (flow) — Flow accelerating through a pinched throat.
+- **Karman** (flow) — Flow past a cylinder, evoking a von Kármán vortex street.
+- **TeslaValve** (flow) — A pulsed hot jet through a Tesla-valve channel.
+
+```svelte
+<script>
+	import { LavaLamp } from 'svelte-fluid';
+</script>
+
+<LavaLamp />
+```
+
+## Critical gotchas
+
+- **Wrapper attribute limits:** `FluidBackground`, `FluidReveal`, `FluidDistortion`, `FluidStick`, and `FluidText` do NOT accept `aria-label`, `aria-hidden`, `role`, `id`, or DOM events. Put extra attributes on an outer DOM element.
+- **Numeric dimensions:** `width` and `height` are CSS pixel numbers (`width={640}`), never CSS strings. Omit them to fill a CSS-sized parent.
+- **Reveal / distortion stacking:** Canvas sits ABOVE slotted children; children are visual content, not interactive controls.
+- **Construct-only fields:** `seed`, `presetSplats`, `initialSplatCount*`, `advectionScheme`, and `requireHardwareAcceleration` ignore post-mount updates — remount with `{#key id}` to rebuild.
+- **No GL types in public API:** `isWebGLAvailable({ failIfMajorPerformanceCaveat? })` and all exported signatures are GL-type-neutral.
+- **Reduced motion:** All components honour `prefers-reduced-motion: reduce`; custom animation triggers should too.
+
+## Deep Markdown references (fetch only the topic you need)
+
+- [Components & own props](https://svelte-fluid.dev/docs/components.md) — every wrapper prop table and accessibility rule
+- [Configuration (FluidConfig)](https://svelte-fluid.dev/docs/configuration.md) — all 90+ engine props, glass cover and `clipBackColor`
+- [Container shapes & obstructions](https://svelte-fluid.dev/docs/shapes.md) — `ContainerShape`, `Obstruction`, `StickyMask`
+- [Presets & forkable recipes](https://svelte-fluid.dev/docs/presets.md) — full `<Fluid>` code for all 15 presets
+- [API, FlowConfig & physics](https://svelte-fluid.dev/docs/api.md) — `FluidHandle`, strict TS/JS, outlets, disturbance, tracers, thermal emission, Beer–Lambert absorption
+- [Splash cursor recipe](https://svelte-fluid.dev/docs/recipes/splash-cursor.md)
+- [Fluid background recipe](https://svelte-fluid.dev/docs/recipes/fluid-background.md)
+- [Liquid glass & metaball buttons recipe](https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons.md)
+- [Image distortion & reveal recipe](https://svelte-fluid.dev/docs/recipes/image-distortion-reveal.md)
+- [Complete single-file dump](https://svelte-fluid.dev/llms-full.txt) — every table and recipe concatenated
+
+---
+
+# svelte-fluid — Components
+
+Canonical HTML: https://svelte-fluid.dev/docs/components · Index: https://svelte-fluid.dev/llms.txt · Skill: https://svelte-fluid.dev/SKILL.md
+
+Fifteen components: six fluid simulation components (`Fluid`, `FluidBackground`, `FluidReveal`, `FluidDistortion`, `FluidStick`, `FluidText`), two liquid-glass / capillary button components (`FluidButton`, `MetaballButton`), and seven interface primitives (`InkPaper`, `LiquidButton` [deprecated], `LiquidSegmented`, `LiquidDropZone`, `LiquidCaustics`, `LiquidToggle`, `EnamelText`).
+
+- **Fluid** — Core component. Renders the WebGL fluid sim on a canvas; accepts all FluidConfig props.
+- **FluidBackground** — Fixed full-viewport fluid behind page content, with DOM exclusion zones.
+- **FluidReveal** — Uses the fluid as an opacity mask to reveal slotted content underneath.
+- **FluidDistortion** — Fluid-driven image warping of a supplied src image; `distortionField` picks pressure (default), acceleration or velocity.
+- **FluidStick** — Physics-level dye sticking to text/shape masks (e.g. a word).
+- **FluidText** — Fluid confined inside text letterforms — wraps Fluid with an svgPath text-mode container and auto aspect-ratio via measureText().
+- **FluidButton** — Native <button> or <a href> with a live fluid core behind refracting glass, on the shared WebGL2 host. Ten variants (glass, primary, secondary, frosted, paper, obsidian, prismatic, milk, neon, subtle), five shapes. Glass axes: glassAlpha (tint for legibility), frostiness (blur px), glassChromatic (chromatic aberration); fluid={false} keeps the glass with no WebGL for dense UIs. Prefer icon buttons (shape="circle", size="icon", aria-label) over text-only buttons.
+- **MetaballButton** — Native <button> or <a href> backed by a Rayleigh-Lamb capillary metaball droplet on the shared WebGL2 host (and standalone MetaballEngine). Four looks (glass, mercury, gel, fluid), four physical materials (mercury, water, jelly, honey), attract/repel cursor modes with Plateau-Rayleigh neck pinch-off recoil, magnetic momentum-driven pinched droplets with gradual mass loss and optional gravity, clamped label inertia, reduced-motion still state, and plain-button fallback without WebGL2.
+- **InkPaper** — Interface primitive. A div whose background is paper taking watercolour strokes; children render above (`data-ink-resist` keeps a box dry, `data-ink-wick` blooms pigment on focus/hover). Props: paper, pigments, brush, seed.
+- **LiquidButton** — Deprecated: use FluidButton for new code. Interface primitive. Native <button> with a lit liquid surface that ripples on press. Props: tone, plus every button attribute.
+- **LiquidSegmented** — Interface primitive. Native radio group (fieldset/legend) whose selected option sits on a liquid lens. Props: options, bind:value, name, legend, tone, disabled, onchange, plus fieldset attributes.
+- **LiquidDropZone** — Interface primitive. Native file picker (label + hidden input) and drop target with a meniscus along its edge. Props: accept, multiple, label, onfiles, announce, tone, disabled, name.
+- **LiquidCaustics** — Interface primitive. Wrapper that lays caustic light over live content where the user acts; text stays crisp and 4.5:1. Props: tone, intensity.
+- **LiquidToggle** — Interface primitive. Native checkbox role="switch" with a sliding height-field liquid lens. Props: bind:checked, onchange, tone, disabled; label as children.
+- **EnamelText** — Interface primitive. Display text (a native <span>, place it inside your own <h2>) shaded as glazed enamel whose relief gives under a press; text stays selectable. Props: text, tone, color.
+
+## FluidBackground containment and layering
+
+Wrap page content, rather than placing a self-closing background behind an opaque page. The canvas is fixed at z-index 0; its content wrapper is relative at z-index 1. Keep the content surface transparent wherever fluid should remain visible; opaque full-page children hide it. Never give the canvas a negative z-index behind the body, and avoid a transformed ancestor that traps fixed positioning.
+
+`exclude` queries ONLY descendants in the children content, not siblings or the whole document. Use a CSS selector, not manually measured obstructions, for DOM exclusion. The mask updates on scroll, resize and content mutation. For a non-rectangular hole, put `data-fluid-exclude-path` (SVG path data) and `data-fluid-exclude-viewbox` ("x y w h", default "0 0 100 100") on a content descendant: the path is fitted into its bounding box (centred, uniform scale) and only that outline blocks fluid. It needs no `exclude` match, ignores `excludeRadius`/`excludePad`, and is skipped inside an element `exclude` already matches. `<TeslaValve>` with the default transparent `wallColor` publishes its channel outline this way, so do NOT also list its wrapper in `exclude`. Exclusions paint backColor (or transparency), not DOM erasure. Background defaults contain no initial/automatic splats: pointer motion drives it unless you supply those controls.
+
+The content wrapper has `pointer-events: none` so open space feeds the canvas. Restore `pointer-events: auto` on links/buttons/forms or a containing panel; preserve focus rings. The default pointerTarget is window, default splatOnHover true. FluidBackground constructs its own containerShape from exclude; use Fluid for a manually shaped canvas.
+
+## Component prop reference
+
+Component props are not arbitrary HTML attributes. All six fluid components accept the FluidConfig table below; wrappers add only the props listed here. Use wrapper aliases instead of their equivalent low-level config fields; do not supply both. FluidButton, MetaballButton, and the seven interface primitives accept NO FluidConfig props.
+
+### Shared fallback props — all six fluid components
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `fallback` | `Snippet<[{ reason: WebGLUnavailableReason }]>` | Custom UI rendered when WebGL is permanently unavailable (no WebGL, or no half-float texture support). Receives the typed failure `reason`. Takes precedence over `poster`. Transient failures (e.g. hitting the browser's live-context limit) do NOT trigger it — those stay blank and retry on the next reconcile — EXCEPT in `reveal` mode, where any failure (including transient) surfaces the fallback, because the transparent reveal canvas would otherwise expose the covered content. A frame that throws at runtime evicts the engine and surfaces this fallback with reason `render-failed` (and one `onError` call); it is not retried. |
+| `poster` | `string` | Static image shown (object-fit: cover) when WebGL is permanently unavailable and no `fallback` snippet is provided. A graceful still of what the animation would have rendered. |
+| `posterAlt` | `string` | Alt text for the `poster` image. Defaults to `''` (decorative) — the poster is a graceful still of a decorative visual, so it is not announced unless you describe it. Set this when the poster conveys meaning a screen-reader user needs. |
+| `fallbackText` | `string` | Visually-hidden message for the default fallback, discoverable (not announced) by assistive tech when WebGL is permanently unavailable. It is rendered for the `backColor`-fill fallback AND alongside a `poster` (since the dead canvas is `aria-hidden`), but NOT for a custom `fallback` snippet (which owns its own semantics). Set `''` to suppress for a purely decorative instance. Default: "This animation requires WebGL, which isn't available in your browser." |
+| `onReady` | `() => void` | Called after the engine is constructed and its first frame is scheduled. Fires again whenever a `lazy` instance rebuilds its engine. A throwing callback is caught and logged. |
+| `onError` | `(error: Error) => void` | Called when engine construction fails — a `WebGLUnavailableError` (check `.reason`) or any other initialization error such as a shader compile failure. Also fires for transient failures that the component retries. A throwing callback is caught and logged. |
+
+### Fluid sizing and lifecycle props
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `width` | `number` | Optional fixed width in CSS pixels. Omit to fill the parent container. |
+| `height` | `number` | Optional fixed height in CSS pixels. Omit to fill the parent container. |
+| `class` | `string` | Class applied to the wrapper container. |
+| `style` | `string` | Inline style applied to the wrapper container. |
+| `maxPixelRatio` | `number \| null` | Maximum physical pixels per CSS pixel. Default `null`: the device's native DPR, so edges stay crisp on DPR 3 displays. Pass `2` to cap physical pixels (and canvas-sized GPU work) on DPR 3+ screens. CSS-based quality tiers are unchanged either way. Construct-only: read once at mount; later changes are ignored. |
+| `lazy` | `boolean \| 'once'` | Defer engine creation until the container enters the viewport. - `false` (default): instantiate immediately on mount. - `'once'`: wait for first viewport intersection (`rootMargin: 240px`), instantiate once, then rely on `autoPause` off-screen — fast initial load with zero scroll-driven context teardown or shader recompilation. - `true`: tear down and release the WebGL context whenever scrolled out of view and rebuild on re-entry. Construct-only: read once at mount; later changes are ignored. |
+| `preferSharedContext` | `boolean` | Prefer the shared WebGL2 host immediately rather than claiming one of the page's dedicated per-canvas context slots. Recommended for small UI widgets (`FluidButton`, `FluidText`) so full-size simulations keep zero-copy dedicated contexts while widgets reuse cached shaders. Construct-only: read once at mount; later changes are ignored. |
+| `autoPause` | `boolean` | Automatically pause the animation loop when the canvas is not visible — either scrolled out of the viewport or on a hidden browser tab. Resumes when visibility is restored. Default `true`. This is lighter than `lazy`: the WebGL context stays alive (no recompile pause on resume) but the RAF loop stops, freeing CPU and GPU cycles. When both `lazy` and `autoPause` are set, `lazy` takes precedence for scroll visibility (full teardown), while `autoPause` still handles tab-level visibility (Page Visibility API). Construct-only: read once at mount; later changes are ignored. |
+
+Numeric dimensions are CSS pixels: use `width={640}` / `height={360}`, not string values. For percentages, viewport units or responsive sizes, omit numeric dimensions and size the parent with CSS. FluidText has only numeric `height`, not `width`; FluidBackground has neither (its canvas is fixed to the viewport).
+
+### FluidProps
+
+Fluid accepts all FluidConfig, fallback, sizing and lifecycle rows above, plus HTML canvas attributes such as `aria-label`, `aria-labelledby`, `aria-hidden`, `role`, `id` and event handlers. `class` / `style` apply to the wrapper, other HTML attributes to the canvas. Decorative canvas is aria-hidden by default.
+
+### FluidBackgroundProps
+
+Accepts all FluidConfig and shared fallback rows, plus ONLY these own props (no HTML attribute forwarding):
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `maxPixelRatio` | `number \| null` | Maximum physical pixels per CSS pixel. Default null (native DPR); pass 2 to cap. |
+| `exclude` | `string` | CSS selector for elements within the content slot to exclude from the fluid. Matched elements become "holes" — the fluid pools around them. Queried on scroll, resize, and DOM mutation. Example: `".card, .sidebar"` An element can instead publish a non-rectangular outline with `data-fluid-exclude-path` (SVG path data) and `data-fluid-exclude-viewbox` (`"x y w h"`, default `"0 0 100 100"`). The path is fitted into the element's bounding box (centred, uniform scale) and only that silhouette is excluded, so fluid can flow through its gaps. Elements with the attribute are used whether or not they match `exclude`. Publishers nested inside an element matched by `exclude` are ignored (the rectangle already covers them). `excludePad` and `excludeRadius` do not apply to outlines. |
+| `excludeRadius` | `number` | Border radius of exclusion zones in CSS px. Default 16. |
+| `excludePad` | `number` | Padding around exclusion zones in CSS px. Default 0. |
+| `class` | `string` | Class applied to the outer wrapper div. |
+| `style` | `string` | Inline style applied to the outer wrapper div. |
+| `children` | `Snippet` | Page content rendered above the fluid canvas. |
+
+### FluidRevealProps
+
+Accepts all FluidConfig and shared fallback rows, plus ONLY these own props (no HTML attribute forwarding):
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `maxPixelRatio` | `number \| null` | Maximum physical pixels per CSS pixel. Default null (native DPR); pass 2 to cap. |
+| `sensitivity` | `number` | How easily areas reveal. Multiplier on dye intensity before the power curve. Higher = less dye needed. Default 0.1. @deprecated Use `revealSensitivity`; it wins when both are set. Will be removed in 2.0. |
+| `curve` | `number` | Power exponent for the reveal alpha curve. Higher values create a crisper edge (more binary), lower values create a softer gradient with wider fringes. Default 0.5. @deprecated Use `revealCurve`; it wins when both are set. Will be removed in 2.0. |
+| `coverColor` | `RGB` | Solid color of the reveal cover layer (visible before scratching). RGB components in 0–1 linear range. Default white `{ r: 1, g: 1, b: 1 }`. @deprecated Use `revealCoverColor`; it wins when both are set. Will be removed in 2.0. |
+| `accentColor` | `RGB` | Accent color of the reveal fringe (visible at scratch edges). RGB components in 0–1 linear range. Default deep navy `{ r: 0.05, g: 0.16, b: 0.32 }`. @deprecated Use `revealAccentColor`; it wins when both are set. Will be removed in 2.0. |
+| `fringeColor` | `RGB` | Fringe color at the outer edge of the reveal boundary, between cover and accent. Creates a two-tone fringe. RGB components in 0–1 linear range. Default soft blue `{ r: 0.6, g: 0.7, b: 0.85 }`. @deprecated Use `revealFringeColor`; it wins when both are set. Will be removed in 2.0. |
+| `fadeBack` | `boolean` | Whether revealed areas gradually fade back to covered. `true` → multiplicative dissipation 0.995 (slow fade-back). `false` → multiplicative dissipation 1.0 (permanent reveal). Overridden by `fadeSpeed` if both are provided. Default `true`. |
+| `fadeSpeed` | `number` | Explicit density dissipation value (multiplicative). 1.0 = permanent reveal, 0.99 = slow fade-back, 0.9 = fast fade. Takes precedence over `fadeBack` when provided. @deprecated Use `densityDissipation`, which means exactly the same in this component (multiplicative, 1 = permanent). `fadeSpeed` still wins over it for compatibility. Will be removed in 2.0. |
+| `autoReveal` | `boolean` | Enable automatic Lissajous curve animation before user interaction. The animation injects dye along a smooth path, gradually revealing content. Stops on the first pointer/touch event. Default `false`. @deprecated Use `autoAnimate`; it wins when both are set. Will be removed in 2.0. |
+| `autoRevealSpeed` | `number` | Speed multiplier for the auto-reveal animation. Higher values make the Lissajous curve trace faster. Default `1.0`. @deprecated Use `autoAnimateSpeed`; it wins when both are set. Will be removed in 2.0. |
+| `autoAnimate` | `boolean` | Enable automatic Lissajous curve animation before user interaction. The animation injects dye along a smooth path, gradually revealing content. Stops on the first pointer/touch event. Default `false`. |
+| `autoAnimateSpeed` | `number` | Speed multiplier for the auto animation. Higher values make the Lissajous curve trace faster. Default `1.0`. |
+| `width` | `number` | Optional fixed width in CSS pixels. Omit to fill the parent container. |
+| `height` | `number` | Optional fixed height in CSS pixels. Omit to fill the parent container. |
+| `lazy` | `boolean \| 'once'` | Defer engine creation until the container enters the viewport. Recommended on pages with many instances. Default `false`. |
+| `autoPause` | `boolean` | Automatically pause when not visible. Default `true`. |
+| `class` | `string` | Class applied to the outer wrapper div. |
+| `style` | `string` | Inline style applied to the outer wrapper div. |
+| `children` | `Snippet` | Content rendered behind the fluid mask, revealed by interaction. **Note:** The canvas sits on top of the content for alpha compositing. Interactive elements (links, buttons) inside children will not receive pointer events because the canvas layer intercepts them. Use FluidReveal for visual/decorative content. `pointerInput={false}` disables only the inner Fluid input, not this wrapper's pointer handler or canvas interception. |
+
+### FluidDistortionProps
+
+Accepts all FluidConfig and shared fallback rows, plus ONLY these own props (no HTML attribute forwarding):
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `maxPixelRatio` | `number \| null` | Maximum physical pixels per CSS pixel. Default null (native DPR); pass 2 to cap. |
+| `src` **required** | `string` | URL of the image to distort. Required. The image is loaded asynchronously and uploaded as a WebGL texture. |
+| `strength` | `number` | How strongly the chosen field warps the image UV coordinates. 0 = no distortion, 1 = very strong. Default 0.4. @deprecated Use `distortionPower`; it wins when both are set. Will be removed in 2.0. |
+| `intensity` | `number` | How much distortion dye each pointer interaction injects. Higher values create more dramatic warping per gesture. Default 24. |
+| `fit` | `'cover' \| 'contain'` | How the image fits the canvas. - `'cover'`: image fills the canvas, cropping if needed (default) - `'contain'`: full image visible, may have empty borders @deprecated Use `distortionFit`; it wins when both are set. Will be removed in 2.0. |
+| `scale` | `number` | Scale factor for the image. Values > 1 zoom out (more image visible, less edge smearing during distortion). Values < 1 zoom in. Default 1.0. @deprecated Use `distortionScale`; it wins when both are set. Will be removed in 2.0. |
+| `autoDistort` | `boolean` | Enable automatic Lissajous curve animation before user interaction. Creates a gentle, continuous distortion effect. Stops on the first pointer/touch event. Default false. @deprecated Use `autoAnimate`; it wins when both are set. Will be removed in 2.0. |
+| `autoDistortSpeed` | `number` | Speed multiplier for the auto-distort animation. Higher values make the Lissajous curve trace faster. Default 1.0. @deprecated Use `autoAnimateSpeed`; it wins when both are set. Will be removed in 2.0. |
+| `autoAnimate` | `boolean` | Enable automatic Lissajous curve animation before user interaction. Creates a gentle, continuous distortion effect. Stops on the first pointer/touch event. Default false. |
+| `autoAnimateSpeed` | `number` | Speed multiplier for the auto animation. Higher values make the Lissajous curve trace faster. Default 1.0. |
+| `initialSplats` | `number` | Number of random high-velocity splats injected at startup. Creates a chaotic distortion that settles into the undistorted image over ~1 second. Set to 0 to start undistorted. Default 20. Kept under this name on purpose: the inherited `initialSplatCount` still means the engine's random opening splats (default 0 here), which is a different thing. |
+| `bleed` | `number` | Extra canvas pixels beyond each visible edge. The canvas extends invisibly by this amount so the fluid velocity field doesn't bounce at the content boundaries. The image is mapped to the visible sub-region only — no extra cropping. Default 60. |
+| `width` | `number` | Optional fixed width in CSS pixels. Omit to fill the parent container. |
+| `height` | `number` | Optional fixed height in CSS pixels. Omit to fill the parent container. |
+| `lazy` | `boolean \| 'once'` | Defer engine creation until the container enters the viewport. Recommended on pages with many instances. Default false. |
+| `autoPause` | `boolean` | Automatically pause when not visible. Default true. |
+| `class` | `string` | Class applied to the outer wrapper div. |
+| `style` | `string` | Inline style applied to the outer wrapper div. |
+| `children` | `Snippet` | Content rendered behind the distorted image. Visible where the image has transparent regions or at edges when using `contain` fit. **Note:** The canvas sits on top of the content. Interactive elements (links, buttons) inside children will not receive pointer events because the canvas layer intercepts them. |
+
+### FluidStickProps
+
+Accepts all FluidConfig and shared fallback rows, plus ONLY these own props (no HTML attribute forwarding):
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `maxPixelRatio` | `number \| null` | Maximum physical pixels per CSS pixel. Default null (native DPR); pass 2 to cap. |
+| `text` | `string` | Text to render as the sticky mask. `d` takes precedence if both are set. |
+| `font` | `string` | CSS font string for text mode. Default `'bold 72px sans-serif'`. |
+| `d` | `string` | SVG path data for the sticky mask. |
+| `maskViewBox` | `[number, number, number, number]` | viewBox for path mode. Default `[0, 0, 100, 100]`. |
+| `maskFillRule` | `'nonzero' \| 'evenodd'` | Fill rule for path mode. Default `'nonzero'`. |
+| `maskResolution` | `number` | Mask rasterization resolution. Default 512. |
+| `maskBlur` | `number` | Blur radius on the mask (mask pixels). Default 4. |
+| `maskPadding` | `number` | How much of the mask texture the text fills (text mode only). 0.9 = text fills 90% of the texture (default). Use smaller values when combining with a container shape (e.g. 0.5 to fit text inside a circle). Default 0.9. |
+| `strength` | `number` | How strongly dye dissipation is reduced on the mask. 0 = no effect, 1 = dye never fades on mask. Default 0.95. @deprecated Use `stickyStrength`; it wins when both are set. Will be removed in 2.0. |
+| `stickyPressureAmount` | `number` | Artificial pressure on the mask to push fluid around it. 0 = no effect. Default 0.15. @deprecated Use `stickyPressure`; it wins when both are set. Will be removed in 2.0. |
+| `amplify` | `number` | Splat intensity multiplier on the mask. Default 2.0. @deprecated Use `stickyAmplify`; it wins when both are set. Will be removed in 2.0. |
+| `autoAnimate` | `boolean` | Enable automatic Lissajous curve animation. Splats trace a path to deposit dye on the mask before user interaction. Default `true`. |
+| `autoAnimateSpeed` | `number` | Speed multiplier for auto-animation. Default 2.0. |
+| `autoAnimateDuration` | `number` | How many seconds auto-animation runs before stopping. Once stopped, off-mask dye fades away, revealing the sticky shape. 0 = run indefinitely (until user interacts). Default 5.0. |
+| `width` | `number` | Optional fixed width in CSS pixels. |
+| `height` | `number` | Optional fixed height in CSS pixels. |
+| `lazy` | `boolean \| 'once'` | Defer engine creation until visible (`'once'` mounts once and auto-pauses). Default false. |
+| `autoPause` | `boolean` | Auto-pause when not visible. Default true. |
+| `preferSharedContext` | `boolean` | Prefer the shared WebGL2 host rather than consuming a dedicated context slot. Default false. |
+| `class` | `string` | Class applied to the outer wrapper. |
+| `style` | `string` | Inline style applied to the outer wrapper. |
+
+### FluidTextProps
+
+Accepts all FluidConfig and shared fallback rows, plus ONLY these own props (no HTML attribute forwarding):
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `maxPixelRatio` | `number \| null` | Maximum physical pixels per CSS pixel. Default null (native DPR); pass 2 to cap. |
+| `text` **required** | `string` | The text to render as fluid-filled letterforms. |
+| `font` | `string` | CSS font string for the mask rasterization. Default `'bold 100px "Helvetica Neue", Arial, sans-serif'`. |
+| `maskResolution` | `number` | Mask rasterization resolution. Default 512. |
+| `height` | `number` | Optional fixed height in CSS pixels. |
+| `lazy` | `boolean \| 'once'` | Defer engine creation until visible (`'once'` mounts once and auto-pauses). Default false. |
+| `autoPause` | `boolean` | Auto-pause when not visible. Default true. |
+| `preferSharedContext` | `boolean` | Prefer the shared WebGL2 host rather than consuming a dedicated context slot. Default true. |
+| `class` | `string` | Class applied to the outer wrapper. |
+| `style` | `string` | Inline style applied to the outer wrapper. |
+
+### Wrapper behaviour and accessibility
+
+- FluidBackground, FluidReveal, FluidDistortion, FluidStick and FluidText do NOT accept `aria-label`, `aria-hidden`, `role`, `id` or arbitrary DOM events. Put additional semantics/events on a real outer DOM element, never spread HTML attributes into these wrappers.
+- FluidBackground is decorative by default. Keep meaningful page content inside it; do not aria-hide the whole wrapper including that content. `posterAlt` describes the unavailable-WebGL poster, not the live background.
+- FluidDistortion uses `posterAlt` as the live image accessible name AND fallback image alt; its fallback poster defaults to `src`. `src` is required; use a served URL, e.g. a file in SvelteKit `static/`. Give it an explicit size, e.g. `<FluidDistortion src="/hero.jpg" width={640} height={360} distortionPower={0.4} intensity={24} />`, or a CSS-sized parent with a definite height. There is no `alt` prop. Use `distortionPower` for warp amount, `intensity` for injected dye, and `distortionField` (`pressure` default: bulges where fluid crowds together and sinks into swirl centres; `acceleration`: moves only where the flow speeds up, slows or turns; `velocity`: slides along the flow) for what pushes the image. Default pressure changed the look in 1.4; pass `distortionField="velocity"` for the old one. `distortion` is a boolean mode flag, NOT a numeric strength.
+- FluidReveal already enables reveal mode. Use `revealSensitivity`, `revealCurve`, `revealCoverColor`, `revealCoverImageUrl`, `revealCoverFit` (`'cover'` default, `'contain'`, or WebGL1-safe seamless `'tile'`), `revealCoverScale` (`> 1` larger / zoomed in, `< 1` smaller / denser tiles), `revealAccentColor`, `revealFringeColor`; no `mode` or `revealMode` selector. With `revealCoverImageUrl` set, the cutout uses clean feathered transparency by default (no tinted halo unless `revealFringeColor`/`revealAccentColor` is explicitly supplied; pass `null` to clear), `revealCoverColor` fills while loading/on error/in `'contain'` margins, and WebGL-unavailable `poster` defaults to `revealCoverImageUrl`. Unset solid-mode cover/accent/fringe inherit engine defaults (white / deep navy / soft blue). Fade precedence: `fadeSpeed`, then `densityDissipation`, then `fadeBack` (true = 0.995, false = 1).
+- FluidReveal and FluidDistortion put the canvas ABOVE children; children are decorative visual content, not clickable controls. FluidReveal has its own pointer-move handler even with `pointerInput={false}`; that prop disables the inner Fluid input, not the wrapper handler. Reduced motion hides the reveal cover entirely. Reveal is not a security/privacy boundary: children remain in the DOM.
+- `autoAnimate` (FluidReveal, FluidDistortion, FluidStick) enables a built-in path animation; speed uses `autoAnimateSpeed`. They stop on first pointer-down/touch interaction. Do not build a second RAF loop for this. Distortion `initialSplats={0}` starts undistorted; `initialSplatCount` is a different inner-engine control.
+- FluidStick takes `text` or SVG path `d` (d wins), never image `src`. Its `text` supplies the live accessible name. `stickyStrength`, `stickyPressure`, `stickyAmplify` map to sticky physics. `autoAnimate` stops on pointer activity or after `autoAnimateDuration` seconds (0 = until interaction).
+- FluidText requires `text`; it supplies role="img" and its accessible name, computes aspect ratio, builds its text container and defaults to a 4.5:1 outline halo. It is not native selectable heading text: keep document headings in the DOM. Supply `contrastColor` for gradients or changing page colours.
+
+### FluidButtonProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `variant` | `FluidButtonVariant` | Material / optical filter preset. Default `'glass'`. |
+| `shape` | `FluidButtonShape` | Contour geometry. Default `'pill'`. |
+| `size` | `FluidButtonSize` | Padding and typography scale. Default `'md'`. |
+| `motion` | `FluidButtonMotion` | Fluid motion behavior. Default `'hover'` (calm at rest, wakes on pointer). |
+| `fluid` | `boolean` | Run the WebGL fluid inside the lens. Default `true`. `false` keeps the liquid-glass bezel lens, rim, sheen, resting liquid wash and CSS click ring but never creates a fluid engine: for dense UIs (toolbars, card actions) where dozens of live surfaces would cost frame time. Read at mount. |
+| `glassAlpha` | `number` | Glass alpha: opacity (0–1) of the glass tint laid over everything seen through the lens (backdrop and fluid), under the label. Raise it when text sits on the button; keep it low for icon / visual "glass blob" buttons. Default: the variant's own tint. |
+| `frostiness` | `number` | Frostiness in CSS px of blur: one axis that drives the backdrop blur, the lens's post-refraction frost and the fluid blur together. `0` is clear glass. Explicit `filter.backdropBlur` / `filter.blur` still win. Default: the variant's own frost. |
+| `palette` | `FluidButtonPalette` | Dye color scheme, or `'auto'` to follow the variant. Default `'auto'`. |
+| `colors` | `RGB[]` | Custom 0–1 RGB splat colors overriding `palette`. |
+| `backColor` | `RGB` | Base fluid canvas background color (0–255 RGB) overriding the variant. |
+| `filter` | `FluidButtonFilter` | Composable optical filter overrides (blur, saturate, brightness, contrast, opacity, backdropBlur, hueRotate). |
+| `active` | `boolean` | Highlighted / selected toggle state (e.g. active tab, chip, or toggle button). |
+| `magnetic` | `boolean` | Subtle pointer-tracking specular sheen and tactile press. Default `true`. |
+| `glassRefraction` | `number` | WebGL glass refraction strength (0–1). Overrides variant default. |
+| `glassReflectivity` | `number` | WebGL glass rim reflectivity (0–1). Overrides variant default. |
+| `glassChromatic` | `number` | WebGL chromatic edge dispersion (0–1). Overrides variant default. |
+| `glassThickness` | `number` | WebGL glass edge thickness (0–0.2). Overrides variant default. |
+| `curl` | `number` | Vorticity confinement curl. Overrides variant default. |
+| `viscosity` | `number` | Velocity viscosity (0–0.2). Overrides variant default. |
+| `splatStrength` | `number` | Pointer wake & click burst impulse multiplier. Default `1`. |
+| `bloom` | `boolean` | Enable glow bloom on bright fluid regions. Overrides variant default. |
+| `lazy` | `boolean \| 'once'` | Defer WebGL initialization until visible (`'once'` mounts once and auto-pauses). Default `'once'`. |
+| `seed` | `number` | Deterministic PRNG seed for initial fluid state. |
+| `maxPixelRatio` | `number \| null` | Maximum physical DPR for the button canvas. Default `1.5`. |
+| `href` | `string` | When set, renders a native `<a>` link instead of `<button>`. |
+| `target` | `string` | Link target (only used when `href` is set). |
+| `rel` | `string` | Link rel (only used when `href` is set). |
+| `type` | `'button' \| 'submit' \| 'reset'` | Native button type (only used when `href` is omitted). Default `'button'`. |
+| `disabled` | `boolean` | Disabled state for `<button>`. |
+| `children` | `Snippet` | Button or link label/icon content. |
+
+Renders a native `<button>` or `<a href>` when `href` is supplied, forwarding standard button/anchor attributes. Shares the single WebGL2 host context and falls back to a plain native control without WebGL2.
+
+### MetaballButtonProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `material` | `MetaballMaterial` | Physical capillary material preset. Default `'water'`. |
+| `look` | `MetaballLook` | Optical surface appearance. Default `'glass'`. |
+| `cursorMode` | `MetaballCursorMode` | Cursor interaction with the droplet rim. Default `'attract'`. |
+| `shape` | `MetaballShape` | Rest contour geometry. Default `'pill'`. |
+| `size` | `MetaballButtonSize` | Size preset (`'sm' \| 'md' \| 'lg'`). Default `'md'`. |
+| `tone` | `LiquidTone` | Page lighting tone (`'auto'` measures the page behind the button). Default `'auto'`. |
+| `pinchOff` | `boolean` | Enable Plateau-Rayleigh neck pinch-off and capillary recoil when pulling past breakup. Default `true`. |
+| `splatter` | `boolean` | Enable material-aware rim splatter when the cursor slashes across the button faster than `pinchSpeedThreshold` (requires `pinchOff: true`). Water and mercury shed fine micro-droplets; jelly wobbles elastically; honey resists atomization. Default `true`. |
+| `pinchSpeedThreshold` | `number` | Pointer speed boundary (CSS px/s) separating slow, deliberate meniscus draws (which grow a full pinched bead + neck satellites) from high-speed slashes (which skip big-bead pinch-off and shed rim splatter instead). Default `520`. |
+| `gravity` | `boolean \| number \| Vec2` | Gravitational acceleration on pinched-off droplets competing with cursor magnetic attraction. `false` / `0` disables gravity (default); `true` applies smooth downward gravity (~0.19g at 96 CSS PPI for legible arcing falls); a finite number scales downward gravity; `{ x, y }` supplies a custom DOM acceleration vector in CSS px/s² (`y > 0` is down). |
+| `escapeBounds` | `boolean` | Render pinched-off droplets in a lightweight floating viewport canvas so they remain visible across component boundaries and `overflow: hidden` ancestors. Default `true`. |
+| `accent` | `RGB \| string` | Optional tint color (RGB 0–1 linear or `#rrggbb` hex string). |
+| `stiffness` | `number` | Frequency multiplier on natural Rayleigh-Lamb stiffness (0.3–2.5). Default `1`. |
+| `damping` | `number` | Multiplier on viscous mode damping (0.25–3.0). Default `1`. |
+| `pull` | `number` | Multiplier on cursor pull/repel coupling (0–2.0). Default `1`. |
+| `bleed` | `number` | Canvas overflow bleed in CSS px around the button for tethers and ripples. Default `56`. |
+| `href` | `string` | Render as an `<a>` element instead of a `<button>`. |
+| `target` | `string` | Anchor `target` attribute (only used with `href`). |
+| `rel` | `string` | Anchor `rel` attribute (only used with `href`). |
+| `onpinchoff` | `(info: { angle: number; count: number }) => void` | Called whenever a Plateau-Rayleigh neck pinch-off snaps. |
+| `class` | `string` | Extra CSS classes on the outer button/link element. |
+| `style` | `string` | Inline CSS style on the outer button/link element. |
+| `children` | `Snippet` | Button label / icon content. |
+
+Renders a native `<button>` or `<a href>` when `href` is supplied, forwarding standard button/anchor attributes. Shares the single WebGL2 host context and falls back to a plain native control without WebGL2.
+
+### InkPaperProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `paper` | `string` | Paper colour, any CSS colour (normalised to opaque sRGB over white). Also the fallback background. Default `#f4ecdc`. |
+| `pigments` | `string[]` | Up to four pigment colours (`#rgb`/`#rrggbb`), mixed subtractively. |
+| `brush` | `InkBrush` | Brush settings; omitted fields keep their defaults. See `InkBrush`. |
+| `seed` | `number` | Seeds the paper grain and the opening wash. Default 1. |
+| `children` | `Snippet` | Content above the paper. Descendants marked `data-ink-resist` stay dry (pigment meets their border-radius outline); focusing or hovering a `data-ink-wick` descendant blooms pigment around it (an integer value picks the pigment). |
+
+Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.
+
+### LiquidButtonProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `tone` | `LiquidTone` | Palette. Default `'auto'`. |
+| `children` | `Snippet` | Label content, drawn by the DOM above the liquid. |
+
+Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.
+
+### LiquidSegmentedProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `options` **required** | `LiquidSegmentedOption[]` |  |
+| `value` | `string` | Selected value (`bind:value`). |
+| `name` **required** | `string` | Radio group name; unique on the page. |
+| `legend` **required** | `string` | Visible group label (`<legend>`). |
+| `tone` | `LiquidTone` | Palette. Default `'auto'`. |
+| `disabled` | `boolean` |  |
+| `class` | `string` | Class applied to the `<fieldset>`. |
+| `onchange` | `(value: string) => void` | Called with the new value after a user selection. Exceptions are caught and logged. |
+
+Also accepts native `HTMLFieldsetAttributes` (`class`, `style`, `id`, etc.). `legend` names the group; `name` must be unique; `value` is bindable and `onchange(value)` fires on selection.
+
+### LiquidDropZoneProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `accept` | `string` | Native `accept` list; dropped files are filtered by it too. |
+| `multiple` | `boolean` | Allow more than one file. Default `false` (a drop keeps the first match). |
+| `label` | `string` | Visible text; `children` replaces it. Default `'Choose a file or drop it here'`. |
+| `children` | `Snippet` |  |
+| `onfiles` | `(files: File[]) => void` | Picked or dropped files (never empty). Exceptions are caught and logged. |
+| `announce` | `(files: File[]) => string` | Polite live-region text for a result. Default: `'1 file selected'` / `'N files selected'`. |
+| `tone` | `LiquidTone` | Palette. Default `'auto'`. |
+| `disabled` | `boolean` |  |
+| `name` | `string` | Native input `name`, for form submission. |
+
+Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.
+
+### LiquidCausticsProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `tone` | `LiquidTone` | Palette. Default `'auto'` (from the page colour behind the block). |
+| `intensity` | `number` | Strength 0–1. Default 0.75. Always clamped so body text (the block's `color`) keeps ≥ 4.5:1 against its measured background. |
+| `children` | `Snippet` |  |
+
+Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.
+
+### LiquidToggleProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `checked` | `boolean` | On/off (`bind:checked`). Default `false`. |
+| `tone` | `LiquidTone` | Liquid palette and native fallback. Default `'auto'`. |
+| `disabled` | `boolean` |  |
+| `onchange` | `(checked: boolean) => void` | Called with the new state after a user toggle. Exceptions are caught and logged. |
+| `children` | `Snippet` | Visible label, part of the switch's accessible name. |
+
+Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.
+
+### EnamelTextProps
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `text` **required** | `string` | Display text: short, plain (one line or a few wrapped lines). |
+| `tone` | `LiquidTone` | Studio lighting. Default `'auto'` (follows the page colour). |
+| `color` | `string` | Enamel body colour, any CSS colour. Default: the inherited text colour. |
+
+Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.
+
+---
+
+# svelte-fluid — Configuration (FluidConfig)
+
+Canonical HTML: https://svelte-fluid.dev/docs/configuration · Index: https://svelte-fluid.dev/llms.txt · Skill: https://svelte-fluid.dev/SKILL.md
+
+## FluidConfig — complete shared config prop table
+
+All fields optional. Engine defaults below can be tuned by wrapper/preset defaults and canvas-size/capability policy. Numeric values need braces, booleans use shorthand or `{false}`, enums use their exact string literals. Props update reactively, except fields documented construct-only. `lazy`, `autoPause`, `maxPixelRatio` also latch at mount. `paused` is a reactive simulation-step flag; `handle.pause()` stops the animation loop.
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `simResolution` | `number` | Velocity grid resolution. Default 128. |
+| `dyeResolution` | `number` | Dye grid resolution. Default 1024 (clamped to 512 if linear filtering is unsupported). |
+| `densityDissipation` | `number` | How fast dye fades. Default 1. The meaning depends on the mode. By default it is a rate: 0 keeps dye forever, larger fades faster. In `reveal` and `sticky` modes it is a per-frame multiplier instead: 1 keeps dye, 0.98 fades 2% per frame, lower fades faster. |
+| `initialDensityDissipation` | `number` | Initial value for density dissipation, used during the first `initialDensityDissipationDuration` seconds. Linearly interpolates to `densityDissipation` over the duration, then holds steady. Useful when you want a vivid persistent scene (`densityDissipation: 0`) but the opening splats are bright enough to overwhelm the canvas — set a temporary higher dissipation that "burns in" the initial dye before locking to zero. Default: same as `densityDissipation` (no ramp). |
+| `initialDensityDissipationDuration` | `number` | Duration in seconds (simulation time) over which to ramp from `initialDensityDissipation` to `densityDissipation`. Default: 0 (no ramp — `initialDensityDissipation` is ignored). |
+| `initialDensityDissipationCurve` | `DissipationCurve` | Easing curve for the initial dissipation ramp. - `'linear'` (default): uniform linear interpolation from `initialDensityDissipation` to `densityDissipation`. - `'easeOut'`: quadratic ease-out into the steady-state value. - `'exp'`: smooth exponential decay tail (starts gently, drops rapidly across the first third, then whispers asymptoticaly to exact steady-state lock). - `'step'`: holds `initialDensityDissipation` for the full duration, then snaps to `densityDissipation`. Hot-updatable. |
+| `interactionDensityDissipation` | `number \| null` | Optional whisper density dissipation applied ONLY while a pointer is actively pressed and injecting splats (`pointerMode` `'splat'` or `'hybrid'`), immediately returning to `densityDissipation` on release. Prevents additive whiteout on locked (`densityDissipation: 0`) canvases while keeping new strokes permanently locked once released. Ignored when `handle.lockDecay()` is manually engaged. Default `null` (disabled). Hot-updatable. |
+| `densityLockTarget` | `number \| null` | Optional peak-dye lock threshold (0–HDR linear RGB). When positive and `densityDissipation` is 0 (or lower than the initial dissipation), the engine monitors peak dye intensity via the GPU reduction pyramid and automatically locks decay to `0` as soon as the field cools to or below this target — guaranteeing a consistent locked tapestry across viewport sizes and initial intensities. Pass `null` (default) to disable. Hot-updatable. |
+| `dyeAdvection` | `DyeAdvection` | Advection scheme for ordinary RGB dye. Default `'semilagrangian'`. `'maccormack'` enables Selle-limited 2nd-order MacCormack advection on ordinary dye, dramatically reducing numerical diffusion so locked-in (`densityDissipation: 0`) tapestries stay crisp through minutes of stirring. Capability-gated back to `'semilagrangian'` when linear filtering is unavailable. Hot-updatable. |
+| `colorRamp` | `ReadonlyArray<RGB> \| null` | Optional 1D color ramp (2–8 RGB stops in 0–1 / HDR linear space, ordered from cool/low energy to hottest peak) applied in the display shader before shading, specular, tone mapping, and contrast checks. Maps dye luminance (from `colorRampRange`) smoothly along the ramp — making stirring mathematically immune to turning muddy grey. Toggling null ↔ non-null recompiles the display shader; updating stop colors is a hot uniform. Default `null`. |
+| `colorRampRange` | `[number, number]` | Input dye-luminance `[min, max]` range mapped across `colorRamp`. Default `[0, 1]`. Hot-updatable. |
+| `pointerMode` | `PointerMode` | How pointer interaction affects the fluid. - `'splat'` (default): injects both velocity and dye/thickness on hover (if `splatOnHover`) and drag. - `'stir'`: injects velocity only — accelerates and swirls existing fluid without introducing any new dye splats or thickness dose. - `'hybrid'`: hover stirs velocity-only (zero new dye, zero decay); press + drag injects crisp splats (pair with `interactionDensityDissipation` to prevent whiteout). Hot-updatable. |
+| `stirRadius` | `number \| null` | Optional Gaussian radius override (NDC units, same scale as `splatRadius`) used when `pointerMode === 'stir'`. `null` (default) reuses `splatRadius`. Hot-updatable. |
+| `stirForce` | `number \| null` | Optional impulse force override used when `pointerMode === 'stir'`. `null` (default) reuses `splatForce`. Hot-updatable. |
+| `ambientDrift` | `number` | Gentle, bounded divergence-free curl drift (texels/s²). - `0` (default): settle-on-idle (fluid coasts to rest when untouched, allowing the GPU settle detector to sleep at 0% idle GPU). - `> 0`: continuously breathes and swirls the fluid while softly capping runaway velocity from vigorous cursor strokes. Hot-updatable. |
+| `initialFill` | `InitialFillConfig \| null` | Single-pass procedural opening fill applied at construction and on `handle.reseed()`. Combines cleanly with `initialSplatCount: 0` for a homogeneous "Big Bang" start that cools into a rich tapestry. Default `null`. |
+| `velocityDissipation` | `number` | How fast velocity fades. Default 0.2. |
+| `advectionScheme` | `'semilagrangian' \| 'maccormack'` | Velocity advection scheme. Default `semilagrangian`. `maccormack` uses second-order velocity advection for crisper flow and structured scenes, but it can look angular/cubey on diffuse decorative dye. Ordinary dye/scalars remain semi-Lagrangian; opt-in thermal fields and emission/ absorption concentration RGB receive a bounded, boundary-aware correction (thickness stays first-order). Devices without linear filtering are capability-gated back to `semilagrangian`. Construct-only: `setConfig()` ignores runtime changes. |
+| `maxTimeStep` | `number` | Maximum simulated seconds per solver substep. Default 1/60. Pair with `substeps` for steadier high-speed or narrow-channel flows. |
+| `substeps` | `number` | Minimum solver substeps per animation frame. Default 1. Higher values improve stability at the cost of extra GPU passes. |
+| `viscosity` | `number` | Dimensionless velocity diffusion. Default 0 (off). Implemented as an implicit Jacobi solve so small values remain stable. |
+| `viscosityIterations` | `number` | Jacobi iterations for the viscosity solve. Default 8. |
+| `wallFriction` | `number` | Tangential damping near interior obstruction masks. Default 0 (off). Approximates no-slip wall shear while preserving the existing mask model. |
+| `wallFrictionWidth` | `number` | Width of the obstruction-adjacent wall-friction band in simulation cells. Default 1. |
+| `pressure` | `number` | Pressure solver weight. Default 0.8. |
+| `pressureIterations` | `number` | Pressure solver iterations. Default 20. |
+| `autoPerformance` | `boolean` | Opt-in frame-time governor. When sustained live RAF frames exceed the internal budget, the engine sheds only hot-updatable quality settings: pressure iterations first, then solver substeps. It never auto-restores quality; call `setConfig()` with explicit values to raise them again. Ignored by deterministic `advance()` harness runs. Default false. |
+| `autoPerformanceTargetFrameMs` | `number` | Average live-frame duration, in milliseconds, that autoPerformance aims to stay at or below. Set approximately 33.33 for 30 Hz, 16.67 for 60 Hz, or 8.33 for 120 Hz. Default 1000/60. Hot-updatable. |
+| `autoPerformanceMinPressureIterations` | `number` | Lower bound for autoPerformance pressure-iteration shedding. Default 8. Hot-updatable. |
+| `autoPerformanceMinSubsteps` | `number` | Lower bound for autoPerformance substep shedding. Default 1. Hot-updatable. |
+| `curl` | `number` | Vorticity confinement strength. Default 30. |
+| `vorticityAdaptive` | `number` | Adaptive confinement blend. `0` disables adaptive gating (legacy confinement magnitude); `1` fully gates the magnitude by local normalized vorticity. Note: confinement is independently attenuated next to solid boundaries (a fix so it no longer injects momentum into walls / fights projection), so output near obstructions differs from prior versions regardless of this value. Default 0. Hot-updatable. |
+| `splatRadius` | `number` | Splat radius (NDC units). Default 0.15. |
+| `splatForce` | `number` | Pointer stick-in-water coupling force (`2000` = 1.0x cursor speed target before Helmholtz pressure projection). Below `2000`, both target speed and coupling rate taper smoothly as `sqrt(force / 2000)` to 0; above `2000`, target speed scales linearly as `force / 2000`. Default 2200. |
+| `shading` | `boolean` | Diffuse from independent deposited thickness; appearance intentionally differs from 0.8.0. Default true. |
+| `specular` | `number` | Dielectric surface highlight intensity, 0–1. Default 0 (opt-in). Uses the deposited-thickness unit normal, normalized Blinn-Phong and Schlick Fresnel. Independent of `shading`. Crossing zero recompiles only the display shader; positive intensity changes are hot uniforms, with no framebuffer allocation. |
+| `refraction` | `number` | Screen-space dye-layer refraction strength, 0–1. Default 0 (opt-in). Refracts the existing image in distortion mode or scene under glass; no effect on plain fluid/reveal or on DOM content behind the canvas. Crossing zero recompiles only the distortion display variant; positive changes are hot uniforms. Never allocates a scene texture of its own. |
+| `colorful` | `boolean` | Rotate pointer/touch splat colors over time. Does not affect hand-authored `presetSplats` colors. Automatic splats use their own fresh generated colors unless `autoSplatColor` is set. Default true. |
+| `colorUpdateSpeed` | `number` | Color rotation rate (1/seconds). Default 10. |
+| `maxFps` | `number \| null` | Maximum PRESENTED frames per second; simulation still advances every animation frame. Default 0 (present every frame; opt-in). Set 60 to halve presentation work on high-refresh displays. Hot-updatable. Negative/nonfinite values are ignored; undefined preserves the resolved value. |
+| `paused` | `boolean` | Pause simulation stepping; RAF stays live and renders only after invalidation. Default false. |
+| `backColor` | `RGB` | Background color in **0–255 RGB** (CSS-style). Normalized internally by `normalizeColor` before reaching the shader. Default `{ r: 0, g: 0, b: 0 }` (pure black). Example: `{ r: 222, g: 218, b: 215 }` is a warm silver. This differs from `PresetSplat.color` and `FluidHandle.splat`, which use 0–1 linear colour. See `RGB` for the full table. |
+| `initialBackColor` | `RGB \| null` | Optional opening background colour (0–255 RGB, same scale as `backColor`) used both for the pre-mount/SSR `<canvas>` CSS background (eliminating any dark-to-white flicker on load or re-ignite) and for the WebGL backdrop during the opening window before smoothly fading to `backColor` over `initialBackColorDuration` seconds. Default `null` (disabled). |
+| `initialBackColorDuration` | `number` | Duration in simulation seconds over which `initialBackColor` holds at the opening colour (~35% plateau) and then smoothstep-fades to `backColor`. Default `0` (uses `initialBackColor` only for pre-mount CSS, or falls back to `initialDensityDissipationDuration` when `initialBackColor` is set and `initialBackColorDuration` is omitted). |
+| `transparent` | `boolean` | Render with transparent background (checkerboard fallback). Default false. |
+| `clipBackColor` | `boolean` | When `transparent` is true alongside a `containerShape` or `obstructions`, paint `backColor` strictly inside the fluid region (`cmask`) while keeping the exterior, inner holes, and obstructed zones 100% transparent. Useful for floating dark-backed vessels (circles, rings, glyphs, nozzles) directly over a light page or `<FluidBackground>`. Default false. |
+| `minContrast` | `number` | Minimum WCAG contrast ratio (1–21) against `contrastColor`. Pixels that miss it are lifted toward white (against a dark reference) or darkened keeping hue (against a light one) until they pass; passing pixels are untouched. Values ≤ 1 / `undefined` disable it, which is the `<Fluid>` default, so the 0.8.0 look is unchanged. `<FluidText>` defaults it to 4.5 (AA for all text sizes) using an outline halo. With a transparent canvas the reference is the page behind it, so set `contrastColor` to the real page colour (`<FluidText>` measures it for you); without one it does nothing. Enabling or disabling it recompiles the display shader; changing the value is a hot uniform. |
+| `contrastColor` | `RGB \| null` | Reference colour for `FluidConfig.minContrast`, in **0–255 RGB**. No default: without it the correction is off (the engine cannot guess the page behind a transparent canvas, and a wrong guess paints the canvas grey). Set it to the page colour for a transparent canvas, or the text colour when text is drawn over an opaque fluid canvas (`<FluidBackground>` does this). Exception: an `outline` halo on an opaque canvas uses `backColor`. |
+| `contrastMode` | `'floor' \| 'outline'` | Outline an svgPath mask (thin halo; interiors untouched, WebGL1 included) instead of correcting fill. FluidText defaults to outline. Changing it recompiles the display shader. |
+| `toneMapping` | `ToneMapping` | Display tone map for bright dye and bloom. - `'none'` (default): per-channel clip, exactly the 0.8.0 look. - `'neutral'`: Khronos PBR Neutral shoulder applied once in linear light. Colours below it are unchanged; highlights roll off smoothly instead of clipping to white. - `'agx'`: AgX filmic curve. Softer contrast and stronger highlight desaturation, closer to a photographic look. Hot-updatable: changing it recompiles only the display program. |
+| `bloom` | `boolean` | Enable bloom effect. Default true. |
+| `bloomIterations` | `number` | Bloom blur iterations. Default 8. |
+| `bloomResolution` | `number` | Bloom resolution. Default 256. |
+| `bloomIntensity` | `number` | Bloom intensity. Default 0.8. |
+| `bloomThreshold` | `number` | Bloom luminance threshold. Default 0.6. |
+| `bloomSoftKnee` | `number` | Bloom soft-knee. Default 0.7. |
+| `sunrays` | `boolean` | Enable sunrays effect. Default true. |
+| `sunraysResolution` | `number` | Sunrays resolution. Default 196. |
+| `sunraysWeight` | `number` | Sunrays weight. Default 1. |
+| `initialSplatCountMin` | `number` | Minimum number of initial random splats. Default 5. |
+| `initialSplatCountMax` | `number` | Maximum number of initial random splats. Default 25. |
+| `initialSplatCount` | `number` | Exact initial splat count (overrides min/max if set). |
+| `initialSplatRadius` | `number \| null` | Optional radius override (same units as `splatRadius`) applied ONLY to opening splats (both random opening splats and `presetSplats`) at construction and `handle.reseed()`. Enables large opening plumes paired with crisp pointer strokes (`splatRadius: 0.09–0.24`) without runtime timers. Construct-only. Default `null` (reuses `splatRadius`). |
+| `initialSplatDensity` | `number \| null` | Optional aspect-balanced opening splat density (splats per square canvas, scaled cleanly for landscape and portrait aspect ratios and clamped to `[4, 64]`). When positive, overrides `initialSplatCount*` so small cards and ultrawide viewports achieve uniform opening coverage. Construct-only. Default `null` (disabled). |
+| `initialSplatIntensity` | `number \| null` | Optional HDR intensity multiplier applied ONLY to opening splats at construction and `handle.reseed()` (default `null` = `1`). Values above `1` (e.g. `5–8`) overdrive the opening burst into a homogeneous pure-white clipped state (`min(r, g, b) > 1` everywhere) while preserving large per-channel chromatic ratios so cooling reveals vivid colored silk ribbons straight out of white instead of fading through gray. Construct-only. |
+| `initialSplatDistribution` | `InitialSplatDistribution` | Spatial distribution for opening splats. - `'random'` (default): uniform seeded PRNG placement. - `'stratified'`: 2D golden-ratio R2 low-discrepancy placement with light jitter for homogeneous edge-to-edge opening coverage with zero dark corners. Construct-only. |
+| `pointerInput` | `boolean` | Enable mouse / touch / pen input (Pointer Events). Default true. A canvas-target instance sets `touch-action: none` on its canvas only while this is true; otherwise touch scrolling is not blocked. Pen pressure scales splat force 0.5x-1.5x. |
+| `pointerTarget` | `'canvas' \| 'window'` | Where to attach pointer event listeners. - `'canvas'` (default): listens on the canvas element only. - `'window'`: listens on `window`, so pointer activity anywhere on the page drives the simulation. Useful for background fluid where the canvas is behind other content. When `'window'`, touch scrolling is never blocked. When `'canvas'`, drags that leave the canvas keep splatting until release. Hot-updatable. |
+| `splatOnHover` | `boolean` | When true, moving a mouse or pen over the canvas creates splats without requiring a press (never for touch). The splat velocity follows the cursor movement. Has no effect when `pointerInput` is false. Default false. |
+| `seed` | `number` | 32-bit unsigned integer seed for the deterministic PRNG. Construct-only. If omitted, the Svelte components pick a random seed once per mount and reuse it across resizes, so the same opening splats reappear. A bare `FluidEngine` given no seed also picks a random one; pass a fixed value for reproducible scenes. |
+| `requireHardwareAcceleration` | `boolean` | Reject a software/SwiftShader rendering path by passing `failIfMajorPerformanceCaveat` to the WebGL context. When `true` and only a software renderer is available, context creation fails and the component shows its WebGL fallback instead of animating on a slow CPU path. Off by default — many legitimate integrated GPUs would otherwise be misclassified. Construct-only (consumed once at context creation; `setConfig` ignores it). |
+| `presetSplats` | `ReadonlyArray<PresetSplat>` | Hand-crafted initial splats applied immediately after the random initial splats. Construct-only — `setConfig` ignores this field. Intended for preset wrapper components that paint a deterministic opening scene; combine with `initialSplatCount: 0` to suppress the random splats entirely. See `PresetSplat`. |
+| `autoSplatRate` | `number` | Automatic splat generation. Splats per second; 0 = disabled. Default 0. Hot-updatable. |
+| `autoSplatCount` | `number` | Number of splats emitted each automatic burst. Default 1. Hot-updatable. |
+| `autoSplatColor` | `RGB \| null` | Fixed color for automatic splats. Null = fresh random color for each splat via generateColor(). Components are in 0–1 linear range; the engine applies a 10× HDR multiplier before injecting. Default null. Hot-updatable. |
+| `autoSplatVelocityX` | `number` | X velocity for automatic splats (raw, NOT scaled by splatForce). Ignored when `autoSplatSwirl` is nonzero. Default 0. Hot-updatable. |
+| `autoSplatVelocityY` | `number` | Y velocity for automatic splats (raw, NOT scaled by splatForce). Negative = downward in DOM. Ignored when `autoSplatSwirl` is nonzero. Default 0. Hot-updatable. |
+| `autoSplatCenterY` | `number` | Vertical center of the automatic splat spawn band, in 0–1 (bottom-to-top): 0 = bottom edge, 0.5 = center, 1 = top edge. Default 0.5. Actual y positions also use `autoSplatBandHeight`. Hot-updatable. |
+| `autoSplatCenterX` | `number` | Horizontal center of the automatic splat spawn band, in 0–1 (left-to-right): 0 = left edge, 0.5 = center, 1 = right edge. Default 0.5. Actual x positions also use `autoSplatBandWidth` unless `autoSplatEvenX` is true. Hot-updatable. |
+| `autoSplatEvenX` | `boolean` | When true, each burst uses equal x positions across the horizontal axis instead of random x positions. The `autoSplatCount` splats are spaced at `(i + 0.5) / count` for i in 0..count-1. Default false. Hot-updatable. |
+| `autoSplatSwirl` | `number` | When non-zero, automatic splats receive orbital velocity around the container center (or canvas center if no container shape). Positive = counter-clockwise, negative = clockwise. This replaces `autoSplatVelocityX` / `autoSplatVelocityY`. The magnitude controls speed. Default 0. Hot-updatable. |
+| `autoSplatBandHeight` | `number` | Height of the automatic splat spawn band. The y-coordinate is `autoSplatCenterY + (random - 0.5) * autoSplatBandHeight`, clamped to [0, 1]. Default 0.1 (±5% of canvas height). Set to 0 for a single horizontal line or 2.0 for full-canvas coverage (useful with container shapes where the mask discards out-of-bounds splats naturally). Hot-updatable. |
+| `autoSplatBandWidth` | `number` | Width of the automatic splat spawn band. The x-coordinate is `autoSplatCenterX + (random - 0.5) * autoSplatBandWidth`, clamped to [0, 1]. Default 1.0 (full canvas width). Set near 0 for a left/right inlet plume. Ignored when `autoSplatEvenX` is true. Hot-updatable. |
+| `containerShape` | `ContainerShape \| null` | Confine the fluid to a geometric shape. The simulation physically enforces the boundary — velocity is zeroed outside after every physics pass, and dye is masked after advection. `null` (default) = full rectangle with no masking. Changing this field at runtime rebuilds the mask texture and recompiles the display shader. Both are cheap (~one GPU blit + ~1 ms compile). See `ContainerShape` for coordinate conventions. |
+| `glass` | `boolean` | Enable glass vessel effect on the container shape. Adds a post-processing pass that simulates refraction and specular highlights at the container boundary. SVG paths with a WebGL2 mask distance field get an interior glass cover with fixed skylight reflections; other shapes keep the vessel/rim model. Display-only. Requires a `containerShape` — ignored when it is null. Default false. |
+| `glassThickness` | `number` | Glass wall thickness in UV units. For non-circle shapes, controls how wide the refraction band is at the boundary. For circles, boosts refraction, specular, and glow toward the rim of the hemisphere dome. For SVG covers, bevel width is relative to mask height; optical slab thickness is half that width. Default 0.04. Hot-updatable. |
+| `glassRefraction` | `number` | Refraction strength, 0–1. 0 = no distortion, 1 = heavy bending. Mapped internally to IOR 1.0–2.0. Default 0.4. Hot-updatable. |
+| `glassReflectivity` | `number` | Specular reflectivity (Fresnel F0), 0–1. Controls the intensity of specular highlights on the glass surface. 0 = matte, 1 = mirror. Default 0.12. Hot-updatable. |
+| `glassChromatic` | `number` | Chromatic aberration strength, 0–1. Splits refraction into separate R/G/B channels for a prismatic rainbow fringe. 0 = monochrome refraction, 1 = strong color separation. Default 0.15. Hot-updatable. |
+| `reveal` | `boolean` | Enable reveal mode. The fluid acts as an opacity mask: where dye exists the canvas becomes transparent, revealing content behind it. Where there is no dye, the canvas shows an opaque white cover. The display shader outputs inverted dye color `(1 - C)` which produces iridescent fringes at reveal edges. Default false. Toggling it recompiles the display shader. |
+| `revealSensitivity` | `number` | Multiplier on dye intensity before the power curve. Higher values make areas reveal more easily (less dye needed). Default 0.1. Hot-updatable. |
+| `revealCurve` | `number` | Power exponent for the reveal alpha curve. Higher values create a crisper edge (more binary reveal), lower values create a softer gradient with wider fringes. Default 0.5. Hot-updatable. |
+| `revealCoverColor` | `RGB` | Solid color of the reveal cover layer (visible before scratching). When `revealCoverImageUrl` is set, this color also acts as the cover fallback while the image loads, on load failure, behind transparent pixels, and in letterbox margins of `'contain'` mode so underlying content is never exposed prematurely. RGB components in 0–1 linear range. Default `{ r: 1, g: 1, b: 1 }` (white). Hot-updatable. |
+| `revealCoverImageUrl` | `string \| null` | URL of an image or texture for the top reveal cover layer. Loaded asynchronously and uploaded as a WebGL texture. Scratching fades the cover texture cleanly to transparent without a tinted halo unless `revealFringeColor` or `revealAccentColor` is also explicitly set. Pass `null` to revert to the solid `revealCoverColor` layer. Default `null`. |
+| `revealCoverFit` | `RevealCoverFit` | How `revealCoverImageUrl` fits the canvas: - `'cover'` (default): fills the canvas, cropping excess. - `'contain'`: fits the entire image; `revealCoverColor` fills margins. - `'tile'`: repeats the image seamlessly across the canvas while preserving its aspect ratio (works on both WebGL1 and WebGL2 for any image dimensions). Unknown values throw a `RangeError`. Hot-updatable. |
+| `revealCoverScale` | `number` | Texture size multiplier for `revealCoverImageUrl`. Values `> 1` enlarge the cover image (zoom in / larger tiles); values `< 1` shrink it (zoom out / denser tiles in `'tile'` mode). Default `1.0`. Hot-updatable. |
+| `revealAccentColor` | `RGB \| null` | Accent color shown in the inner fringe zone between the cover and the fully revealed content. RGB components in 0–1 linear range. Default `{ r: 0.05, g: 0.16, b: 0.32 }` (deep navy) for solid covers; omitted by default when `revealCoverImageUrl` is set (pass an RGB to opt in, or `null` to clear). Hot-updatable. |
+| `revealFringeColor` | `RGB \| null` | Fringe color at the outer edge of the reveal boundary, between the cover and the accent color. Creates a two-tone fringe: cover → fringeColor → accentColor → transparent. RGB components in 0–1 linear range. Default `{ r: 0.6, g: 0.7, b: 0.85 }` (soft blue) for solid covers; omitted by default when `revealCoverImageUrl` is set (pass an RGB to opt in, or `null` to clear). Hot-updatable. |
+| `distortion` | `boolean` | Enable distortion mode. The chosen fluid field (pressure by default; see `distortionField`) warps an underlying image instead of rendering dye colors. Cursor movement creates splats that ripple and distort the image like liquid glass. Mutually exclusive with `reveal`. Default false. Toggling it recompiles the display shader. |
+| `distortionPower` | `number` | How strongly the chosen field warps the image UV coordinates. 0 = no distortion, 1 = very strong. Default 0.4. Hot-updatable. Each `distortionField` is scaled so the same value looks comparably strong. |
+| `distortionField` | `'pressure' \| 'acceleration' \| 'velocity'` | Which field pushes the image around. - `'pressure'` (default): the image bulges where fluid crowds together and sinks into the centre of swirls. - `'acceleration'`: the image moves only where the flow speeds up, slows down or turns, so steady flow leaves it still. - `'velocity'`: the image slides along the flow (the look before 1.4). Changing it recompiles the display shader; `'acceleration'` also keeps one extra simulation-sized texture while distortion is on. Unknown values throw a `RangeError`. Only used when `distortion` is true. |
+| `distortionImageUrl` | `string` | URL of the image to distort. The engine loads the image asynchronously and uploads it as a WebGL texture. Changing the URL at runtime triggers a new load + texture re-upload. Required when `distortion` is true. |
+| `distortionFit` | `'cover' \| 'contain'` | How the distortion image fits the canvas. - `'cover'`: image fills the canvas, cropping if needed (default) - `'contain'`: image fits within the canvas, may have empty borders |
+| `distortionScale` | `number` | Scale factor for the distortion image. Values > 1 zoom out (more image visible, less edge smearing during distortion). Values < 1 zoom in. Default 1.0. Hot-updatable. |
+| `distortionBleedX` | `number` | Horizontal bleed fraction (0–0.5). The canvas extends invisibly beyond the visible area by this fraction on each side, so the fluid velocity field doesn't bounce at the content edges. The image is mapped to the visible sub-region only. Typically computed by `FluidDistortion` from a pixel `bleed` prop. Default 0. Hot-updatable. |
+| `distortionBleedY` | `number` | Vertical bleed fraction (0–0.5). See `distortionBleedX`. Default 0. Hot-updatable. |
+| `openBoundary` | `boolean` | Open boundary conditions. When `true`, fluid flows freely instead of bouncing back at boundaries. Affects both the canvas edges (divergence solver skips no-penetration enforcement) and container shapes (shape becomes a visual crop rather than a physical wall — dye and velocity are not zeroed outside the shape). Default `false` (closed — fluid bounces at all boundaries). `FluidReveal` defaults to `true` for natural scratch behavior. Hot-updatable. |
+| `sticky` | `boolean` | Enable sticky mode. Dye clings to the `stickyMask` region by modulating advection dissipation (dye persists on the mask), pressure (fluid flows around the mask), and splat strength (more dye deposited on the mask). Composable with container shapes, bloom, sunrays, glass. Mutually exclusive with reveal and distortion. Default false. Triggers mask texture rebuild. |
+| `stickyMask` | `StickyMask` | The mask shape that dye sticks to. Rasterized to a texture via OffscreenCanvas. Supports text, SVG paths, or both. Changing this at runtime triggers a texture rebuild. Required when `sticky` is true. |
+| `stickyStrength` | `number` | How strongly dye dissipation is reduced on the mask. 0 = no effect, 1 = dye never fades on mask (dissipation → 0). Default 0.9. Hot-updatable. |
+| `stickyPressure` | `number` | Artificial pressure injected on the mask to push fluid around the shape. Creates a high-pressure zone that repels incoming velocity. 0 = no pressure effect. Default 0.15. Hot-updatable. |
+| `stickyAmplify` | `number` | Splat intensity multiplier on the mask region. 0 = no extra amplification, higher = more dye deposited on mask. Default 0.3. Hot-updatable. |
+| `obstructions` | `ReadonlyArray<Obstruction>` | Interior obstacles the fluid flows around. Each `Obstruction` marks a *blocked* region (the inverse of `containerShape`, which marks a *contained* region). They union into a single combined mask, so the allowed fluid region is `container × (1 − obstruction)`. Orthogonal to `containerShape` — works with any container (or none, e.g. a full-rect maze). Changing this at runtime rebuilds the combined obstruction mask texture. Default `undefined` (no obstructions). |
+| `obstructionColor` | `RGB \| null` | Fill color painted over obstruction footprints in the display pass, in **0–255 RGB** (CSS-style, same convention as `backColor`). Makes solid bodies read as visible objects instead of `backColor`-colored silhouettes — e.g. a cylinder in a vortex-street scene. Uses the anti-aliased obstruction mask, so edges stay smooth. `null` (default) keeps the legacy silhouette behavior. Appearing or clearing recompiles the display shader; changing the colour is a hot uniform. |
+| `flow` | `FlowConfig \| null` | Additive v1 flow-scene controls for physically-plausible presets: persistent sources, edge-drain outlets, scalar fields, forces, prescribed fields, and field-aware visualization. `undefined` preserves legacy behavior. |
+
+`glass: true` requires containerShape. With an available WebGL2 mask distance field, svgPath gets an interior-only glass cover: flat center, beveled edges, Snell refraction/chromatic dispersion, fixed upper-left skylight reflection even above dark fluid. glassThickness is bevel width relative to mask height. Refracted samples cannot cross the path boundary. Display-only; fluid fields unchanged. Analytic shapes retain their vessel/rim models; WebGL1/no-SDF retains the coverage-mask rim.
+
+`clipBackColor: true` (opt-in, Bucket A hot scalar) pairs with `transparent: true` and `containerShape` to composite `backColor` strictly inside the container mask while keeping the exterior transparent, so shaped vessels float directly over page backdrops or `<FluidBackground>` without a rectangular box.
+
+---
+
+# svelte-fluid — Container Shapes & Obstructions
+
+Canonical HTML: https://svelte-fluid.dev/docs/shapes · Index: https://svelte-fluid.dev/llms.txt · Skill: https://svelte-fluid.dev/SKILL.md
+
+`containerShape` is a physical wall: velocity is zeroed outside and dye is masked after advection. `obstructions` are interior solid obstacles the fluid flows around. Coordinates are normalized `x` left→right, `y` bottom→top; radii are normalized by canvas height.
+
+## Types
+
+- `ContainerShape`: `| { type: 'circle'; cx: number; cy: number; radius: number } | { type: 'frame'; cx: number; cy: number; halfW: number; halfH: number; innerCornerRadius?: number; outerHalfW?: number; outerHalfH?: number; outerCornerRadius?: number; } | { type: 'roundedRect'; cx: number; cy: number; halfW: number; halfH: number; cornerRadius: number; } | { type: 'annulus'; cx: number; cy: number; innerRadius: number; outerRadius: number; } | { type: 'svgPath'; d?: string; text?: string; font?: string; viewBox?: [number, number, number, number]; fillRule?: 'nonzero' | 'evenodd'; maskResolution?: number; }`
+
+### Obstruction
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `d` | `string` | SVG path data string (path mode). Takes precedence over `text`. |
+| `text` | `string` | Text to rasterize as the obstruction (text mode). |
+| `font` | `string` | CSS font string for text mode. Default `'bold 72px sans-serif'`. |
+| `viewBox` | `[number, number, number, number]` | viewBox for path mode. Default `[0, 0, 100, 100]`. |
+| `fillRule` | `'nonzero' \| 'evenodd'` | Fill rule for path mode. Default `'nonzero'`. |
+| `offset` | `{ x: number; y: number }` | UV-space translation applied after the base fit transform. Default `{ x: 0, y: 0 }`. |
+| `scale` | `number` | Multiplier on the base fit scale. Default 1. |
+| `fit` | `'contain' \| 'fill'` | How the `viewBox` maps onto the (non-square) canvas. Default `'contain'`. - `'contain'`: uniform-fit + center — shape-accurate, but letterboxes into the canvas's narrower axis, leaving open margins. Best for discrete obstacles placed via `offset`/`scale`. - `'fill'`: stretch each axis independently to fill the whole canvas at any aspect (no margins). Best for canvas-spanning geometry like a maze or a nozzle channel, where the fluid must be confined edge-to-edge and injection coordinates must line up regardless of the card's shape. Path mode only; text mode always centers. |
+
+### StickyMask
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `d` | `string` | SVG path data string. |
+| `text` | `string` | Text to rasterize as the mask. `d` takes precedence if both are supplied. |
+| `font` | `string` | CSS font string for text mode. Default `'bold 72px sans-serif'`. |
+| `viewBox` | `[number, number, number, number]` | viewBox for path mode. Default `[0, 0, 100, 100]`. |
+| `fillRule` | `'nonzero' \| 'evenodd'` | Fill rule for path mode. Default `'nonzero'`. |
+| `maskResolution` | `number` | Rasterization resolution (longest dimension). Default 512. |
+| `blur` | `number` | Blur radius in mask pixels. Softens edges for smoother physics. Default 0. |
+| `padding` | `number` | How much of the mask texture the text fills (text mode only). 0.9 = text fills 90% of the texture (default). Use smaller values when combining with a container shape (e.g. 0.5 to fit inside a circle with radius 0.45). Ignored in path mode. Default 0.9. |
+
+## Rules
+
+- `ContainerShape.svgPath` requires `d` or `text`; `StickyMask` and `Obstruction` also use SVG path `d` or `text`, never an image URL.
+- `fit` exists on `Obstruction`, NOT `ContainerShape` or `StickyMask`.
+- `viewBox` is a 4-number tuple `[x, y, width, height]`, not a string.
+- Pair `transparent` + `clipBackColor` with any `containerShape` to keep `backColor` inside the vessel while leaving the exterior transparent.
+- Pair `glass` with `containerShape` for Snell-law dome refraction (`circle`), bevel refraction (`svgPath` on WebGL2 SDF), or rim refraction (all other shapes).
+
+## Examples
+
+```svelte
+<script lang="ts">
+  import { Fluid } from 'svelte-fluid';
+</script>
+
+<Fluid containerShape={{ type: 'circle', cx: 0.5, cy: 0.5, radius: 0.45 }} glass />
+<Fluid containerShape={{ type: 'annulus', cx: 0.5, cy: 0.5, innerRadius: 0.15, outerRadius: 0.45 }} transparent clipBackColor />
+<Fluid containerShape={{ type: 'svgPath', text: 'FLUID', font: 'bold 120px sans-serif' }} />
+```
+
+---
+
+# svelte-fluid — API Reference, FlowConfig & Structured Types
+
+Canonical HTML: https://svelte-fluid.dev/docs/api · Index: https://svelte-fluid.dev/llms.txt · Skill: https://svelte-fluid.dev/SKILL.md
+
+## Strict TypeScript and JavaScript integrations
+
+Use `<script lang="ts">` with imported public types, or JSDoc in plain `<script>` under strict checkJs. Unannotated `let fluid;`, DOM refs and empty arrays become implicit any; object discriminants widen to string and viewBox arrays lose tuple length. Annotate at declaration, not by casting at the component call.
+
+```svelte
+<script lang="ts">
+  import { Fluid, type FluidHandle, type FlowConfig, type ContainerShape, type FluidConfig } from 'svelte-fluid';
+  let fluid = $state<{ handle: FluidHandle } | undefined>(undefined);
+  let panel = $state<HTMLDivElement | undefined>(undefined);
+  const panels: HTMLElement[] = [];
+  const obstructions: NonNullable<FluidConfig['obstructions']> = [];
+  const flow: FlowConfig = { mode: 'live' };
+  const shape: ContainerShape = { type: 'circle', cx: 0.5, cy: 0.5, radius: 0.4 };
+</script>
+
+<div bind:this={panel} style="height: 320px">
+  <Fluid bind:this={fluid} {flow} {obstructions} containerShape={shape} />
+</div>
+<button onclick={() => fluid?.handle.randomSplats(3)}>Add colour</button>
+```
+
+JavaScript equivalents (inside a plain `<script>`):
+
+```js
+/** @type {{ handle: import('svelte-fluid').FluidHandle } | undefined} */
+let fluid = $state(undefined);
+/** @type {HTMLDivElement | undefined} */
+let panel = $state(undefined);
+/** @type {HTMLElement[]} */
+const panels = [];
+/** @type {NonNullable<import('svelte-fluid').FluidConfig['obstructions']>} */
+const obstructions = [];
+/** @type {import('svelte-fluid').FlowConfig} */
+const flow = { mode: 'live' };
+/** @type {import('svelte-fluid').ContainerShape} */
+const shape = { type: 'svgPath', text: 'A', font: 'bold 96px sans-serif' };
+```
+
+Prefer built-in `lazy` / `autoPause` to custom visibility observers. If measuring DOM yourself, guard undefined refs and do browser-only work in onMount; return observer/listener cleanup. For reactive typed arrays use `$state<Obstruction[]>([])` or `$state<NonNullable<FluidConfig['obstructions']>>([])`. `Obstruction` and the other named public types used in the examples are exported from both `svelte-fluid` and `svelte-fluid/engine`.
+
+## Imperative API (FluidHandle via bind:this)
+
+`bind:this` binds the component exports object `{ handle: FluidHandle }`, NOT a FluidHandle itself and NOT a legacy Svelte class instance. All six fluid components export `handle`. Guard the component ref while unbound, before mount and during teardown. Calls before the inner engine exists silently no-op; use `onReady` for startup injections (fires again after lazy reconstruction).
+
+```svelte
+<script lang="ts">
+  import { Fluid, type FluidHandle } from 'svelte-fluid';
+  let fluid = $state<{ handle: FluidHandle } | undefined>(undefined);
+</script>
+
+<div style="height: 320px">
+  <Fluid bind:this={fluid} onReady={() => fluid?.handle.splat(0.5, 0.5, 100, 0, { r: 0.2, g: 0.5, b: 1 })} />
+</div>
+<button onclick={() => fluid?.handle.pause()}>Pause</button>
+<button onclick={() => fluid?.handle.resume()}>Resume</button>
+```
+
+FluidHandle methods: `splat(x: number, y: number, dx: number, dy: number, color: RGB): void`, `randomSplats(count: number): void`, `pause(): void`, `resume(): void`, readonly `isPaused: boolean`, `getPerformanceState(): PerformanceState`. No handle setter or `bind:handle`. `getPerformanceState()` is pull-based; `isPaused` is not a Svelte reactive store. dx/dy are raw velocity, not multiplied by splatForce.
+
+Input limits: non-finite `splat()` arguments are ignored (one-time warning); `randomSplats(n)` backlog caps at 64 (16 consumed per frame), non-finite/negative `n` ignored; `initialSplatCount*` clamp 0–64, `autoSplatCount` 0–16; non-finite top-level numeric config values are ignored (previous value kept).
+
+## Structured values (nested config types)
+
+Coordinates are normalized x left→right, y bottom→top; DOM y must be flipped once. `backColor`, `contrastColor`, `obstructionColor` use RGB 0–255; splats, flow dye, reveal colours and autoSplatColor use 0–1 linear/HDR. `autoSplatColor` receives an engine 10× multiplier. RGB is an object, not a CSS colour string or array.
+
+### RGB
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `r` **required** | `number` |  |
+| `g` **required** | `number` |  |
+| `b` **required** | `number` |  |
+
+### Vec2
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `x` **required** | `number` |  |
+| `y` **required** | `number` |  |
+
+### PresetSplat
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `x` **required** | `number` |  |
+| `y` **required** | `number` |  |
+| `dx` **required** | `number` |  |
+| `dy` **required** | `number` |  |
+| `color` **required** | `RGB` |  |
+
+### FlowConfig
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `walls` | `'free-slip' \| 'no-slip'` | Viscous wall stencil. Default free-slip; no-slip needs nonzero viscosity. |
+| `mode` | `FlowMode` |  |
+| `boundary` | `FlowBoundary` |  |
+| `sources` | `ReadonlyArray<FlowSource>` |  |
+| `outlets` | `ReadonlyArray<FlowOutlet>` |  |
+| `scalarFields` | `ReadonlyArray<FlowScalarField>` |  |
+| `forces` | `ReadonlyArray<FlowForce>` |  |
+| `prescribed` | `PrescribedFlowField` |  |
+| `visualization` | `FlowVisualization` |  |
+| `tracers` | `{ /** Injection segments in UV; particles are emitted uniformly along each segment. */ sources: ReadonlyArray<{ from: Vec2; to: Vec2; species: 0 \| 1 \| 2 }>; /** Ring capacity (particles). Default 262144. Presence/capacity rebuild tracer fields. */ capacity?: number; /** Emission rate, particles per second of simulation time, shared across sources. Default 2048. */ rate?: number; /** Splat Gaussian sigma in dye texels (minimum 0.25, maximum 4/3). Default 0.75. */ sigma?: number; }` | Passive streak visualization only, not concentration. Requires visualization.absorption. |
+
+### FlowBoundary
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `left` | `FlowBoundaryKind` |  |
+| `right` | `FlowBoundaryKind` |  |
+| `top` | `FlowBoundaryKind` |  |
+| `bottom` | `FlowBoundaryKind` |  |
+
+### FlowOutlet
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `edge` **required** | `'left' \| 'right' \| 'top' \| 'bottom'` |  |
+| `from` | `number` | Normalized interval along the outlet edge. Defaults to 0. |
+| `to` | `number` | Normalized interval along the outlet edge. Defaults to 1. |
+| `width` | `number` | Edge-zone width in UV units. Default 0.035. |
+| `clearDye` | `number` | Multiplier applied to dye in the outlet zone. Default 0. |
+| `clearVelocity` | `boolean` | Whether to damp velocity in the outlet zone. Default false. |
+| `velocity` | `'damp' \| 'relax'` | How `clearVelocity` treats velocity in the outlet zone. 'damp' (default): multiply by a fixed factor (legacy; removes flux). 'relax': relax the normal component toward its per-section fluid mean and damp the tangential component, preserving flux through the outlet. |
+| `relaxRate` | `number` | Relaxation rate for `velocity: 'relax'`, per second. Default 10. |
+| `clearScalars` | `boolean` | Whether to damp scalar fields in the outlet zone. Default true. |
+
+### FlowScalarField
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `name` **required** | `FlowScalarName` |  |
+| `diffusivity` | `number` | Dimensionless thermal diffusion, using the viscosity resolution convention. Omitted = off; explicit 0 preallocates the optional solve for allocation-free hot updates. |
+| `diffusionIterations` | `number` | Positive integer Jacobi iterations for conduction. Default 40. Check convergence for your grid/dt. |
+| `wall` | `'insulated' \| 'isothermal'` | Thermal wall condition, including closed canvas edges. Default insulated; open edges have zero diffusive flux. |
+| `radiativeCooling` | `number` | Net optically thin radiative heat loss at inlet temperature, per second. Default 0. |
+| `temperatureRatio` | `number` | Inlet/ambient absolute temperature ratio (at least 1.01 for float precision). Default 6. |
+| `dissipation` | `number` | Scalar dissipation. Defaults to `densityDissipation` semantics. |
+| `advection` | `FlowAdvection` | `low-dissipation` reduces explicit scalar dissipation; it is not MacCormack/BFECC advection. Default `standard`. |
+| `color` | `RGB` | Display color used by scalar visualization transfer functions. |
+| `range` | `[number, number]` | Input range mapped into visualization. Default `[0, 1]`. |
+
+### FlowGridField
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `width` **required** | `number` |  |
+| `height` **required** | `number` |  |
+| `data` **required** | `ArrayLike<number>` | Row-major values. Velocity grids use x/y pairs; scalar grids use one value per cell. |
+| `scale` | `number` | Decode scale for normalized texture uploads. Default 1. |
+| `version` | `number \| string` | Optional immutable-data revision. Increment or replace it when reusing the same `data` object with changed values so `setConfig()` knows to re-upload. |
+
+### FlowPulse
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `period` **required** | `number` | Solver seconds per pulse. Finite, > 0. |
+| `floor` | `number` | Gain between pulses, 0-1. Default 0. Peak gain is always 1. |
+| `sharpness` | `number` | Raised-cosine exponent; larger = narrower pulse. Finite, >= 1. Default 12. |
+
+### FlowDyeCycle
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `colors` **required** | `ReadonlyArray<RGB>` | At least two finite, non-negative colours. |
+| `period` **required** | `number` | Solver seconds per full cycle. Finite, > 0. |
+
+### FlowVisualization
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `emission` | `{ scalar: FlowScalarName; intensity: number; excitation: number }` | Linear-light salt emission from temperature; replaces dye display/field overlay and feeds bloom. Opt-in. |
+| `absorption` | `{ absorbance: [RGB, RGB, RGB]; backlight?: RGB }` | Beer–Lambert transmission: dye RGB becomes three species concentrations. `absorbance[s]` is species s's RGB optical depth per unit concentration. `backlight` is linear RGB radiance (default white). All values finite, nonnegative. Encodes linear transmission to sRGB once; ignores bloom, sunrays, shading, specular and tone mapping. Mutually exclusive with emission; reveal/distortion take precedence. Turning it on or off recompiles the display shader and reallocates concentration targets; coefficient values are hot-updatable. MacCormack also corrects concentration RGB. |
+| `colorBy` | `FlowVisualizationField` |  |
+| `scalar` | `FlowScalarName` |  |
+| `glowBy` | `'speed' \| 'scalar' \| 'none'` | Add a small display-only glow from either speed or the selected scalar. |
+| `transfer` | `FlowTransfer` | Color transfer function. `cfd` maps low→high as blue→cyan→green→yellow→red for velocity/pressure plots. |
+| `range` | `[number, number]` | Optional raw field range mapped to the selected transfer function before `scale` is applied. |
+| `scale` | `number` |  |
+
+### Obstruction
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `d` | `string` | SVG path data string (path mode). Takes precedence over `text`. |
+| `text` | `string` | Text to rasterize as the obstruction (text mode). |
+| `font` | `string` | CSS font string for text mode. Default `'bold 72px sans-serif'`. |
+| `viewBox` | `[number, number, number, number]` | viewBox for path mode. Default `[0, 0, 100, 100]`. |
+| `fillRule` | `'nonzero' \| 'evenodd'` | Fill rule for path mode. Default `'nonzero'`. |
+| `offset` | `{ x: number; y: number }` | UV-space translation applied after the base fit transform. Default `{ x: 0, y: 0 }`. |
+| `scale` | `number` | Multiplier on the base fit scale. Default 1. |
+| `fit` | `'contain' \| 'fill'` | How the `viewBox` maps onto the (non-square) canvas. Default `'contain'`. - `'contain'`: uniform-fit + center — shape-accurate, but letterboxes into the canvas's narrower axis, leaving open margins. Best for discrete obstacles placed via `offset`/`scale`. - `'fill'`: stretch each axis independently to fill the whole canvas at any aspect (no margins). Best for canvas-spanning geometry like a maze or a nozzle channel, where the fluid must be confined edge-to-edge and injection coordinates must line up regardless of the card's shape. Path mode only; text mode always centers. |
+
+### StickyMask
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `d` | `string` | SVG path data string. |
+| `text` | `string` | Text to rasterize as the mask. `d` takes precedence if both are supplied. |
+| `font` | `string` | CSS font string for text mode. Default `'bold 72px sans-serif'`. |
+| `viewBox` | `[number, number, number, number]` | viewBox for path mode. Default `[0, 0, 100, 100]`. |
+| `fillRule` | `'nonzero' \| 'evenodd'` | Fill rule for path mode. Default `'nonzero'`. |
+| `maskResolution` | `number` | Rasterization resolution (longest dimension). Default 512. |
+| `blur` | `number` | Blur radius in mask pixels. Softens edges for smoother physics. Default 0. |
+| `padding` | `number` | How much of the mask texture the text fills (text mode only). 0.9 = text fills 90% of the texture (default). Use smaller values when combining with a container shape (e.g. 0.5 to fit inside a circle with radius 0.45). Ignored in path mode. Default 0.9. |
+
+### FluidButtonFilter
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `blur` | `number` | Internal fluid Gaussian blur in px (e.g. 6 for frosted liquid glass). |
+| `saturate` | `number` | Fluid color saturation multiplier (e.g. 0.3 for washed-out secondary buttons). |
+| `brightness` | `number` | Fluid brightness multiplier (1 = neutral). |
+| `contrast` | `number` | Fluid contrast multiplier (1 = neutral). |
+| `opacity` | `number` | Fluid layer opacity 0–1. |
+| `backdropBlur` | `number` | CSS backdrop-filter blur in px behind the translucent glass shell. |
+| `hueRotate` | `number` | Hue rotation in degrees. |
+
+### InkBrush
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `size` | `number` | Brush radius in CSS px at full pressure. Default 23; clamped to 2–120. |
+| `water` | `number` | Water per dab relative to the default load. Default 1; clamped to 0.1–3. |
+| `pigment` | `number \| null` | Index into `pigments` for every stroke, or `null` (default) to pick up the next pigment after each pause. |
+
+### LiquidSegmentedOption
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `value` **required** | `string` | Value written to `bind:value` and passed to `onchange` when selected. Unique within the group. |
+| `label` **required** | `string` | Visible text of the segment, also its accessible name. |
+
+### MetaballRect
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `x` **required** | `number` |  |
+| `y` **required** | `number` |  |
+| `width` **required** | `number` |  |
+| `height` **required** | `number` |  |
+
+### MetaballLabelTransform
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `tx` **required** | `number` | Horizontal translation in CSS px (clamped). |
+| `ty` **required** | `number` | Vertical translation in CSS px (clamped, DOM y-down). |
+| `sx` **required** | `number` | Subtle horizontal squash/stretch scale factor near 1. |
+| `sy` **required** | `number` | Subtle vertical squash/stretch scale factor near 1. |
+
+### MetaballConfig
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `material` | `MetaballMaterial` | Physical capillary material preset. Default `'water'`. |
+| `look` | `MetaballLook` | Optical surface appearance. Default `'glass'`. |
+| `cursorMode` | `MetaballCursorMode` | Whether the pointer pulls a liquid tether (`'attract'`) or indents the rim (`'repel'`). Default `'attract'`. |
+| `shape` | `MetaballShape` | Rest droplet shape. Default `'pill'`. |
+| `tone` | `MetaballTone` | Page tone for rim speculars and contact shadow. Default `'light'`. |
+| `pinchOff` | `boolean` | Enable Plateau-Rayleigh neck pinch-off and recoil when pulling past breakup. Default `true`. |
+| `splatter` | `boolean` | Enable material-aware rim splatter when the cursor slashes across the button faster than `pinchSpeedThreshold` (requires `pinchOff: true`). Water and mercury shed fine micro-droplets; jelly wobbles elastically; honey resists atomization. Default `true`. |
+| `pinchSpeedThreshold` | `number` | Pointer speed boundary (CSS px/s) separating slow, deliberate meniscus draws (which grow a full pinched bead + neck satellites) from high-speed slashes (which skip big-bead pinch-off and shed rim splatter instead). Default `520`. |
+| `gravity` | `boolean \| number \| Vec2` | Gravitational acceleration on pinched-off droplets competing with cursor magnetic attraction. `false` / `0` disables gravity (default); `true` applies smooth downward gravity (~0.19g at 96 CSS PPI for legible arcing falls); a finite number scales downward gravity; `{ x, y }` supplies a custom DOM-coordinate acceleration vector in CSS px/s² (`y > 0` is down). |
+| `escapeBounds` | `boolean` | Render pinched-off droplets in a lightweight floating viewport canvas so they stay visible across component boundaries, `overflow: hidden` ancestors, and full-screen gravity arcs. Default `true`. |
+| `accent` | `RGB` | Optional RGB tint (0–1 linear) for `'gel'` body absorption and `'glass'`/`'fluid'` rim sheen. |
+| `rect` | `MetaballRect` | Button rest bounding box inside the bleed canvas (DOM CSS px). |
+| `radius` | `number` | Explicit corner radius in CSS px; omit to derive from `shape` and `rect`. |
+| `stiffness` | `number` | Frequency multiplier on the material's natural Rayleigh-Lamb stiffness (0.3–2.5). Default `1`. |
+| `damping` | `number` | Multiplier on viscous mode damping (0.25–3.0). Default `1`. |
+| `pull` | `number` | Multiplier on pointer attraction/repulsion strength (0–2.0). Default `1`. |
+| `bleed` | `number` | Canvas bleed margin around the button in CSS px. Default `56`. |
+| `focus` | `boolean` | Render a focus ring that follows the deforming SDF contour. Default `false`. |
+| `reducedMotion` | `boolean` | Settled still state: no capillary ripples, tether stretch, or label inertia. Default `false`. |
+
+### Discriminated shapes, sources and forces
+
+`ContextProbeAttributes` (from `gl-support`) is the parameter type of `isWebGLAvailable()`. Optional fields use `?`. Required discriminants and fields must match a single variant. `ContainerShape.svgPath` needs `d` or `text`; `StickyMask` and `Obstruction` also use path/text, not an image URL. `fit` exists on Obstruction, NOT ContainerShape or StickyMask. `viewBox` is a four-number tuple, not a string.
+
+- `ToneMapping`: `'neutral' | 'agx' | 'none'`
+
+- `PointerMode`: `'splat' | 'stir' | 'hybrid'`
+
+- `DissipationCurve`: `'linear' | 'easeOut' | 'exp' | 'step'`
+
+- `InitialSplatDistribution`: `'random' | 'stratified'`
+
+- `DyeAdvection`: `'semilagrangian' | 'maccormack'`
+
+- `RevealCoverFit`: `'cover' | 'contain' | 'tile'`
+
+- `LiquidTone`: `'light' | 'dark' | 'auto'`
+
+- `FluidButtonVariant`: `| 'glass' | 'primary' | 'secondary' | 'frosted' | 'paper' | 'obsidian' | 'prismatic' | 'milk' | 'neon' | 'subtle'`
+
+- `FluidButtonShape`: `'pill' | 'squircle' | 'rounded' | 'square' | 'circle'`
+
+- `FluidButtonSize`: `'xs' | 'sm' | 'md' | 'lg' | 'icon'`
+
+- `FluidButtonMotion`: `'hover' | 'ambient' | 'energetic' | 'still'`
+
+- `FluidButtonPalette`: `| 'auto' | 'amber' | 'copper' | 'ocean' | 'aurora' | 'sunset' | 'monochrome' | 'prismatic'`
+
+- `MetaballMaterial`: `'mercury' | 'water' | 'jelly' | 'honey'`
+
+- `MetaballLook`: `'glass' | 'mercury' | 'gel' | 'fluid'`
+
+- `MetaballCursorMode`: `'attract' | 'repel'`
+
+- `MetaballShape`: `'pill' | 'circle' | 'squircle' | 'rounded'`
+
+- `MetaballTone`: `'light' | 'dark'`
+
+- `MetaballButtonSize`: `'sm' | 'md' | 'lg'`
+
+- `FlowMode`: `'live' | 'prescribed' | 'hybrid'`
+
+- `FlowBoundaryKind`: `'wall' | 'open'`
+
+- `FlowSourceKind`: `'point' | 'line' | 'rect'`
+
+- `FlowProfile`: `'uniform' | 'parabolic'`
+
+- `FlowScalarName`: `'temperature' | 'ink' | string`
+
+- `FlowAdvection`: `'standard' | 'low-dissipation'`
+
+- `FlowVisualizationField`: `'dye' | 'speed' | 'pressure' | 'temperature' | 'scalar'`
+
+- `FlowTransfer`: `'fire' | 'water' | 'ink' | 'viridis' | 'cfd'`
+
+- `ContainerShape`: `| { type: 'circle'; cx: number; cy: number; radius: number } | { type: 'frame'; cx: number; cy: number; halfW: number; halfH: number; innerCornerRadius?: number; outerHalfW?: number; outerHalfH?: number; outerCornerRadius?: number; } | { type: 'roundedRect'; cx: number; cy: number; halfW: number; halfH: number; cornerRadius: number; } | { type: 'annulus'; cx: number; cy: number; innerRadius: number; outerRadius: number; } | { type: 'svgPath'; d?: string; text?: string; font?: string; viewBox?: [number, number, number, number]; fillRule?: 'nonzero' | 'evenodd'; maskResolution?: number; }`
+
+- `FlowSource`: `| (FlowSourceBase & { kind: 'point'; x: number; y: number }) | (FlowSourceBase & { kind: 'line'; from: Vec2; to: Vec2; thickness?: number; }) | (FlowSourceBase & { kind: 'rect'; x: number; y: number; width: number; height: number; })`
+
+- `FlowForce`: `| { kind: 'disturbance'; acceleration: number; region?: { x: number; y: number; width: number; height: number }; correlationTime: number; scale: number; seed?: number; } | { kind: 'gravity'; vector: Vec2 } | { kind: 'pressureGradient'; vector: Vec2 } | { kind: 'buoyancy'; scalar: FlowScalarName; direction?: Vec2; strength: number; ambient?: number; }`
+
+- `PrescribedFlowField`: `{ kind: 'grid'; velocity?: FlowGridField; scalars?: Partial<Record<FlowScalarName, FlowGridField>>; }`
+
+- `PresetBaseProps`: `Pick< FluidProps, | 'width' | 'height' | 'maxPixelRatio' | 'maxFps' | 'class' | 'style' | 'seed' | 'lazy' | 'splatOnHover' | 'aria-label' | 'backColor' | 'transparent' >`
+
+- `InteractivePresetProps`: `PresetBaseProps & Pick<FluidProps, 'pointerInput'>`
+
+FlowSourceBase fields (shared by point/line/rect):
+
+| Prop | Type | Meaning / defaults |
+| --- | --- | --- |
+| `inflow` | `boolean` | Relax supplied dye/scalars toward a fixed composition; velocity stays additive. Default false. |
+| `velocity` | `Vec2` | Raw velocity injected every frame, in the same units as `PresetSplat.dx`. |
+| `dye` | `RGB` | RGB dye injected every frame. Components use the same 0-1/HDR range as `PresetSplat.color`. |
+| `pulse` | `FlowPulse` | Scales `velocity` by gain(t) = floor + (1 - floor) * max(0, cos(2 * pi * t / period)) ^ sharpness. Dye and scalars stay constant. |
+| `dyeCycle` | `FlowDyeCycle` | Overrides `dye` when set. |
+| `scalars` | `Partial<Record<FlowScalarName, number>>` | Named scalar values injected every frame, e.g. `{ temperature: 1 }` or `{ ink: 0.8 }`. |
+| `rate` | `number` | Source strength in "full-strength frames per second". Default 60 means the configured velocity/dye/scalar values are applied once per 60 Hz frame. |
+| `radius` | `number` | Gaussian splat radius in the same public units as `splatRadius`. Defaults to the component's `splatRadius`. |
+| `profile` | `FlowProfile` | Optional profile across line/rect sources. Default `uniform`. |
+
+### Opt-in flux-preserving outlets
+
+`FlowOutlet.velocity` is damp (default) or relax, effective only with clearVelocity true. Default damp is the legacy fixed-factor drain and removes flux: Preset defaults are unchanged. Relax moves normal velocity toward its mask-weighted fluid-section mean (columns for left/right, rows for top/bottom), tangential velocity toward zero; only fluid cells inside the outlet interval contribute, solids remain untouched. Weight exp(-dt * relaxRate * gate²), same smoothstep edge gate. relaxRate is finite and positive, per simulation second, default 10; invalid modes/rates throw RangeError before GPU changes. Dye/scalar clearing is unchanged. This preserves outlet-pass flux, not whole-solver conservation through obstructions. Turning relax on or off allocates or frees reduction targets; rate, extent and edge changes are hot updates with no allocation. Prescribed-only velocity ignores outlets.
+
+### Opt-in flow disturbance
+
+`FlowForce.kind: disturbance` is calibrated rig noise, not turbulence synthesis. `acceleration` is a finite nonnegative peak forcing coefficient in velocity units per second (texels/s², same as pressureGradient.vector), not a promised velocity RMS or strict noise-sample bound. `correlationTime` is positive finite seconds of accumulated simulation time, never wall time; `scale` is positive finite canvas-height units. Optional `region: { x, y, width, height }` is a positive UV rectangle inside [0, 1], default whole domain, with a separable cos² taper to zero at every edge. Optional integer seed 0–65535 defaults to 704. Invalid values throw RangeError before GPU changes.
+
+To calibrate, measure inlet velocity RMS/U at a probe just downstream of the region and subtract the zero-noise baseline variance in quadrature. Roughly 1% U is a starting point, not a default. The same seed and dt sequence reproduce the same field on a given GPU and driver. Changing acceleration, correlationTime or scale is a hot update with no allocation; zero acceleration skips the pass. Omitting the force leaves existing scenes unchanged.
+
+### Opt-in passive flow tracers
+
+`flow.tracers: { sources, capacity?, rate?, sigma? }` requires `flow.visualization.absorption`: visualization only, not concentration. Sources are 1–3 nondegenerate UV segments `{ from: Vec2, to: Vec2, species: 0 | 1 | 2 }`, bottom-up coordinates finite in [0, 1]; species selects the corresponding absorbance. Capacity defaults 262144 particles, integer multiple of 512 in 512–1048576. Rate defaults 2048 particles per simulation second shared across sources; finite and positive. Sigma defaults 0.75 dye texels, finite in 0.25–4/3. Invalid input throws RangeError before GPU changes.
+
+Turning tracers on or off, or changing capacity, allocates or frees the tracer fields; rate, sigma and sources are hot updates with no allocation or program link. Fractional emission survives rate changes. Resize preserves particle UVs and replaces only the optical-depth target; context restore deterministically reseeds. Tracers add optical depth before absorption/glass; velocity and grid dye remain unchanged. When the ring is full, the oldest particles are recycled; wall sticking and sampling gaps remain. WebGL2 RGBA32F state and tested RGBA16F additive blending are required; capability failure disables tracers with a one-time warning and retains grid-dye absorption. Omission leaves defaults unchanged.
+
+### Opt-in thermal salt emission
+
+`inflow: true` relaxes supplied dye/scalars toward target with 1-exp(-rate*dt*footprint); unsupplied scalar channels survive, velocity stays additive, dye alpha stays deposited thickness. Velocity is simulation texels/second; source rate is per second. Omitted options retain legacy paths.
+
+`FlowScalarField.diffusivity` uses the viscosity resolution convention: diffusivity/viscosity = 1/Pr. Omitted = off; explicit diffusivity 0 preallocates the optional solve for allocation-free hot updates. Implicit conduction uses `diffusionIterations` (positive integer, default 40). Check iteration doubling, timestep and grid convergence. `wall` defaults insulated (zero heat flux); isothermal removes heat at ambient-zero walls. Open canvas edges have zero diffusive flux. Thermal advection excludes solid donors and traces; opt-in advectionScheme maccormack adds a donor-limited second-order thermal correction. Ordinary dye/nonthermal channels retain legacy transport; emission-enabled salt RGB shares thermal transport while thickness stays first-order. Thermal/salt storage uses full float with WebGL2 float render targets and float-linear filtering; otherwise half-float roundoff can dominate weak cooling.
+
+`temperatureRatio` is inlet/ambient absolute temperature (default 6, minimum 1.01 for float precision); theta=0 ambient, theta=1 inlet. `radiativeCooling` defaults 0; positive values declare net optically thin heat loss per second at inlet temperature, solved by a bounded implicit root solve. Coefficients must be finite and nonnegative; invalid new fields throw RangeError before GPU changes.
+
+`flow.walls: no-slip` enables eliminated-ghost viscous wall shear (requires viscosity > 0); default free-slip is unchanged. `visualization.emission: { scalar, intensity, excitation }` replaces dye display/field overlay with linear salt*intensity*exp(-excitation*(1/normalizedAbsoluteTemperature-1)); bloom reads emission, cold salt stays in dye. Linear bloom add, one tone map, one sRGB encode; use toneMapping agx for incandescent highlights. Reveal/distortion remain authoritative. Source, colour and coefficient changes allocate no textures or framebuffers and compile no shaders; turning emission on or off, or changing dimensions, owns the resources.
+
+Approximation limits: reduced thermal-emission model; RGB salts share one excitation law; constant-density solver omits thermal expansion/combustion chemistry; not calibrated CFD.
+
+### Opt-in Beer–Lambert transmitted dye
+
+`visualization.absorption: { absorbance: [RGB, RGB, RGB], backlight?: RGB }` interprets dye RGB as three species concentrations. absorbance[s] is species s optical depth per concentration in display RGB; backlight is linear radiance (default white { r: 1, g: 1, b: 1 }). Output = sRGB(backlight * exp(-sum(concentration * absorbance))), encoded exactly once. Overlap darkens subtractively; no fluorescence, bloom, sunrays, shading, specular or tone curve. Three bands approximate spectra, not measured dye spectra.
+
+Absorbance/backlight components must be finite and nonnegative; malformed vectors or simultaneous emission throw RangeError before GPU changes. Reveal/distortion retain precedence. Turning absorption on or off recompiles the display shader and reallocates concentration targets; coefficient and backlight changes are hot updates. MacCormack concentration RGB shares bounded boundary-aware transport and full-float capability policy; thickness stays first-order. No scalar/emission target is needed. For backlit geometry use opaque white backColor and CSS mix-blend-mode: multiply over a white/grey SVG backdrop. Ordinary dye/default presets remain unchanged.
+
+---
+
+# svelte-fluid — Presets (15 zero-config wrappers)
+
+Canonical HTML: https://svelte-fluid.dev/docs/presets · Index: https://svelte-fluid.dev/llms.txt · Skill: https://svelte-fluid.dev/SKILL.md
+
+Each preset pins a fixed `<Fluid>` config and accepts ONLY narrow common props: `width?: number`, `height?: number` (CSS pixels), `class?: string`, `style?: string`, `seed?: number`, `lazy?: boolean | 'once'`, `maxPixelRatio?: number | null`, `maxFps?: number | null`, `splatOnHover?: boolean`, `aria-label?: string`, `backColor?: RGB`, `transparent?: boolean`. Shaped vessels (`Toroidal`, `FrozenSwirl`, `CircularFluid`, `AnnularFluid`, `FrameFluid`, `SvgPathFluid`, `LavaLamp`, `Venturi`) automatically set `clipBackColor` when `transparent` is true. Flow scenes (`GasFlare`, `Venturi`, `TeslaValve`, `Karman`) also accept `pointerInput?: boolean`; `TeslaValve` adds `wallColor?: string` (default `'transparent'`); `FrameFluid` adds `innerCornerRadius?: number` and `outerCornerRadius?: number`.
+
+## Every preset config (forkable <Fluid> recipe)
+
+### FuzzyLiquid — Fuzzy Liquid
+
+Macro-still pastel clouds with crisp, fractal lace micro-ruffles (zero viscosity, high curl, MacCormack + AgX) that cool gently and lock.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		initialSplatCount={0}
+		initialSplatDensity={36}
+		initialSplatRadius={3.8}
+		initialSplatDistribution="stratified"
+		initialFill={null}
+		densityDissipation={0}
+		initialDensityDissipation={0.28}
+		initialDensityDissipationDuration={3.5}
+		initialDensityDissipationCurve="exp"
+		interactionDensityDissipation={null}
+		densityLockTarget={null}
+		dyeAdvection="maccormack"
+		velocityDissipation={0.62}
+		ambientDrift={0}
+		curl={30}
+		vorticityAdaptive={0.35}
+		pressure={0.8}
+		pressureIterations={24}
+		pointerInput
+		pointerMode="hybrid"
+		splatOnHover
+		splatRadius={0.09}
+		stirRadius={0.06}
+		splatForce={1600}
+		stirForce={1300}
+		shading
+		specular={0.14}
+		colorful
+		toneMapping="agx"
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomIntensity={0.45}
+		bloomThreshold={0.9}
+		bloomSoftKnee={0.7}
+		sunrays={false}
+		simResolution={128}
+		dyeResolution={512}
+		backColor={{ r: 6, g: 6, b: 10 }}
+		initialBackColor={{ r: 255, g: 255, b: 255 }}
+		initialBackColorDuration={2.2}
+	/>
+</div>
+```
+
+### LavaLamp — Lava Lamp
+
+Warm buoyant blobs rising in a glass vessel.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		containerShape={{
+			type: 'roundedRect',
+			cx: 0.5,
+			cy: 0.5,
+			halfW: 0.495,
+			halfH: 0.495,
+			cornerRadius: 0.08
+		}}
+		glass
+		glassRefraction={0.3}
+		glassReflectivity={0.08}
+		glassChromatic={0.1}
+		curl={5}
+		densityDissipation={0}
+		initialDensityDissipation={0.25}
+		initialDensityDissipationDuration={1}
+		velocityDissipation={0}
+		pressure={0.8}
+		splatRadius={0.22}
+		initialSplatRadius={0.75}
+		splatForce={1800}
+		shading
+		colorful={false}
+		bloom={false}
+		sunrays={false}
+		dyeResolution={384}
+		initialSplatCount={0}
+		backColor={{ r: 222, g: 218, b: 215 }}
+		presetSplats={[
+			{
+				x: 0.12,
+				y: 0.06,
+				dx: 8,
+				dy: 180,
+				color: { r: 1.7, g: 0.12, b: 0.08 }
+			},
+			{
+				x: 0.28,
+				y: 0.1,
+				dx: -5,
+				dy: 160,
+				color: { r: 1.8, g: 0.45, b: 0.08 }
+			},
+			{
+				x: 0.45,
+				y: 0.04,
+				dx: 12,
+				dy: 210,
+				color: { r: 1.7, g: 0.95, b: 0.18 }
+			},
+			{
+				x: 0.62,
+				y: 0.12,
+				dx: -8,
+				dy: 180,
+				color: { r: 1.8, g: 0.62, b: 0.12 }
+			},
+			{
+				x: 0.78,
+				y: 0.06,
+				dx: -15,
+				dy: 200,
+				color: { r: 1.7, g: 0.3, b: 0.22 }
+			},
+			{
+				x: 0.9,
+				y: 0.1,
+				dx: -10,
+				dy: 170,
+				color: { r: 1.6, g: 0.18, b: 0.4 }
+			},
+			{
+				x: 0.5,
+				y: 0.18,
+				dx: 4,
+				dy: 140,
+				color: { r: 1.7, g: 0.55, b: 0.05 }
+			},
+			{
+				x: 0.24,
+				y: 0.16,
+				dx: 10,
+				dy: 150,
+				color: { r: 1.5, g: 0.08, b: 0.18 }
+			}
+		]}
+	/>
+</div>
+```
+
+### Plasma — Plasma
+
+A visual fluid preset of full-spectrum jets churning at the center.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		curl={40}
+		densityDissipation={0.12}
+		initialDensityDissipation={0.6}
+		initialDensityDissipationDuration={2}
+		velocityDissipation={0.08}
+		pressure={0.8}
+		splatRadius={0.22}
+		initialSplatRadius={0.35}
+		splatForce={2400}
+		shading
+		colorful
+		colorUpdateSpeed={8}
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomThreshold={0.6}
+		bloomIntensity={1.5}
+		sunrays
+		sunraysWeight={0.5}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 4, g: 2, b: 12 }}
+		presetSplats={[
+			{
+				x: 0.5,
+				y: 0.95,
+				dx: 0,
+				dy: -600,
+				color: { r: 1.8, g: 0.05, b: 0.1 }
+			},
+			{
+				x: 0.83,
+				y: 0.83,
+				dx: -424,
+				dy: -424,
+				color: { r: 1.8, g: 0.7, b: 0.05 }
+			},
+			{
+				x: 0.95,
+				y: 0.5,
+				dx: -600,
+				dy: 0,
+				color: { r: 1.5, g: 1.5, b: 0.05 }
+			},
+			{
+				x: 0.83,
+				y: 0.17,
+				dx: -424,
+				dy: 424,
+				color: { r: 0.1, g: 1.8, b: 0.2 }
+			},
+			{
+				x: 0.5,
+				y: 0.05,
+				dx: 0,
+				dy: 600,
+				color: { r: 0.05, g: 1.5, b: 1.8 }
+			},
+			{
+				x: 0.17,
+				y: 0.17,
+				dx: 424,
+				dy: 424,
+				color: { r: 0.1, g: 0.15, b: 2.2 }
+			},
+			{
+				x: 0.05,
+				y: 0.5,
+				dx: 600,
+				dy: 0,
+				color: { r: 1, g: 0.05, b: 2 }
+			},
+			{
+				x: 0.17,
+				y: 0.83,
+				dx: 424,
+				dy: -424,
+				color: { r: 1.8, g: 0.05, b: 1.2 }
+			}
+		]}
+		autoSplatRate={0.4}
+		autoSplatCount={4}
+		autoSplatEvenX={false}
+		autoSplatCenterY={0.5}
+	/>
+</div>
+```
+
+### InkInWater — Ink in Water
+
+Ink droplets sinking through dark water.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		curl={8}
+		densityDissipation={0.3}
+		velocityDissipation={0.15}
+		pressure={0.85}
+		splatRadius={0.12}
+		splatForce={1400}
+		shading
+		colorful={false}
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomIntensity={0.6}
+		bloomThreshold={0.4}
+		sunrays={false}
+		dyeResolution={512}
+		autoSplatRate={0.2}
+		autoSplatColor={{ r: 0.06, g: 0.07, b: 0.5 }}
+		autoSplatVelocityX={0}
+		autoSplatVelocityY={-180}
+		autoSplatCenterY={0.9}
+		initialSplatCount={0}
+		backColor={{ r: 6, g: 8, b: 20 }}
+		presetSplats={[
+			{
+				x: 0.3,
+				y: 0.9,
+				dx: 15,
+				dy: -180,
+				color: { r: 0.08, g: 0.06, b: 0.55 }
+			},
+			{
+				x: 0.5,
+				y: 0.94,
+				dx: -10,
+				dy: -220,
+				color: { r: 0.04, g: 0.1, b: 0.5 }
+			},
+			{
+				x: 0.7,
+				y: 0.88,
+				dx: 12,
+				dy: -200,
+				color: { r: 0.12, g: 0.05, b: 0.45 }
+			},
+			{
+				x: 0.42,
+				y: 0.85,
+				dx: -8,
+				dy: -160,
+				color: { r: 0.03, g: 0.08, b: 0.48 }
+			},
+			{
+				x: 0.6,
+				y: 0.92,
+				dx: 5,
+				dy: -190,
+				color: { r: 0.06, g: 0.04, b: 0.52 }
+			}
+		]}
+	/>
+</div>
+```
+
+### FrozenSwirl — Frozen Swirl
+
+A single icy whirlpool that spins out and freezes in place.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		containerShape={{ type: 'circle', cx: 0.5, cy: 0.5, radius: 0.49 }}
+		curl={65}
+		densityDissipation={0}
+		velocityDissipation={1.5}
+		dyeAdvection="maccormack"
+		pressure={0.92}
+		splatRadius={0.16}
+		initialSplatRadius={0.34}
+		splatForce={2400}
+		shading
+		colorful={false}
+		toneMapping="neutral"
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomThreshold={0.55}
+		bloomIntensity={0.9}
+		sunrays={false}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 4, g: 10, b: 28 }}
+		presetSplats={[
+			{
+				x: 0.5,
+				y: 0.78,
+				dx: -1250,
+				dy: -160,
+				color: { r: 0.06, g: 0.55, b: 2.4 }
+			},
+			{
+				x: 0.74,
+				y: 0.62,
+				dx: -320,
+				dy: 1180,
+				color: { r: 0.04, g: 1.75, b: 2.35 }
+			},
+			{
+				x: 0.72,
+				y: 0.34,
+				dx: 960,
+				dy: 820,
+				color: { r: 0.16, g: 0.28, b: 2.3 }
+			},
+			{
+				x: 0.5,
+				y: 0.22,
+				dx: 1250,
+				dy: 160,
+				color: { r: 0.04, g: 1.45, b: 2.15 }
+			},
+			{
+				x: 0.26,
+				y: 0.38,
+				dx: 320,
+				dy: -1180,
+				color: { r: 0.12, g: 2.1, b: 2.2 }
+			},
+			{
+				x: 0.28,
+				y: 0.66,
+				dx: -960,
+				dy: -820,
+				color: { r: 0.42, g: 1.15, b: 2.45 }
+			}
+		]}
+	/>
+</div>
+```
+
+### Aurora — Aurora
+
+Green and magenta ribbons, like northern lights.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		curl={40}
+		densityDissipation={0}
+		velocityDissipation={0.3}
+		pressure={0.85}
+		splatRadius={0.18}
+		initialSplatRadius={0.4}
+		splatForce={2200}
+		shading
+		colorful={false}
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomIntensity={1.5}
+		sunrays
+		sunraysWeight={1.4}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 2, g: 4, b: 18 }}
+		presetSplats={[
+			{
+				x: 0.15,
+				y: 0.55,
+				dx: 700,
+				dy: 80,
+				color: { r: 0.1, g: 1.6, b: 0.45 }
+			},
+			{
+				x: 0.45,
+				y: 0.6,
+				dx: 600,
+				dy: -60,
+				color: { r: 0.15, g: 1.4, b: 0.55 }
+			},
+			{
+				x: 0.78,
+				y: 0.5,
+				dx: -550,
+				dy: 90,
+				color: { r: 1.5, g: 0.25, b: 1.4 }
+			},
+			{
+				x: 0.3,
+				y: 0.45,
+				dx: 500,
+				dy: 30,
+				color: { r: 0.45, g: 0.9, b: 1.6 }
+			},
+			{
+				x: 0.65,
+				y: 0.62,
+				dx: -650,
+				dy: -40,
+				color: { r: 0.3, g: 1.5, b: 0.85 }
+			}
+		]}
+	/>
+</div>
+```
+
+### CircularFluid — Circular Fluid
+
+Fluid swirling inside a circular container.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		containerShape={{ type: 'circle', cx: 0.5, cy: 0.5, radius: 0.49 }}
+		curl={35}
+		densityDissipation={0.15}
+		initialDensityDissipation={0.5}
+		initialDensityDissipationDuration={2}
+		velocityDissipation={0.06}
+		pressure={0.8}
+		splatRadius={0.22}
+		initialSplatRadius={0.38}
+		splatForce={2200}
+		shading
+		colorful
+		colorUpdateSpeed={8}
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomThreshold={0.6}
+		bloomIntensity={1}
+		sunrays={false}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 4, g: 2, b: 12 }}
+		presetSplats={[
+			{
+				x: 0.5,
+				y: 0.85,
+				dx: 0,
+				dy: -500,
+				color: { r: 0.9, g: 0.03, b: 0.05 }
+			},
+			{
+				x: 0.64,
+				y: 0.75,
+				dx: -354,
+				dy: -354,
+				color: { r: 0.9, g: 0.35, b: 0.03 }
+			},
+			{
+				x: 0.69,
+				y: 0.5,
+				dx: -500,
+				dy: 0,
+				color: { r: 0.8, g: 0.8, b: 0.03 }
+			},
+			{
+				x: 0.64,
+				y: 0.25,
+				dx: -354,
+				dy: 354,
+				color: { r: 0.05, g: 0.9, b: 0.1 }
+			},
+			{
+				x: 0.5,
+				y: 0.15,
+				dx: 0,
+				dy: 500,
+				color: { r: 0.03, g: 0.75, b: 0.9 }
+			},
+			{
+				x: 0.36,
+				y: 0.25,
+				dx: 354,
+				dy: 354,
+				color: { r: 0.05, g: 0.08, b: 1.1 }
+			},
+			{
+				x: 0.31,
+				y: 0.5,
+				dx: 500,
+				dy: 0,
+				color: { r: 0.5, g: 0.03, b: 1 }
+			},
+			{
+				x: 0.36,
+				y: 0.75,
+				dx: 354,
+				dy: -354,
+				color: { r: 0.9, g: 0.03, b: 0.6 }
+			}
+		]}
+		autoSplatRate={1.2}
+		autoSplatCount={1}
+		autoSplatCenterY={0.5}
+		autoSplatBandHeight={0.8}
+		autoSplatSwirl={500}
+	/>
+</div>
+```
+
+### FrameFluid — Frame Fluid
+
+Fluid circulating around a rectangular cutout.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		containerShape={{
+			type: 'frame',
+			cx: 0.5,
+			cy: 0.5,
+			halfW: 0.25,
+			halfH: 0.25
+		}}
+		curl={30}
+		densityDissipation={0.08}
+		initialDensityDissipation={0.5}
+		initialDensityDissipationDuration={2}
+		velocityDissipation={0.06}
+		pressure={0.8}
+		splatRadius={0.24}
+		initialSplatRadius={0.42}
+		splatForce={2200}
+		shading
+		colorful
+		colorUpdateSpeed={8}
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomThreshold={0.6}
+		bloomIntensity={0.9}
+		sunrays={false}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 0, g: 0, b: 0 }}
+		presetSplats={[
+			{
+				x: 0.5,
+				y: 0.92,
+				dx: 400,
+				dy: 0,
+				color: { r: 0.9, g: 0.1, b: 0.1 }
+			},
+			{
+				x: 0.92,
+				y: 0.5,
+				dx: 0,
+				dy: -400,
+				color: { r: 0.1, g: 0.9, b: 0.1 }
+			},
+			{
+				x: 0.5,
+				y: 0.08,
+				dx: -400,
+				dy: 0,
+				color: { r: 0.1, g: 0.1, b: 0.9 }
+			},
+			{
+				x: 0.08,
+				y: 0.5,
+				dx: 0,
+				dy: 400,
+				color: { r: 0.9, g: 0.9, b: 0.1 }
+			},
+			{
+				x: 0.9,
+				y: 0.9,
+				dx: -300,
+				dy: -300,
+				color: { r: 0.9, g: 0.5, b: 0.1 }
+			},
+			{
+				x: 0.9,
+				y: 0.1,
+				dx: -300,
+				dy: 300,
+				color: { r: 0.1, g: 0.9, b: 0.5 }
+			},
+			{
+				x: 0.1,
+				y: 0.1,
+				dx: 300,
+				dy: 300,
+				color: { r: 0.5, g: 0.1, b: 0.9 }
+			},
+			{
+				x: 0.1,
+				y: 0.9,
+				dx: 300,
+				dy: -300,
+				color: { r: 0.9, g: 0.1, b: 0.9 }
+			}
+		]}
+		autoSplatRate={0.5}
+		autoSplatCount={6}
+		autoSplatCenterY={0.5}
+		autoSplatBandHeight={0.92}
+		autoSplatSwirl={300}
+	/>
+</div>
+```
+
+### AnnularFluid — Annular Fluid
+
+A ring-vortex orbiting between two concentric circles.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		containerShape={{
+			type: 'annulus',
+			cx: 0.5,
+			cy: 0.5,
+			innerRadius: 0.14,
+			outerRadius: 0.49
+		}}
+		curl={35}
+		densityDissipation={0.08}
+		initialDensityDissipation={0.5}
+		initialDensityDissipationDuration={2}
+		velocityDissipation={0.06}
+		pressure={0.8}
+		splatRadius={0.22}
+		initialSplatRadius={0.38}
+		splatForce={2200}
+		shading
+		colorful
+		colorUpdateSpeed={8}
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomThreshold={0.6}
+		bloomIntensity={1}
+		sunrays={false}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 4, g: 2, b: 12 }}
+		presetSplats={[
+			{
+				x: 0.5,
+				y: 0.8,
+				dx: 400,
+				dy: 0,
+				color: { r: 0.9, g: 0.1, b: 0.1 }
+			},
+			{
+				x: 0.61,
+				y: 0.71,
+				dx: 283,
+				dy: -283,
+				color: { r: 0.9, g: 0.5, b: 0.1 }
+			},
+			{
+				x: 0.67,
+				y: 0.5,
+				dx: 0,
+				dy: -400,
+				color: { r: 0.8, g: 0.8, b: 0.1 }
+			},
+			{
+				x: 0.61,
+				y: 0.29,
+				dx: -283,
+				dy: -283,
+				color: { r: 0.1, g: 0.9, b: 0.2 }
+			},
+			{
+				x: 0.5,
+				y: 0.2,
+				dx: -400,
+				dy: 0,
+				color: { r: 0.1, g: 0.7, b: 0.9 }
+			},
+			{
+				x: 0.39,
+				y: 0.29,
+				dx: -283,
+				dy: 283,
+				color: { r: 0.1, g: 0.1, b: 0.9 }
+			},
+			{
+				x: 0.33,
+				y: 0.5,
+				dx: 0,
+				dy: 400,
+				color: { r: 0.6, g: 0.1, b: 0.9 }
+			},
+			{
+				x: 0.39,
+				y: 0.71,
+				dx: 283,
+				dy: 283,
+				color: { r: 0.9, g: 0.1, b: 0.6 }
+			}
+		]}
+		autoSplatRate={0.5}
+		autoSplatCount={5}
+		autoSplatCenterY={0.5}
+		autoSplatBandHeight={0.8}
+		autoSplatSwirl={600}
+	/>
+</div>
+```
+
+### SvgPathFluid — SVG Path Fluid
+
+Fluid confined to an ampersand glyph (text container shape).
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		containerShape={{
+			type: 'svgPath',
+			text: '&',
+			font: 'bold 200px Georgia, serif',
+			fillRule: 'evenodd'
+		}}
+		curl={30}
+		densityDissipation={0.3}
+		velocityDissipation={0.1}
+		pressure={0.8}
+		splatRadius={0.2}
+		initialSplatRadius={0.3}
+		splatForce={2200}
+		shading
+		colorful
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomIntensity={0.9}
+		sunrays={false}
+		dyeResolution={512}
+		initialSplatCount={8}
+		backColor={{ r: 2, g: 2, b: 8 }}
+		autoSplatRate={0.8}
+		autoSplatCount={1}
+		autoSplatBandHeight={0.92}
+		autoSplatSwirl={400}
+	/>
+</div>
+```
+
+### Toroidal — Toroidal
+
+Full-spectrum flow circulating in a ring.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		containerShape={{
+			type: 'annulus',
+			cx: 0.5,
+			cy: 0.5,
+			innerRadius: 0.14,
+			outerRadius: 0.49
+		}}
+		curl={50}
+		densityDissipation={0.25}
+		initialDensityDissipation={0.6}
+		initialDensityDissipationDuration={2}
+		velocityDissipation={0.02}
+		pressure={0.8}
+		splatRadius={0.28}
+		initialSplatRadius={0.4}
+		splatForce={2400}
+		shading
+		colorful
+		colorUpdateSpeed={8}
+		bloom
+		bloomIterations={5}
+		bloomResolution={160}
+		bloomThreshold={0.5}
+		bloomIntensity={1.8}
+		sunrays
+		sunraysWeight={0.6}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 2, g: 2, b: 10 }}
+		presetSplats={[
+			{
+				x: 0.7423076923076923,
+				y: 0.5,
+				dx: 0,
+				dy: 300,
+				color: { r: 1.8, g: 0.05, b: 0.1 }
+			},
+			{
+				x: 0.6713115384615385,
+				y: 0.7227049999999999,
+				dx: -212.1,
+				dy: 212.1,
+				color: { r: 1.8, g: 0.7, b: 0.05 }
+			},
+			{
+				x: 0.5,
+				y: 0.815,
+				dx: -300,
+				dy: 0,
+				color: { r: 1.5, g: 1.5, b: 0.05 }
+			},
+			{
+				x: 0.32868846153846154,
+				y: 0.7227049999999999,
+				dx: -212.1,
+				dy: -212.1,
+				color: { r: 0.1, g: 1.8, b: 0.2 }
+			},
+			{
+				x: 0.25769230769230766,
+				y: 0.5,
+				dx: 0,
+				dy: -300,
+				color: { r: 0.05, g: 1.5, b: 1.8 }
+			},
+			{
+				x: 0.32868846153846154,
+				y: 0.277295,
+				dx: 212.1,
+				dy: -212.1,
+				color: { r: 0.1, g: 0.15, b: 2.2 }
+			},
+			{
+				x: 0.5,
+				y: 0.185,
+				dx: 300,
+				dy: 0,
+				color: { r: 1, g: 0.05, b: 2 }
+			},
+			{
+				x: 0.6713115384615385,
+				y: 0.277295,
+				dx: 212.1,
+				dy: 212.1,
+				color: { r: 1.8, g: 0.05, b: 1.2 }
+			}
+		]}
+	/>
+</div>
+```
+
+### GasFlare — Gas Flare
+
+A hot buoyant flame whose origin tracks your cursor.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		flow={{
+			mode: 'live',
+			walls: 'no-slip',
+			boundary: { left: 'open', right: 'open', top: 'open', bottom: 'open' },
+			sources: [
+				{
+					kind: 'line',
+					from: { x: 0.468, y: 0.16 },
+					to: { x: 0.532, y: 0.16 },
+					inflow: true,
+					velocity: { x: 6, y: 185 },
+					dye: { r: 1.2, g: 0.42, b: 0.06 },
+					scalars: { temperature: 2.2 },
+					rate: 60,
+					radius: 0.036,
+					profile: 'parabolic'
+				}
+			],
+			outlets: [
+				{
+					edge: 'top',
+					from: 0,
+					to: 1,
+					width: 0.09,
+					clearDye: 0.15,
+					clearScalars: true,
+					clearVelocity: true,
+					velocity: 'relax',
+					relaxRate: 12
+				},
+				{
+					edge: 'left',
+					from: 0,
+					to: 1,
+					width: 0.035,
+					clearDye: 0.35,
+					clearScalars: false,
+					clearVelocity: false
+				},
+				{
+					edge: 'right',
+					from: 0,
+					to: 1,
+					width: 0.035,
+					clearDye: 0.35,
+					clearScalars: false,
+					clearVelocity: false
+				}
+			],
+			scalarFields: [
+				{
+					name: 'temperature',
+					dissipation: 0.62,
+					advection: 'standard',
+					range: [0, 2.2],
+					diffusivity: 0.0014,
+					diffusionIterations: 2,
+					wall: 'isothermal',
+					radiativeCooling: 0.18
+				}
+			],
+			forces: [
+				{
+					kind: 'buoyancy',
+					scalar: 'temperature',
+					direction: { x: 0, y: 1 },
+					strength: 280,
+					ambient: 0.04
+				},
+				{
+					kind: 'disturbance',
+					acceleration: 95,
+					scale: 3.4,
+					correlationTime: 0.55,
+					seed: 701,
+					region: { x: 0.05, y: 0.05, width: 0.9, height: 0.9 }
+				},
+				{
+					kind: 'pressureGradient',
+					vector: { x: 10, y: 0 }
+				}
+			],
+			visualization: {
+				colorBy: 'temperature',
+				scalar: 'temperature',
+				glowBy: 'scalar',
+				transfer: 'fire',
+				range: [0, 1.85],
+				scale: 1.35
+			}
+		}}
+		openBoundary
+		curl={4}
+		vorticityAdaptive={0.8}
+		viscosity={0.004}
+		viscosityIterations={4}
+		densityDissipation={0.55}
+		initialDensityDissipation={0.65}
+		velocityDissipation={0.08}
+		pressure={0.88}
+		pressureIterations={20}
+		splatRadius={0.08}
+		splatForce={2000}
+		shading={false}
+		colorful={false}
+		toneMapping="agx"
+		bloom
+		bloomIterations={4}
+		bloomResolution={160}
+		bloomThreshold={0.42}
+		bloomIntensity={1.05}
+		sunrays={false}
+		sunraysWeight={0}
+		simResolution={128}
+		dyeResolution={384}
+		autoPerformance
+		autoPerformanceMinPressureIterations={14}
+		initialSplatCount={0}
+		backColor={{ r: 6, g: 6, b: 8 }}
+	/>
+</div>
+```
+
+### Venturi — Venturi
+
+Flow accelerating through a pinched throat.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		obstructions={[
+			{
+				d: 'M0 0 L100 0 L100 18 C75 18 62 44 50 44 C38 44 25 18 0 18 Z',
+				fit: 'fill'
+			},
+			{
+				d: 'M0 100 L100 100 L100 82 C75 82 62 56 50 56 C38 56 25 82 0 82 Z',
+				fit: 'fill'
+			}
+		]}
+		flow={{
+			mode: 'live',
+			boundary: { left: 'open', right: 'open', top: 'wall', bottom: 'wall' },
+			forces: [
+				{
+					kind: 'pressureGradient',
+					vector: { x: 42, y: 0 }
+				}
+			],
+			outlets: [
+				{
+					edge: 'right',
+					from: 0,
+					to: 1,
+					width: 0.05,
+					clearDye: 0.35,
+					clearScalars: true,
+					clearVelocity: true
+				}
+			],
+			visualization: {
+				colorBy: 'speed',
+				glowBy: 'none',
+				transfer: 'cfd',
+				range: [0, 170],
+				scale: 1.12
+			}
+		}}
+		openBoundary
+		curl={0}
+		densityDissipation={0.35}
+		velocityDissipation={0.09}
+		maxTimeStep={0.016666666666666666}
+		substeps={1}
+		viscosity={0.0128}
+		viscosityIterations={5}
+		wallFriction={0.16}
+		wallFrictionWidth={2}
+		pressure={0.9}
+		pressureIterations={26}
+		splatRadius={0.055}
+		splatForce={2200}
+		shading={false}
+		colorful={false}
+		bloom={false}
+		bloomThreshold={0.6}
+		bloomIntensity={0.5}
+		sunrays={false}
+		simResolution={160}
+		dyeResolution={512}
+		initialSplatCount={0}
+		backColor={{ r: 6, g: 10, b: 14 }}
+	/>
+</div>
+```
+
+### Karman — Kármán Vortex Street
+
+Flow past a cylinder, evoking a von Kármán vortex street.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+</script>
+
+<div style="width: 100%; height: 420px">
+	<Fluid
+		obstructions={[
+			{
+				d: 'M 44.5 50 A 5.5 5.5 0 1 0 55.5 50 A 5.5 5.5 0 1 0 44.5 50 Z',
+				viewBox: [0, 0, 100, 100],
+				offset: { x: -0.26, y: -0.015 },
+				fit: 'contain'
+			}
+		]}
+		obstructionColor={{ r: 86, g: 98, b: 122 }}
+		flow={{
+			mode: 'live',
+			walls: 'no-slip',
+			boundary: { left: 'open', right: 'open', top: 'open', bottom: 'open' },
+			forces: [
+				{
+					kind: 'pressureGradient',
+					vector: { x: 46, y: 0 }
+				}
+			],
+			sources: [
+				{
+					kind: 'point',
+					x: 0.06,
+					y: 0.39,
+					dye: { r: 0.92, g: 0.34, b: 0.12 },
+					rate: 32,
+					radius: 0.018,
+					inflow: true
+				},
+				{
+					kind: 'point',
+					x: 0.06,
+					y: 0.46,
+					dye: { r: 0.95, g: 0.72, b: 0.16 },
+					rate: 32,
+					radius: 0.018,
+					inflow: true
+				},
+				{
+					kind: 'point',
+					x: 0.06,
+					y: 0.54,
+					dye: { r: 0.12, g: 0.82, b: 0.68 },
+					rate: 32,
+					radius: 0.018,
+					inflow: true
+				},
+				{
+					kind: 'point',
+					x: 0.06,
+					y: 0.61,
+					dye: { r: 0.22, g: 0.48, b: 0.96 },
+					rate: 32,
+					radius: 0.018,
+					inflow: true
+				}
+			],
+			outlets: [
+				{
+					edge: 'right',
+					from: 0,
+					to: 1,
+					width: 0.075,
+					clearDye: 0.0064,
+					clearScalars: true,
+					clearVelocity: true,
+					velocity: 'relax',
+					relaxRate: 12
+				},
+				{
+					edge: 'top',
+					from: 0,
+					to: 1,
+					width: 0.045,
+					clearDye: 0.0144,
+					clearScalars: true,
+					clearVelocity: false
+				},
+				{
+					edge: 'bottom',
+					from: 0,
+					to: 1,
+					width: 0.045,
+					clearDye: 0.0144,
+					clearScalars: true,
+					clearVelocity: false
+				},
+				{
+					edge: 'left',
+					from: 0,
+					to: 1,
+					width: 0.02,
+					clearDye: 0.2025,
+					clearScalars: true,
+					clearVelocity: false
+				}
+			],
+			visualization: { colorBy: 'dye' }
+		}}
+		openBoundary
+		curl={2}
+		vorticityAdaptive={0.8}
+		densityDissipation={0.42}
+		velocityDissipation={0.05}
+		maxTimeStep={0.016666666666666666}
+		substeps={1}
+		viscosity={0.004}
+		viscosityIterations={4}
+		wallFriction={0.22}
+		wallFrictionWidth={2}
+		pressure={0.9}
+		pressureIterations={22}
+		splatRadius={0.07}
+		splatForce={2200}
+		shading={false}
+		colorful={false}
+		bloom={false}
+		sunrays={false}
+		simResolution={144}
+		dyeResolution={512}
+		autoPerformance
+		autoPerformanceMinPressureIterations={16}
+		initialSplatCount={0}
+		presetSplats={[
+			{
+				x: 0.04,
+				y: 0.2,
+				dx: 360,
+				dy: 0,
+				color: { r: 0.16, g: 0.14, b: 0.28 }
+			},
+			{
+				x: 0.04,
+				y: 0.36,
+				dx: 360,
+				dy: 0,
+				color: { r: 0.08, g: 0.24, b: 0.3 }
+			},
+			{
+				x: 0.04,
+				y: 0.5,
+				dx: 360,
+				dy: 0,
+				color: { r: 0.28, g: 0.22, b: 0.1 }
+			},
+			{
+				x: 0.04,
+				y: 0.64,
+				dx: 360,
+				dy: 0,
+				color: { r: 0.08, g: 0.28, b: 0.18 }
+			},
+			{
+				x: 0.04,
+				y: 0.8,
+				dx: 360,
+				dy: 0,
+				color: { r: 0.28, g: 0.12, b: 0.18 }
+			}
+		]}
+		backColor={{ r: 4, g: 6, b: 14 }}
+	/>
+</div>
+```
+
+### TeslaValve — Tesla Valve
+
+A pulsed hot jet through a Tesla-valve channel.
+
+```svelte
+<script>
+	import { Fluid } from 'svelte-fluid';
+
+	const containerShape = {
+		type: 'svgPath',
+		viewBox: [0, 0, 1220, 257],
+		fillRule: 'evenodd',
+		maskResolution: 2048,
+		d: 'M 0 92.2 L 0.5 173.8 L 77.86 173.8 A 75 75 0 0 0 90.88 172.66 L 202.54 152.97 A 64 64 0 0 1 235.02 155.67 L 462.48 236.22 A 45 45 0 1 0 490.93 150.85 A 12.27 12.27 0 1 1 498.68 127.58 L 805.48 236.22 A 45 45 0 1 0 833.93 150.85 A 12.27 12.27 0 1 1 841.68 127.58 L 1148.48 236.22 A 45 45 0 1 0 1176.93 150.85 A 12.27 12.27 0 1 1 1184.68 127.58 L 1220 140.08 L 1220 54.19 L 1013.18 127.42 A 12.27 12.27 0 1 1 1005.43 104.15 A 45 45 0 1 0 976.98 18.78 L 670.18 127.42 A 12.27 12.27 0 1 1 662.43 104.15 A 45 45 0 1 0 633.98 18.78 L 327.18 127.42 A 12.27 12.27 0 1 1 319.43 104.15 A 45 45 0 1 0 290.98 18.78 L 103.09 85.32 A 120 120 0 0 1 63.03 92.2 L 0.5 92.2 Z M 305.5 59.79 A 15.75 15.75 0 0 1 316.01 89.48 L 227.34 120.88 A 0.14 0.14 0 0 1 227.25 120.88 L 180.38 104.28 A 0.1 0.1 0 0 1 180.38 104.09 Z M 648.5 59.79 A 15.75 15.75 0 0 1 659.01 89.48 L 570.34 120.88 A 0.14 0.14 0 0 1 570.25 120.88 L 523.38 104.28 A 0.1 0.1 0 0 1 523.38 104.09 Z M 991.5 59.79 A 15.75 15.75 0 0 1 1002.01 89.48 L 913.34 120.88 A 0.14 0.14 0 0 1 913.25 120.88 L 866.38 104.28 A 0.1 0.1 0 0 1 866.38 104.09 Z M 487.51 165.52 A 15.75 15.75 0 0 1 477 195.21 L 351.88 150.91 A 0.1 0.1 0 0 1 351.88 150.72 L 398.75 134.12 A 0.14 0.14 0 0 1 398.84 134.12 Z M 830.51 165.52 A 15.75 15.75 0 0 1 820 195.21 L 694.88 150.91 A 0.1 0.1 0 0 1 694.88 150.72 L 741.75 134.12 A 0.14 0.14 0 0 1 741.84 134.12 Z M 1173.51 165.52 A 15.75 15.75 0 0 1 1163 195.21 L 1037.88 150.91 A 0.1 0.1 0 0 1 1037.88 150.72 L 1084.75 134.12 A 0.14 0.14 0 0 1 1084.84 134.12 Z'
+	};
+</script>
+
+<div style="width: 100%; height: 420px">
+	<div style="width: 100%; height: 100%; display: grid; place-items: center; container-type: size; background: transparent">
+		<div style="position: relative; width: min(100cqw, calc(100cqh * 3)); aspect-ratio: 3">
+			<svg viewBox={containerShape.viewBox.join(' ')} style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: rgb(0 0 0 / 0.24); filter: blur(clamp(3px, 1.8cqh, 10px)); transform: translateY(clamp(2px, 1.4cqh, 7px))" aria-hidden="true">
+				<path d={containerShape.d} fill-rule="evenodd" />
+			</svg>
+			<Fluid
+				{containerShape}
+				flow={{
+					mode: 'live',
+					walls: 'no-slip',
+					boundary: { left: 'open', right: 'open', top: 'wall', bottom: 'wall' },
+					forces: [
+						{
+							kind: 'pressureGradient',
+							vector: { x: 56, y: 0 }
+						}
+					],
+					sources: [
+						{
+							kind: 'line',
+							from: { x: 0.008, y: 0.389 },
+							to: { x: 0.008, y: 0.59 },
+							radius: 0.02,
+							profile: 'parabolic',
+							rate: 60,
+							inflow: true,
+							velocity: { x: 240, y: 0 },
+							dye: { r: 0.002, g: 2.4, b: 1.8 },
+							scalars: { temperature: 1 },
+							pulse: { period: 1.2, floor: 0.3333333333333333, sharpness: 12 },
+							dyeCycle: {
+								period: 6,
+								colors: [
+									{ r: 0.002, g: 2.4, b: 1.8 },
+									{ r: 1.8, g: 0.002, b: 2.4 },
+									{ r: 2.4, g: 1.2, b: 0.002 }
+								]
+							}
+						}
+					],
+					scalarFields: [
+						{
+							name: 'temperature',
+							dissipation: 0,
+							diffusivity: 0.0016,
+							diffusionIterations: 3,
+							wall: 'isothermal',
+							radiativeCooling: 0,
+							temperatureRatio: 6
+						}
+					],
+					visualization: {
+						emission: { scalar: 'temperature', intensity: 2, excitation: 14 }
+					},
+					outlets: [
+						{
+							edge: 'right',
+							from: 0.16,
+							to: 0.84,
+							width: 0.08,
+							clearDye: 1,
+							clearScalars: false,
+							clearVelocity: false
+						}
+					]
+				}}
+				simResolution={128}
+				dyeResolution={384}
+				substeps={1}
+				maxTimeStep={0.008333333333333333}
+				pressure={0.9}
+				pressureIterations={60}
+				viscosity={0.005}
+				viscosityIterations={20}
+				advectionScheme="maccormack"
+				curl={0}
+				velocityDissipation={0}
+				densityDissipation={0}
+				wallFriction={0}
+				splatRadius={0.085}
+				splatForce={2200}
+				initialSplatCount={0}
+				shading={false}
+				colorful={false}
+				sunrays={false}
+				glass
+				glassThickness={0.03}
+				glassRefraction={0.5}
+				glassReflectivity={0.04}
+				glassChromatic={0.15}
+				bloom
+				bloomResolution={256}
+				bloomIterations={6}
+				bloomIntensity={0.5}
+				bloomThreshold={1}
+				toneMapping="agx"
+				autoPerformance
+				autoPerformanceMinPressureIterations={24}
+				transparent
+				pointerInput
+				splatOnHover
+				backColor={{ r: 0, g: 0, b: 0 }}
+			/>
+		</div>
+	</div>
+</div>
+```
+
+---
+
+# Recipe: Splash cursor for Svelte 5
+
+Canonical HTML: https://svelte-fluid.dev/docs/recipes/splash-cursor · Index: https://svelte-fluid.dev/llms.txt
+
+A full-viewport, transparent, pointer-following fluid trail overlay for Svelte 5 and SvelteKit.
+
+## Install via shadcn-svelte registry
+
+```sh
+npx shadcn-svelte@latest add https://svelte-fluid.dev/r/splash-cursor.json
+```
+
+## Copy-paste Svelte 5 component
+
+```svelte
+<script lang="ts">
+  import { Fluid } from 'svelte-fluid';
+</script>
+
+<div class="splash-cursor" aria-hidden="true">
+  <Fluid
+    transparent
+    pointerTarget="window"
+    splatOnHover
+    bloom={false}
+    sunrays={false}
+    densityDissipation={2}
+    velocityDissipation={2}
+    pressure={0.1}
+    curl={3}
+    splatRadius={0.25}
+  />
+</div>
+
+<style>
+  .splash-cursor { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
+</style>
+```
+
+## Notes
+
+- `pointer-events: none` lets clicks pass through while `pointerTarget="window"` feeds pointer motion to the solver.
+- `bloom={false}` and `sunrays={false}` keep frame cost minimal; pass `maxPixelRatio={2}` to cap DPR on 3× displays.
+- Lower `z-index` (e.g. `0`) if modals or headers should sit above the trail.
+
+---
+
+# Recipe: Interactive Fluid Background with DOM Exclusions
+
+Canonical HTML: https://svelte-fluid.dev/docs/recipes/fluid-background · Index: https://svelte-fluid.dev/llms.txt
+
+Wrap page content in `<FluidBackground>` so fluid flows across open viewport space, routes around cards/nav bars, and keeps text legible.
+
+```svelte
+<script lang="ts">
+  import { FluidBackground } from 'svelte-fluid';
+</script>
+
+<FluidBackground
+  class="page-fluid"
+  exclude=".nav, .panel"
+  excludeRadius={12}
+  splatOnHover
+  minContrast={4.5}
+  contrastColor={{ r: 247, g: 248, b: 250 }}
+  backColor={{ r: 247, g: 248, b: 250 }}
+  maxPixelRatio={1.5}
+>
+  <nav class="nav">Navigation</nav>
+  <main class="content">
+    <h1>Interactive Fluid Background</h1>
+    <section class="panel">Excluded rectangular card</section>
+    <div data-fluid-exclude-path="M50 4 A46 46 0 1 0 50 96 A46 46 0 1 0 50 4 Z" data-fluid-exclude-viewbox="0 0 100 100">
+      Circular SVG cutout
+    </div>
+  </main>
+</FluidBackground>
+
+<style>
+  :global(.page-fluid) { min-height: 100vh; isolation: isolate; }
+  .nav, .panel { position: relative; z-index: 2; pointer-events: auto; }
+</style>
+```
+
+## Key rules
+
+- `exclude` queries ONLY descendants inside `<FluidBackground>`.
+- Keep open page backgrounds transparent; opaque full-page children hide the canvas.
+- Restore `pointer-events: auto` on interactive links, buttons, and forms.
+- Use `data-fluid-exclude-path` + `data-fluid-exclude-viewbox` for circles, rings, or arbitrary SVG cutouts (no `exclude` selector needed).
+
+---
+
+# Recipe: Liquid Glass & Metaball Buttons in Svelte 5
+
+Canonical HTML: https://svelte-fluid.dev/docs/recipes/liquid-glass-buttons · Index: https://svelte-fluid.dev/llms.txt
+
+Both `<FluidButton>` and `<MetaballButton>` render native `<button>` or `<a href>` elements on the shared WebGL2 host context and fall back cleanly to styled native controls when WebGL2 is unavailable or `prefers-reduced-motion` is set.
+
+```svelte
+<script lang="ts">
+  import { FluidButton, MetaballButton } from 'svelte-fluid';
+</script>
+
+<!-- Hero action with live Navier-Stokes core behind Snell-refracting glass -->
+<FluidButton variant="primary" motion="ambient" onclick={() => {}}>Get started</FluidButton>
+
+<!-- Dense toolbar icon button: glass optics with zero WebGL cost -->
+<FluidButton fluid={false} shape="circle" size="icon" aria-label="Play">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
+</FluidButton>
+
+<!-- Capillary metaball buttons (glass, mercury, gel, fluid) -->
+<MetaballButton look="glass" material="water" cursorMode="attract" pinchOff>Liquid Glass</MetaballButton>
+<MetaballButton look="mercury" material="mercury" cursorMode="attract" pinchOff>Chrome</MetaballButton>
+```
+
+## Key rules
+
+- Prefer `<FluidButton>` / `<MetaballButton>` over deprecated `<LiquidButton>`.
+- Set `fluid={false}` on repeated utility buttons so only hero actions allocate a Navier–Stokes simulation.
+- Raise `glassAlpha` (0.3–0.5) and `frostiness` (px) when text sits over bright/busy backdrops.
+- Supply `href` to render an accessible `<a>` link with identical optics.
+
+---
+
+# Recipe: Fluid Image Distortion & Wipe-to-Reveal
+
+Canonical HTML: https://svelte-fluid.dev/docs/recipes/image-distortion-reveal · Index: https://svelte-fluid.dev/llms.txt
+
+Use `<FluidDistortion>` to warp a served image with live fluid pressure, acceleration, or velocity fields, and `<FluidReveal>` to wipe away a solid or tiled cover over slotted content.
+
+```svelte
+<script lang="ts">
+  import { FluidDistortion, FluidReveal } from 'svelte-fluid';
+</script>
+
+<!-- Image distortion (explicit dimensions; posterAlt sets accessible name) -->
+<FluidDistortion
+  src="/hero.jpg"
+  posterAlt="Warped hero photograph"
+  width={640}
+  height={360}
+  distortionField="pressure"
+  distortionPower={0.4}
+  intensity={24}
+/>
+
+<!-- Fluid reveal with tiled cover image -->
+<FluidReveal
+  revealCoverImageUrl="/reveal-damask.svg"
+  revealCoverFit="tile"
+  revealSensitivity={1.5}
+  fadeSpeed={0.992}
+  autoAnimate
+>
+  <img src="/hero.jpg" alt="Artwork beneath cover" style="width: 100%; height: 100%; object-fit: cover" />
+</FluidReveal>
+```
+
+## Key rules
+
+- `FluidDistortion` has no `alt` prop — use `posterAlt`. `distortion` is a boolean engine flag; warp strength is `distortionPower`.
+- `distortionField`: `pressure` (default, bulges/sinks), `acceleration` (turns/speedups only), or `velocity` (advective slide).
+- Both components place the canvas ABOVE children; do not place interactive buttons inside `<FluidReveal>`.
+- `FluidReveal` hides its cover automatically under `prefers-reduced-motion: reduce`.

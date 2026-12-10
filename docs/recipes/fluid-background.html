@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" href="../../favicon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#0a0a0a" />
+
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+			rel="stylesheet"
+		/>
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="svelte-fluid" />
+		<meta property="og:image" content="https://svelte-fluid.dev/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta
+			property="og:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:image" content="https://svelte-fluid.dev/og.png" />
+		<meta
+			name="twitter:image:alt"
+			content="svelte-fluid showcase: text-masked fluid, refracting glass orb, Kármán vortex flow scene, and pressure-field image distortion"
+		/>
+		<link href="../../_app/immutable/entry/start.mEnxbk7e.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/9NdSNoPA.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CQcXs6Ru.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/g9kBWqyp.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CEyJ4v2W.js" rel="modulepreload">
+		<link href="../../_app/immutable/entry/app.Dw0evlVf.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Deh6TSIZ.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CHZSxb4J.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BMWn2iTz.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Dp07ucuS.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/Bua3rMp2.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/BDkks6oX.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/0.BhLgao5h.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CQxtHUOw.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/uqA01v9P.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/DYqNFeEo.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D0SdHEju.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/2.DLEKaMfZ.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/CXvBdJ2J.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D0JTnN8R.js" rel="modulepreload">
+		<link href="../../_app/immutable/nodes/10.ClUdq3nz.js" rel="modulepreload">
+		<link href="../../_app/immutable/chunks/D40dM2Ym.js" rel="modulepreload">
+		<!--12qhfyh--><link rel="canonical" href="https://svelte-fluid.dev/docs/recipes/fluid-background"/> <meta property="og:url" content="https://svelte-fluid.dev/docs/recipes/fluid-background"/><!----><!--yeooi6--><meta name="description" content="Wrap a Svelte 5 or SvelteKit page in a full-viewport WebGL fluid background with DOM exclusion zones, SVG cutouts, and WCAG contrast enforcement."/> <meta property="og:title" content="Interactive Fluid Background for Svelte 5 — svelte-fluid"/> <meta property="og:description" content="Wrap a Svelte 5 or SvelteKit page in a full-viewport WebGL fluid background with DOM exclusion zones, SVG cutouts, and WCAG contrast enforcement."/> <meta name="twitter:title" content="Interactive Fluid Background for Svelte 5 — svelte-fluid"/> <meta name="twitter:description" content="Wrap a Svelte 5 or SvelteKit page in a full-viewport WebGL fluid background with DOM exclusion zones, SVG cutouts, and WCAG contrast enforcement."/> <!--[0--><link rel="alternate" type="text/markdown" href="https://svelte-fluid.dev/docs/recipes/fluid-background.md"/><!--]--> <!--[-1--><!--]--> <!--[0--><!----><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"HowTo","name":"Add an interactive WebGL fluid background with DOM exclusions in Svelte 5","description":"Wrap page content in FluidBackground so fluid flows across open space while excluding nav bars, cards, and non-rectangular SVG shapes.","url":"https://svelte-fluid.dev/docs/recipes/fluid-background","step":[{"@type":"HowToStep","position":1,"name":"Wrap page content in FluidBackground","text":"Place your nav and main content inside \u003cFluidBackground exclude=\".nav, .panel\" splatOnHover>."},{"@type":"HowToStep","position":2,"name":"Restore pointer events on interactive children","text":"Add pointer-events: auto on links, buttons, nav bars, and interactive panels; keep open page backgrounds transparent."},{"@type":"HowToStep","position":3,"name":"Optional non-rectangular cutouts","text":"Add data-fluid-exclude-path and data-fluid-exclude-viewbox to any descendant to carve circular, ring, or arbitrary SVG obstacles."}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://svelte-fluid.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://svelte-fluid.dev/docs"},{"@type":"ListItem","position":3,"name":"Fluid background","item":"https://svelte-fluid.dev/docs/recipes/fluid-background"}]}]}</script><!----><!--]--><!----><title>Interactive Fluid Background for Svelte 5 — svelte-fluid</title>
+		<link href="../../_app/immutable/assets/0.CNH3VBf8.css" rel="stylesheet">
+		<link href="../../_app/immutable/assets/2.BEacBBlg.css" rel="stylesheet">
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents"><!--[--><!--[0--><!--[--><!--[0--><!--[--><div class="docs-shell svelte-1bpnej" style="--paper: #f7f8fa; --card: #ffffff; --surface: rgba(255, 255, 255, 0.72); --code-bg: rgba(17, 19, 24, 0.04); --ink: #111318; --ink-soft: rgba(17, 19, 24, 0.62); --ink-faint: rgba(17, 19, 24, 0.14); --hairline: rgba(17, 19, 24, 0.11); --rule: rgba(17, 19, 24, 0.18); --hover: rgba(17, 19, 24, 0.045); --accent: #175cd3"><button class="mobile-menu-btn svelte-1bpnej" aria-label="Toggle menu"><!--[-1-->☰<!--]--></button>  <aside class="sidebar svelte-1bpnej"><div class="sidebar-header svelte-1bpnej"><a href="../../" class="sidebar-brand svelte-1bpnej"><img src="../../favicon.svg" alt="" width="18" height="18" class="svelte-1bpnej"/> <span class="sidebar-logo svelte-1bpnej">svelte-fluid</span></a></div> <nav class="sidebar-nav svelte-1bpnej" aria-label="Documentation"><!--[--><a href="../../docs" class="nav-link svelte-1bpnej">Getting Started</a><a href="../../docs/components" class="nav-link svelte-1bpnej">Components</a><a href="../../docs/configuration" class="nav-link svelte-1bpnej">Configuration</a><a href="../../docs/shapes" class="nav-link svelte-1bpnej">Container Shapes</a><a href="../../docs/presets" class="nav-link svelte-1bpnej">Presets</a><a href="../../docs/api" class="nav-link svelte-1bpnej">API Reference</a><a href="../../docs/recipes/splash-cursor" class="nav-link svelte-1bpnej">Recipe: Splash cursor</a><a href="../../docs/recipes/fluid-background" class="nav-link svelte-1bpnej">Recipe: Fluid background</a><a href="../../docs/recipes/liquid-glass-buttons" class="nav-link svelte-1bpnej">Recipe: Liquid glass buttons</a><a href="../../docs/recipes/image-distortion-reveal" class="nav-link svelte-1bpnej">Recipe: Distortion &amp; reveal</a><a href="../../for-agents" class="nav-link svelte-1bpnej">For Agents</a><!--]--></nav> <div class="sidebar-footer svelte-1bpnej"><button type="button" class="sidebar-theme-toggle svelte-1bpnej" aria-label="Switch to dark theme" aria-pressed="false"><!--[-1--><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.1 10.1A5.6 5.6 0 0 1 5.9 2.9a5.6 5.6 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path></svg> <span>Dark mode</span><!--]--></button> <a href="../../playground" class="back-link svelte-1bpnej">Playground →</a> <a href="../../" class="back-link svelte-1bpnej">← Back to home</a> <a href="https://github.com/tommyyzhao/svelte-fluid" rel="noreferrer" target="_blank" class="back-link svelte-1bpnej">GitHub ↗</a></div></aside> <main class="docs-content svelte-1bpnej"><!--[--><!----> <h1>Interactive fluid background</h1> <p class="subtitle">Full-viewport WebGL fluid behind page content, with live DOM exclusion zones and automatic WCAG contrast clamping.</p> <h2 id="wrapper">Page wrapper with rectangular exclusions</h2> <p><code>&lt;FluidBackground></code> fixes its canvas at <code>z-index: 0</code> and renders slotted
+	children in a <code>pointer-events: none</code> layer above it so open space feeds pointer motion to
+	the solver. Keep open containers transparent and restore <code>pointer-events: auto</code> on controls.</p> <pre><code>&lt;script lang="ts">
+  import { FluidBackground } from 'svelte-fluid';
+&lt;/script>
+
+&lt;FluidBackground
+  class="page-fluid"
+  exclude=".nav, .panel"
+  excludeRadius={12}
+  splatOnHover
+  minContrast={4.5}
+  contrastColor={{ r: 247, g: 248, b: 250 }}
+  backColor={{ r: 247, g: 248, b: 250 }}
+  maxPixelRatio={1.5}
+>
+  &lt;nav class="nav">Navigation&lt;/nav>
+  &lt;main class="content">
+    &lt;h1>Interactive fluid background&lt;/h1>
+    &lt;section class="panel">Fluid flows around this card.&lt;/section>
+  &lt;/main>
+&lt;/FluidBackground>
+
+&lt;style>
+  :global(.page-fluid) { min-height: 100vh; isolation: isolate; }
+  .nav, .panel { position: relative; z-index: 2; pointer-events: auto; }
+&lt;/style></code></pre> <h2 id="cutouts">Non-rectangular SVG cutouts</h2> <p>To carve a circle, annulus, or custom SVG silhouette out of the background fluid without matching <code>exclude</code>, place <code>data-fluid-exclude-path</code> and <code>data-fluid-exclude-viewbox</code> on any descendant inside <code>&lt;FluidBackground></code>.</p> <pre><code>&lt;script lang="ts">
+  import { FluidBackground } from 'svelte-fluid';
+&lt;/script>
+
+&lt;FluidBackground splatOnHover>
+  &lt;div
+    data-fluid-exclude-path="M50 4 A46 46 0 1 0 50 96 A46 46 0 1 0 50 4 Z"
+    data-fluid-exclude-viewbox="0 0 100 100"
+    style="width: 220px; height: 220px; margin: 4rem auto"
+  >&lt;/div>
+&lt;/FluidBackground></code></pre> <h2 id="notes">Notes</h2> <ul><li><strong>Scope of <code>exclude</code>.</strong> The selector queries only descendants inside <code>&lt;FluidBackground></code>, not sibling elements or the whole document.</li> <li><strong>Contrast floor.</strong> Set <code>minContrast={4.5}</code> and <code>contrastColor</code> to prevent dye from washing out body text on light or dark themes.</li> <li><strong>DPR budget.</strong> A full-viewport fluid background rarely needs native 3× DPR; passing <code>maxPixelRatio={1.5}</code> cuts fragment fill work on high-DPI screens.</li> <li><strong>Reference.</strong> Full prop table in <a href="../../docs/components#fluidbackground">Components</a> and <a href="../../docs/configuration">Configuration</a>.</li></ul><!--]--><!----></main></div><!--]--><!--]--><!----><!--]--><!--]--> <!--[-1--><!--]--><!--]-->
+			
+			<script>
+				{
+					__sveltekit_q5b94t = {
+						base: new URL("../..", location).pathname.slice(0, -1)
+					};
+
+					const element = document.currentScript.parentElement;
+
+					Promise.all([
+						import("../../_app/immutable/entry/start.mEnxbk7e.js"),
+						import("../../_app/immutable/entry/app.Dw0evlVf.js")
+					]).then(([kit, app]) => {
+						kit.start(app, element, {
+							node_ids: [0, 2, 10],
+							data: [null,null,null],
+							form: null,
+							error: null
+						});
+					});
+				}
+			</script>
+		</div>
+	</body>
+</html>
