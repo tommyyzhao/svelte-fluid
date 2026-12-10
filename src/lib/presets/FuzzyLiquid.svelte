@@ -1,11 +1,11 @@
 <!--
   svelte-fluid — FuzzyLiquid preset
 
-  Visual intent: macro-still, micro-diffusive fuzzy liquid with dreamy AgX
-  highlight roll-off and soft bloom. Opens from a warm glowing procedural fill
-  with tiny calm micro-movements and velvety semi-Lagrangian diffusion (no big
-  curls or vortexes), slowly cools along an asymptotic tail over ~5.5s, then
-  locks at exact zero decay without darkening to black.
+  Visual intent: macro-still, dusty pastel watercolor clouds carved with crisp,
+  fractal lace micro-ruffles along every color boundary (zero viscosity + high
+  vorticity confinement `curl: 30`, `vorticityAdaptive: 0.35`, MacCormack
+  advection, AgX roll-off, and soft bloom). Cools gently over ~3.5s then locks
+  decay to exact zero without darkening to black on hover.
 
   The pinned configuration lives in `registry.ts` (FUZZY_LIQUID_CONFIG).
 -->

@@ -57,8 +57,9 @@
 <h2 id="fuzzyliquid">FuzzyLiquid</h2>
 
 <p>
-	Macro-still, micro-diffusive fuzzy liquid with dreamy AgX bloom and subtle local motion
-	(no big curls or vortexes) that cools slowly from a warm glow and locks at zero decay.
+	Macro-still pastel clouds with crisp, fractal lace micro-ruffles along color boundaries
+	(zero viscosity, high vorticity confinement <code>curl: 30</code>, MacCormack advection, and AgX roll-off)
+	that cool gently and lock at zero decay.
 </p>
 
 <p><strong>Container shape:</strong> none (full canvas).</p>

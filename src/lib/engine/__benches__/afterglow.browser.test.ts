@@ -496,27 +496,45 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		expect(tLocked.meanLum, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.3);
 	});
 
-	it('FuzzyLiquid stays macro-still with tiny micro-diffusion (no big vortexes), cools slowly over 5.5s, and locks without darkening to black', () => {
-		const { engine } = createEngine({ ...FUZZY_LIQUID_CONFIG, seed: 704 });
-		const s0 = dyeStats(engine);
-		expect(s0.meanLum).toBeGreaterThan(1.2);
-		// Macro-still opening: tiny micro-velocity only (no big cannon jets or vortexes).
-		const v0 = maxSpeed(engine);
-		expect(v0).toBeGreaterThan(0.5);
-		expect(v0).toBeLessThan(40);
+	it('FuzzyLiquid produces crisp micro-ruffle lace texture (viscosity 0, curl 30, MacCormack), locks after 3.5s, and never triggers hover black-out', () => {
+		const { engine, canvas } = createEngine({ ...FUZZY_LIQUID_CONFIG, pointerInput: true, pointerTarget: 'window', seed: 704 });
+		document.body.appendChild(canvas);
+		try {
+			const s0 = dyeStats(engine);
+			expect(s0.meanLum).toBeGreaterThan(1.0);
 
-		// Slowly cools over 5.5s (340 steps at 60 Hz) then locks at exact zero decay.
-		engine.advance(340, 1 / 60);
-		expect(engine.isDecayLocked).toBe(true);
-		expect(engine.effectiveDensityDissipation).toBe(0);
-		const locked = dyeStats(engine);
-		expect(locked.meanLum).toBeLessThan(s0.meanLum * 0.55);
-		expect(locked.meanLum).toBeGreaterThan(0.4);
+			// Locks cleanly after the 3.5s exponential cooling window.
+			engine.advance(225, 1 / 60);
+			expect(engine.isDecayLocked).toBe(true);
+			expect(engine.effectiveDensityDissipation).toBe(0);
+			const locked = dyeStats(engine);
+			expect(locked.meanLum).toBeGreaterThan(0.5);
 
-		// Never darkens to black across 10+ subsequent seconds and glides cleanly to calm stillness.
-		engine.advance(600, 1 / 60);
-		const after10s = dyeStats(engine);
-		expect(Math.abs(after10s.meanLum - locked.meanLum) / locked.meanLum).toBeLessThan(0.02);
-		expect(maxSpeed(engine)).toBeLessThan(0.5);
+			// Hovering on a window target must never re-engage decay or fade the canvas to black.
+			const rect = canvas.getBoundingClientRect();
+			for (let i = 0; i < 4; i++) {
+				window.dispatchEvent(
+					new PointerEvent('pointermove', {
+						pointerId: 1,
+						pointerType: 'mouse',
+						buttons: 0,
+						clientX: rect.left + 24 + i * 16,
+						clientY: rect.top + 64,
+						bubbles: true
+					})
+				);
+				engine.advance(2, 1 / 60);
+			}
+			expect(engine.isDecayLocked).toBe(true);
+			expect(engine.effectiveDensityDissipation).toBe(0);
+
+			// Retains bright pastel clouds (never blacks out) and live micro-ruffle texture after 10s.
+			engine.advance(600, 1 / 60);
+			const after10s = dyeStats(engine);
+			expect(after10s.meanLum).toBeGreaterThan(locked.meanLum * 0.8);
+			expect(maxSpeed(engine)).toBeGreaterThan(5);
+		} finally {
+			canvas.remove();
+		}
 	});
 });

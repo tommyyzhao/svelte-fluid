@@ -805,55 +805,37 @@ export const AFTERGLOW_CONFIG: PresetConfig = {
 };
 
 /**
- * Macro-still, micro-diffusive fuzzy liquid with dreamy AgX roll-off and soft
- * bloom. Opens from a warm, softly glowing procedural fill (`initialFill`) with
- * tiny divergence-free micro-drift (`swirl: 12`, `curl: 4`) and zero large
- * curls or vortexes, slowly cools along an asymptotic exponential tail over
- * ~5.5s via velvety semi-Lagrangian diffusion, then locks at exact zero decay
- * without darkening to black.
+ * Macro-still pastel clouds carved with crisp, fractal micro-ruffles and lace
+ * boundaries (zero viscosity + high vorticity confinement `curl: 30`,
+ * `vorticityAdaptive: 0.35` + MacCormack advection + AgX + soft bloom). Cools
+ * gently over ~3.5s then locks decay to exact zero without darkening to black.
  */
 export const FUZZY_LIQUID_CONFIG: PresetConfig = {
 	initialSplatCount: 0,
-	initialSplatDensity: null,
-	initialSplatRadius: null,
-	initialSplatDistribution: 'random',
-	initialFill: {
-		mode: 'palette',
-		hotColor: { r: 1.0, g: 0.99, b: 0.96 },
-		colors: [
-			{ r: 0.1, g: 0.16, b: 0.5 },
-			{ r: 0.14, g: 0.56, b: 0.84 },
-			{ r: 0.66, g: 0.24, b: 0.66 },
-			{ r: 0.94, g: 0.54, b: 0.28 },
-			{ r: 1.0, g: 0.92, b: 0.8 }
-		],
-		intensity: 3.4,
-		scale: 2.8,
-		contrast: 0.46,
-		swirl: 12
-	},
+	initialSplatDensity: 36,
+	initialSplatRadius: 3.8,
+	initialSplatDistribution: 'stratified',
+	initialFill: null,
 	densityDissipation: 0,
-	initialDensityDissipation: 0.95,
-	initialDensityDissipationDuration: 5.5,
+	initialDensityDissipation: 0.28,
+	initialDensityDissipationDuration: 3.5,
 	initialDensityDissipationCurve: 'exp',
 	interactionDensityDissipation: null,
 	densityLockTarget: null,
-	dyeAdvection: 'semilagrangian',
-	velocityDissipation: 0.42,
-	viscosity: 0.12,
-	viscosityIterations: 6,
+	dyeAdvection: 'maccormack',
+	velocityDissipation: 0.62,
 	ambientDrift: 0,
-	curl: 4,
-	vorticityAdaptive: 1,
+	curl: 30,
+	vorticityAdaptive: 0.35,
 	pressure: 0.8,
 	pressureIterations: 24,
 	pointerInput: true,
 	pointerMode: 'hybrid',
 	splatOnHover: true,
-	splatRadius: 0.28,
-	stirRadius: 0.22,
-	splatForce: 2200,
-	stirForce: 1800,
+	splatRadius: 0.34,
+	stirRadius: 0.24,
+	splatForce: 4200,
+	stirForce: 3200,
 	shading: true,
 	specular: 0.14,
 	colorful: true,
@@ -861,15 +843,15 @@ export const FUZZY_LIQUID_CONFIG: PresetConfig = {
 	bloom: true,
 	bloomIterations: 5,
 	bloomResolution: 160,
-	bloomIntensity: 0.48,
-	bloomThreshold: 0.85,
+	bloomIntensity: 0.45,
+	bloomThreshold: 0.9,
 	bloomSoftKnee: 0.7,
 	sunrays: false,
 	simResolution: 128,
 	dyeResolution: 512,
 	backColor: { r: 6, g: 6, b: 10 },
-	initialBackColor: { r: 255, g: 252, b: 245 },
-	initialBackColorDuration: 2.6
+	initialBackColor: { r: 255, g: 255, b: 255 },
+	initialBackColorDuration: 2.2
 };
 
 export const AFTERGLOW_MARBLING_CONFIG: PresetConfig = {
@@ -944,7 +926,7 @@ export const PRESETS: readonly PresetDefinition[] = [
 		id: 'FuzzyLiquid',
 		name: 'Fuzzy Liquid',
 		category: 'classic',
-		blurb: 'Macro-still, micro-diffusive fuzzy liquid with dreamy AgX bloom and tiny calm motion (no big curls or vortexes) that cools slowly and locks.',
+		blurb: 'Macro-still pastel clouds with crisp, fractal lace micro-ruffles (zero viscosity, high curl, MacCormack + AgX) that cool gently and lock.',
 		config: FUZZY_LIQUID_CONFIG
 	},
 	{ id: 'LavaLamp', name: 'Lava Lamp', category: 'classic', blurb: 'Warm buoyant blobs rising in a glass vessel.', config: LAVA_LAMP_CONFIG },
