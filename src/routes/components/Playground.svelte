@@ -504,8 +504,8 @@
 		Afterglow: {
 			mode: 'fluid',
 			curl: 30,
-			splatRadius: 0.32,
-			splatForce: 4200,
+			splatRadius: 0.08,
+			splatForce: 700,
 			densityDissipation: 0,
 			initialDensityDissipation: 1.95,
 			initialDensityDissipationDuration: 8.0,
@@ -542,8 +542,8 @@
 		FuzzyLiquid: {
 			mode: 'fluid',
 			curl: 30,
-			splatRadius: 0.34,
-			splatForce: 4200,
+			splatRadius: 0.08,
+			splatForce: 700,
 			densityDissipation: 0,
 			initialDensityDissipation: 0.28,
 			initialDensityDissipationDuration: 3.5,

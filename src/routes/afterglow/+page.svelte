@@ -209,8 +209,8 @@
 	let steadyDecay = $state(0);
 	let velocityDissipation = $state(LOOKS.splats.velocityDissipation);
 	let ambientDrift = $state(0);
-	let pointerRadius = $state(AFTERGLOW_CONFIG.splatRadius ?? 0.34);
-	let pointerForce = $state(AFTERGLOW_CONFIG.splatForce ?? 4200);
+	let pointerRadius = $state(AFTERGLOW_CONFIG.splatRadius ?? 0.08);
+	let pointerForce = $state(AFTERGLOW_CONFIG.splatForce ?? 700);
 	let curl = $state(LOOKS.splats.curl);
 	let shading = $state(LOOKS.splats.shading);
 	let dyeAdvection = $state<DyeAdvection>('maccormack');
@@ -375,9 +375,9 @@
 				{pointerMode}
 				splatOnHover={true}
 				splatRadius={pointerRadius}
-				stirRadius={pointerRadius * 0.72}
+				stirRadius={pointerRadius * 0.65}
 				splatForce={pointerForce}
-				stirForce={pointerForce * 0.75}
+				stirForce={pointerForce * 0.7}
 				{shading}
 				specular={shading ? 0.14 : 0}
 				toneMapping={look.toneMapping}
@@ -437,9 +437,9 @@
 						{pointerMode}
 						splatOnHover={true}
 						splatRadius={pointerRadius}
-						stirRadius={pointerRadius * 0.72}
+						stirRadius={pointerRadius * 0.65}
 						splatForce={pointerForce}
-						stirForce={pointerForce * 0.75}
+						stirForce={pointerForce * 0.7}
 						{shading}
 						specular={shading ? 0.14 : 0}
 						toneMapping={look.toneMapping}
@@ -657,12 +657,12 @@
 					</div>
 					<label class="row">
 						<span>pointerRadius</span>
-						<input type="range" min="0.06" max="0.6" step="0.01" bind:value={pointerRadius} />
+						<input type="range" min="0.02" max="0.4" step="0.01" bind:value={pointerRadius} />
 						<span class="val">{pointerRadius.toFixed(2)}</span>
 					</label>
 					<label class="row">
 						<span>pointerForce</span>
-						<input type="range" min="600" max="7000" step="100" bind:value={pointerForce} />
+						<input type="range" min="100" max="4000" step="50" bind:value={pointerForce} />
 						<span class="val">{pointerForce}</span>
 					</label>
 					<label class="row">
