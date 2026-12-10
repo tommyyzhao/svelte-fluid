@@ -46,15 +46,15 @@
 		style,
 		children,
 		// Background-optimized defaults (consumer can override).
-		// Splat force and radius are calibrated for the 64-grid full-viewport canvas so
-		// cursor wakes stay crisp (~55 px visible plume) and track actual cursor speed
-		// (~1x after multi-frame Gaussian overlap) instead of overshooting at 5-7x.
+		// Stick-in-water velocity coupling tracks actual cursor speed (~1.0x target
+		// before Helmholtz projection), while a tight brush keeps wakes crisp behind
+		// page content on the 64-grid full-viewport canvas.
 		simResolution = 64,
 		dyeResolution = 512,
 		pressureIterations = 10,
 		bloomIterations = 4,
-		splatRadius = 0.06,
-		splatForce = 1800,
+		splatRadius = 0.075,
+		splatForce = 2000,
 		velocityDissipation = 0.45,
 		autoSplatRate = 0,
 		initialSplatCount = 0,

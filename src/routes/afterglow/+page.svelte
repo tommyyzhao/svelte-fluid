@@ -209,8 +209,8 @@
 	let steadyDecay = $state(0);
 	let velocityDissipation = $state(LOOKS.splats.velocityDissipation);
 	let ambientDrift = $state(0);
-	let pointerRadius = $state(AFTERGLOW_CONFIG.splatRadius ?? 0.08);
-	let pointerForce = $state(AFTERGLOW_CONFIG.splatForce ?? 700);
+	let pointerRadius = $state(AFTERGLOW_CONFIG.splatRadius ?? 0.09);
+	let pointerForce = $state(AFTERGLOW_CONFIG.splatForce ?? 1600);
 	let curl = $state(LOOKS.splats.curl);
 	let shading = $state(LOOKS.splats.shading);
 	let dyeAdvection = $state<DyeAdvection>('maccormack');
@@ -375,9 +375,9 @@
 				{pointerMode}
 				splatOnHover={true}
 				splatRadius={pointerRadius}
-				stirRadius={pointerRadius * 0.65}
+				stirRadius={pointerRadius * 0.67}
 				splatForce={pointerForce}
-				stirForce={pointerForce * 0.7}
+				stirForce={pointerForce * 0.8}
 				{shading}
 				specular={shading ? 0.14 : 0}
 				toneMapping={look.toneMapping}
@@ -437,9 +437,9 @@
 						{pointerMode}
 						splatOnHover={true}
 						splatRadius={pointerRadius}
-						stirRadius={pointerRadius * 0.65}
+						stirRadius={pointerRadius * 0.67}
 						splatForce={pointerForce}
-						stirForce={pointerForce * 0.7}
+						stirForce={pointerForce * 0.8}
 						{shading}
 						specular={shading ? 0.14 : 0}
 						toneMapping={look.toneMapping}

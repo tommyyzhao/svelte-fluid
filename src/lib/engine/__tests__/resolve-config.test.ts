@@ -473,8 +473,8 @@ describe('DEFAULTS', () => {
 		expect(DEFAULTS.AUTO_PERFORMANCE_MIN_PRESSURE_ITERATIONS).toBe(8);
 		expect(DEFAULTS.AUTO_PERFORMANCE_MIN_SUBSTEPS).toBe(1);
 		expect(DEFAULTS.CURL).toBe(30);
-		expect(DEFAULTS.SPLAT_RADIUS).toBe(0.25);
-		expect(DEFAULTS.SPLAT_FORCE).toBe(6000);
+		expect(DEFAULTS.SPLAT_RADIUS).toBe(0.15);
+		expect(DEFAULTS.SPLAT_FORCE).toBe(2200);
 	});
 
 	it('has expected visual defaults', () => {

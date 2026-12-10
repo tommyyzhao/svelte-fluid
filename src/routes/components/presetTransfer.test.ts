@@ -9,7 +9,7 @@ describe('presetToEditorState', () => {
 		expect(s.containerType).toBe('roundedRect');
 		expect(s.glass).toBe(true);
 		expect(s.scalars.curl).toBe(5);
-		expect(s.scalars.splatRadius).toBe(0.75);
+		expect(s.scalars.splatRadius).toBe(0.22);
 		expect(s.backColor).toEqual({ r: 222, g: 218, b: 215 });
 		expect(s.unrepresented).toContain('presetSplats');
 	});

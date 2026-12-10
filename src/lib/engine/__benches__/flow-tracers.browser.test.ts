@@ -34,6 +34,8 @@ const config: FluidConfig = {
 	sunrays: false,
 	shading: false,
 	curl: 0,
+	// Pin the pre-tracer capture radius (DEFAULTS.SPLAT_RADIUS was 0.25 when the snapshot was frozen).
+	splatRadius: 0.25,
 	densityDissipation: 0,
 	velocityDissipation: 0,
 	flow: {

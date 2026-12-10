@@ -205,4 +205,189 @@ describe('Pointer Events input', () => {
 			done();
 		}
 	});
+
+	it('stick-in-water coupling bounds slow drags and scales velocity proportionally with swipe speed', () => {
+		const peakSpeed = (engine: FluidEngine) => {
+			const { data } = engine.readField('velocity');
+			let max = 0;
+			for (let i = 0; i < data.length; i += 4) {
+				const s = Math.hypot(data[i], data[i + 1]);
+				if (s > max) max = s;
+			}
+			return max;
+		};
+		const stepFrame = (engine: FluidEngine, dt: number) => {
+			const h = engine as unknown as {
+				withGl(fn: () => void): void;
+				simulateFrame(dt: number): void;
+			};
+			h.withGl(() => h.simulateFrame(dt));
+		};
+
+		// 128x128 canvas with simResolution=128 (1 px == 1 sim texel), curl=0, velocityDissipation=0
+		// so velocity reflects pure stick coupling + incompressible pressure projection.
+		const slowCtx = setup({ simResolution: 128, curl: 0, velocityDissipation: 0, splatForce: 2000, splatRadius: 0.15 });
+		const fastCtx = setup({ simResolution: 128, curl: 0, velocityDissipation: 0, splatForce: 2000, splatRadius: 0.15 });
+		try {
+			const dt = 1 / 60;
+			// Slow drag: 1 px/frame for 6 frames -> v_cursor = 60 texels/s.
+			slowCtx.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 50, clientY: 64, buttons: 1 }));
+			for (let i = 1; i <= 6; i++) {
+				slowCtx.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 50 + i, clientY: 64, buttons: 1 }));
+				stepFrame(slowCtx.engine, dt);
+			}
+			const slowPeak = peakSpeed(slowCtx.engine);
+
+			// Fast swipe: 6 px/frame for 6 frames -> v_cursor = 360 texels/s (6x faster).
+			fastCtx.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 30, clientY: 64, buttons: 1 }));
+			for (let i = 1; i <= 6; i++) {
+				fastCtx.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 30 + i * 6, clientY: 64, buttons: 1 }));
+				stepFrame(fastCtx.engine, dt);
+			}
+			const fastPeak = peakSpeed(fastCtx.engine);
+
+			// No multi-frame additive overshoot: peak fluid speed stays below v_cursor (~60 texels/s).
+			expect(slowPeak).toBeGreaterThan(15);
+			expect(slowPeak).toBeLessThan(65);
+			// Fast swipe moves proportionally faster than slow drag while still bounded by v_cursor (~360 texels/s).
+			expect(fastPeak).toBeGreaterThan(slowPeak * 3.5);
+			expect(fastPeak).toBeLessThan(370);
+		} finally {
+			slowCtx.done();
+			fastCtx.done();
+		}
+	});
+
+	it('stick-in-water coupling stays consistent across 60 Hz and 120 Hz frames while imperative stir stays additive', () => {
+		const peakSpeed = (engine: FluidEngine) => {
+			const { data } = engine.readField('velocity');
+			let max = 0;
+			for (let i = 0; i < data.length; i += 4) {
+				const s = Math.hypot(data[i], data[i + 1]);
+				if (s > max) max = s;
+			}
+			return max;
+		};
+		const stepFrame = (engine: FluidEngine, dt: number) => {
+			const h = engine as unknown as {
+				withGl(fn: () => void): void;
+				simulateFrame(dt: number): void;
+			};
+			h.withGl(() => h.simulateFrame(dt));
+		};
+
+		const hz60 = setup({ simResolution: 128, curl: 0, velocityDissipation: 0, splatForce: 2000, splatRadius: 0.15 });
+		const hz120 = setup({ simResolution: 128, curl: 0, velocityDissipation: 0, splatForce: 2000, splatRadius: 0.15 });
+		const imp = setup({ simResolution: 128, curl: 0, velocityDissipation: 0, splatRadius: 0.25 });
+		try {
+			// Same 240 texels/s motion over 4/60 s (16 px total): 4 steps @ 60 Hz vs 8 steps @ 120 Hz.
+			hz60.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 48, clientY: 64, buttons: 1 }));
+			for (let i = 1; i <= 4; i++) {
+				hz60.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 48 + i * 4, clientY: 64, buttons: 1 }));
+				stepFrame(hz60.engine, 1 / 60);
+			}
+			hz120.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 48, clientY: 64, buttons: 1 }));
+			for (let i = 1; i <= 8; i++) {
+				hz120.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 48 + i * 2, clientY: 64, buttons: 1 }));
+				stepFrame(hz120.engine, 1 / 120);
+			}
+			const p60 = peakSpeed(hz60.engine);
+			const p120 = peakSpeed(hz120.engine);
+			expect(p60).toBeGreaterThan(60);
+			expect(Math.abs(p120 - p60) / p60).toBeLessThan(0.2);
+
+			// Imperative stir() remains additive (uBlend = 0): two identical stirs double velocity.
+			imp.engine.stir(0.5, 0.5, 40, 0);
+			const after1 = peakSpeed(imp.engine);
+			imp.engine.stir(0.5, 0.5, 40, 0);
+			const after2 = peakSpeed(imp.engine);
+			expect(after1).toBeGreaterThan(38);
+			expect(after1).toBeLessThanOrEqual(40.1);
+			expect(after2).toBeCloseTo(after1 * 2, 1);
+		} finally {
+			hz60.done();
+			hz120.done();
+			imp.done();
+		}
+	});
+
+	it('handles portrait aspect, time-dilated maxTimeStep (wall dt), and splatForce=0 dye-only strokes', () => {
+		const peakSpeed = (engine: FluidEngine) => {
+			const { data } = engine.readField('velocity');
+			let max = 0;
+			for (let i = 0; i < data.length; i += 4) {
+				const s = Math.hypot(data[i], data[i + 1]);
+				if (s > max) max = s;
+			}
+			return max;
+		};
+
+		// Portrait 72x128 (9:16) canvas: horizontal and vertical equal-px drags give matching bounded speeds.
+		const pCanvas = document.createElement('canvas');
+		pCanvas.width = 72;
+		pCanvas.height = 128;
+		pCanvas.style.cssText = 'position:fixed;left:0;top:0;width:72px;height:128px';
+		document.body.appendChild(pCanvas);
+		const pEngine = new FluidEngine({
+			canvas: pCanvas,
+			config: { initialSplatCount: 0, simResolution: 72, curl: 0, velocityDissipation: 0, splatForce: 2000, splatRadius: 0.15 },
+			autoStart: false
+		});
+
+		// Time-dilated (maxTimeStep = 1/120, like TeslaValve) driven with wallDt = 1/60 vs 1/120.
+		const td60 = setup({ simResolution: 128, maxTimeStep: 1 / 120, curl: 0, velocityDissipation: 0, splatForce: 2000, splatRadius: 0.15 });
+		const td120 = setup({ simResolution: 128, maxTimeStep: 1 / 120, curl: 0, velocityDissipation: 0, splatForce: 2000, splatRadius: 0.15 });
+
+		// Zero force: paints dye with zero velocity injection.
+		const zeroCtx = setup({ simResolution: 128, curl: 0, velocityDissipation: 0, splatForce: 0, splatRadius: 0.15 });
+
+		try {
+			const stepFrame = (engine: FluidEngine, simDt: number, wallDt = simDt) => {
+				const h = engine as unknown as {
+					withGl(fn: () => void): void;
+					simulateFrame(dt: number, pointerDt?: number): void;
+				};
+				h.withGl(() => h.simulateFrame(simDt, wallDt));
+			};
+
+			// Portrait 2 px/frame vertical drag (120 texels/s).
+			pCanvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 36, clientY: 50, buttons: 1 }));
+			for (let i = 1; i <= 4; i++) {
+				pCanvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 36, clientY: 50 + i * 2, buttons: 1 }));
+				stepFrame(pEngine, 1 / 60);
+			}
+			const pPeak = peakSpeed(pEngine);
+			expect(pPeak).toBeGreaterThan(30);
+			expect(pPeak).toBeLessThan(125);
+
+			// Time-dilated TeslaValve-like config: same 240 px/s cursor speed at 60 Hz wallDt vs 120 Hz wallDt.
+			td60.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 48, clientY: 64, buttons: 1 }));
+			for (let i = 1; i <= 4; i++) {
+				td60.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 48 + i * 4, clientY: 64, buttons: 1 }));
+				stepFrame(td60.engine, 1 / 120, 1 / 60);
+			}
+			td120.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 48, clientY: 64, buttons: 1 }));
+			for (let i = 1; i <= 8; i++) {
+				td120.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 48 + i * 2, clientY: 64, buttons: 1 }));
+				stepFrame(td120.engine, 1 / 120, 1 / 120);
+			}
+			const t60 = peakSpeed(td60.engine);
+			const t120 = peakSpeed(td120.engine);
+			expect(t60).toBeGreaterThan(60);
+			expect(t60).toBeLessThan(250);
+			expect(Math.abs(t120 - t60) / t60).toBeLessThan(0.25);
+
+			// splatForce=0 paints dye without injecting velocity.
+			stroke(zeroCtx.canvas, { pointerType: 'mouse', pointerId: 1 }, [40, 50, 60, 70]);
+			stepFrame(zeroCtx.engine, 1 / 60);
+			expect(energy(zeroCtx.engine, 'velocity')).toBe(0);
+			expect(energy(zeroCtx.engine, 'dye')).toBeGreaterThan(0);
+		} finally {
+			pEngine.dispose();
+			pCanvas.remove();
+			td60.done();
+			td120.done();
+			zeroCtx.done();
+		}
+	});
 });

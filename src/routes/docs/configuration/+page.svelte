@@ -122,7 +122,7 @@
 			<td><code>stirForce</code></td>
 			<td><code>number | null</code></td>
 			<td><code>null</code></td>
-			<td>Optional impulse force override used when <code>pointerMode === 'stir'</code>. Falls back to <code>splatForce</code>.</td>
+			<td>Optional stick-in-water coupling force override used when stirring (<code>pointerMode === 'stir'</code> or hover in <code>'hybrid'</code>). Falls back to <code>splatForce</code>.</td>
 		</tr>
 		<tr>
 			<td><code>ambientDrift</code></td>
@@ -262,14 +262,14 @@
 		<tr>
 			<td><code>splatRadius</code></td>
 			<td><code>number</code></td>
-			<td><code>0.25</code></td>
+			<td><code>0.15</code></td>
 			<td>Splat radius in NDC units.</td>
 		</tr>
 		<tr>
 			<td><code>splatForce</code></td>
 			<td><code>number</code></td>
-			<td><code>6000</code></td>
-			<td>Multiplier for pointer splats.</td>
+			<td><code>2200</code></td>
+			<td>Stick-in-water pointer velocity coupling force (<code>2000</code> = 1.0× cursor speed target before pressure projection; tapers as <code>√(force/2000)</code> below 2000 and scales linearly above).</td>
 		</tr>
 		<tr>
 			<td><code>splatOnHover</code></td>

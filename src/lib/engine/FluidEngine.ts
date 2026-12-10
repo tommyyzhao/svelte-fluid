@@ -75,10 +75,13 @@ import {
 import { type DitheringTexture, createDitheringTexture } from './dithering.js';
 import {
 	type Pointer,
+	DEFAULT_POINTER_DT,
 	PointerSlots,
 	boundCoalesced,
 	clampToCanvas,
+	computePointerStickPlan,
 	createPointer,
+	pointerDeltaToSimTexels,
 	pressureScale,
 	recordPointerMove,
 	seedHoverPointer,
@@ -355,8 +358,8 @@ export const DEFAULTS: ResolvedConfig = {
 	AUTO_PERFORMANCE_MIN_SUBSTEPS: 1,
 	CURL: 30,
 	VORTICITY_ADAPTIVE: 0,
-	SPLAT_RADIUS: 0.25,
-	SPLAT_FORCE: 6000,
+	SPLAT_RADIUS: 0.15,
+	SPLAT_FORCE: 2200,
 	SHADING: true,
 	SPECULAR: 0,
 	REFRACTION: 0,
@@ -1245,6 +1248,8 @@ export class FluidEngine implements FluidHandle {
 	/** Random splats requested but not yet run; bounded by input-bounds.ts. */
 	private pendingRandomSplats = 0;
 	private lastUpdateTime = 0;
+	/** Unclamped wall-clock frame interval (s) for pointer speed estimation. */
+	private lastFrameDt = DEFAULT_POINTER_DT;
 	private engineStartTime = 0;
 	private simTime = 0;
 	private deterministicMode = false;
@@ -1630,7 +1635,16 @@ export class FluidEngine implements FluidHandle {
 		return this.activeBackColor;
 	}
 
-	private splatTo(target: DoubleFBO, x: number, y: number, color: RGB, radius: number, stickyAmplify = 0, dose = 0): void {
+	private splatTo(
+		target: DoubleFBO,
+		x: number,
+		y: number,
+		color: RGB,
+		radius: number,
+		stickyAmplify = 0,
+		dose = 0,
+		blend = 0
+	): void {
 		const gl = this.gl;
 		this.splatProgram.bind();
 		this.bindStickyMask();
@@ -1641,6 +1655,7 @@ export class FluidEngine implements FluidHandle {
 		gl.uniform2f(this.splatProgram.uniforms.point, x, y);
 		gl.uniform3f(this.splatProgram.uniforms.color, color.r, color.g, color.b);
 		gl.uniform1f(this.splatProgram.uniforms.uDose, dose);
+		gl.uniform1f(this.splatProgram.uniforms.uBlend, blend);
 		gl.uniform1f(this.splatProgram.uniforms.radius, correctRadius(radius, this.canvas.width / this.canvas.height));
 		this.blit(target.write);
 		target.swap();
@@ -2656,8 +2671,9 @@ export class FluidEngine implements FluidHandle {
 			this.applyInitialFill(this.config.INITIAL_FILL);
 		}
 		this.multipleSplats(this.initialRandomSplatCount(), true);
+		const openingRadius = this.config.INITIAL_SPLAT_RADIUS ?? undefined;
 		for (const s of this.openingPresetSplats) {
-			this.splat(s.x, s.y, s.dx, s.dy, s.color);
+			this.splatWithDose(s.x, s.y, s.dx, s.dy, s.color, S.DYE_SPLAT_DOSE, openingRadius);
 		}
 		this.lastUpdateTime = performance.now();
 		this.engineStartTime = this.lastUpdateTime;
@@ -5269,7 +5285,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			if (this.profiler) {
 				this.profiler.beginFrame();
 				try {
-					this.profileGroup('solver', () => this.simulateFrame(dt));
+					this.profileGroup('solver', () => this.simulateFrame(dt, this.lastFrameDt));
 					if (!this.config.PAUSED) this.renderDirty = true;
 					if (this.renderDirty && (this.config.PAUSED || presentDue)) {
 						this.renderProfiled(null);
@@ -5279,7 +5295,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 					this.profiler.endFrame();
 				}
 			} else {
-				this.simulateFrame(dt);
+				this.simulateFrame(dt, this.lastFrameDt);
 				if (!this.config.PAUSED) this.renderDirty = true;
 				if (this.renderDirty && (this.config.PAUSED || presentDue)) {
 					this.renderCore(null);
@@ -5290,9 +5306,9 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		this.trackSettle();
 	}
 
-	private simulateFrame(dt: number): void {
+	private simulateFrame(dt: number, pointerDt = dt): void {
 		this.updateColors(dt);
-		this.applyInputs();
+		this.applyInputs(pointerDt);
 		if (!this.config.PAUSED) {
 			this.accumulateAutoSplatTimer(dt);
 			const stepCount = this.simulationSubsteps(dt);
@@ -5319,6 +5335,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const frameMs = Math.max(0, now - this.lastUpdateTime);
 		this.recordPerformanceFrameTime(frameMs);
 		let dt = frameMs / 1000;
+		this.lastFrameDt = dt;
 		const effectiveSubsteps = this.config.AUTO_PERFORMANCE ? this.performanceSubsteps : this.config.SUBSTEPS;
 		dt = clampSimulationDeltaSeconds(dt, this.config.MAX_TIME_STEP, effectiveSubsteps);
 		this.lastUpdateTime = now;
@@ -5394,7 +5411,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		}
 	}
 
-	private applyInputs(): void {
+	private applyInputs(dt: number): void {
 		if (this.pendingRandomSplats > 0) {
 			const count = randomSplatsThisFrame(this.pendingRandomSplats);
 			this.pendingRandomSplats -= count;
@@ -5403,7 +5420,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		for (const p of this.pointers) {
 			if (p.moved) {
 				p.moved = false;
-				this.splatPointer(p);
+				this.splatPointer(p, dt);
 			}
 		}
 	}
@@ -7381,31 +7398,69 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		}
 	}
 
-	private splatPointer(pointer: Pointer): void {
+	private splatPointer(pointer: Pointer, dt: number): void {
 		const n = pointer.sampleCount;
-		if (n <= 0) return;
+		pointer.sampleCount = 0;
+		if (n <= 0 || this.disposed || this.contextLost || this.failed) return;
 		const s = pointer.samples;
-		if (this.config.POINTER_MODE === 'stir' || (this.config.POINTER_MODE === 'hybrid' && !pointer.pressed)) {
-			const force = (this.config.STIR_FORCE ?? this.config.SPLAT_FORCE) * pointer.pressureScale;
-			const radius = this.config.STIR_RADIUS ?? this.config.SPLAT_RADIUS;
-			for (let i = 0; i < n; i++) {
-				this.stir(s[4 * i], s[4 * i + 1], s[4 * i + 2] * force, s[4 * i + 3] * force, radius);
-			}
-			pointer.sampleCount = 0;
-			return;
-		}
-		const force = this.config.SPLAT_FORCE * pointer.pressureScale;
+		const stirOnly =
+			this.config.POINTER_MODE === 'stir' || (this.config.POINTER_MODE === 'hybrid' && !pointer.pressed);
+		const rawRadius = stirOnly ? (this.config.STIR_RADIUS ?? this.config.SPLAT_RADIUS) : this.config.SPLAT_RADIUS;
+		const normalizedRadius = rawRadius / 100.0;
+		if (!Number.isFinite(normalizedRadius) || normalizedRadius <= 0) return;
+
+		const force =
+			(stirOnly ? (this.config.STIR_FORCE ?? this.config.SPLAT_FORCE) : this.config.SPLAT_FORCE) *
+			pointer.pressureScale;
+		const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+		const simW = this.velocity.width;
+		const simH = this.velocity.height;
+		const plan = computePointerStickPlan(s, n, dt, aspect, simW, simH, rawRadius, force);
+		const injectVelocity = plan.blend > 0 && plan.targetSpeed > 0;
+		if (stirOnly && !injectVelocity) return;
+
+		this.wake();
+		this.cancelSettleProbe();
+		this.solverMayContainContent = true;
+
 		// Normalize per-sample dye and thickness dose by coalesced event count so high-polling-rate
 		// mice/trackpads don't over-deposit 2x-16x dye brightness and inflate visible splat width.
 		const color =
-			n > 1
+			!stirOnly && n > 1
 				? { r: pointer.color.r / n, g: pointer.color.g / n, b: pointer.color.b / n }
 				: pointer.color;
 		const dose = S.DYE_SPLAT_DOSE / n;
-		for (let i = 0; i < n; i++) {
-			this.splatWithDose(s[4 * i], s[4 * i + 1], s[4 * i + 2] * force, s[4 * i + 3] * force, color, dose);
-		}
-		pointer.sampleCount = 0;
+		const stickyAmp = this.config.STICKY ? this.config.STICKY_AMPLIFY : 0;
+		const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+		const velColor: RGB = { r: 0, g: 0, b: 0 };
+		const texelDelta = { x: 0, y: 0 };
+
+		this.withGl(() => {
+			for (let i = 0; i < n; i++) {
+				const x = s[4 * i];
+				const y = s[4 * i + 1];
+				if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+				if (injectVelocity) {
+					const dx = s[4 * i + 2];
+					const dy = s[4 * i + 3];
+					if (Number.isFinite(dx) && Number.isFinite(dy)) {
+						pointerDeltaToSimTexels(dx, dy, safeAspect, simW, simH, texelDelta);
+						const segLen = Math.hypot(texelDelta.x, texelDelta.y);
+						if (segLen > 0) {
+							const scale = plan.targetSpeed / segLen;
+							velColor.r = texelDelta.x * scale;
+							velColor.g = texelDelta.y * scale;
+							this.splatTo(this.velocity, x, y, velColor, normalizedRadius, 0, 0, plan.blend);
+						}
+					}
+				}
+				if (!stirOnly && Number.isFinite(color.r) && Number.isFinite(color.g) && Number.isFinite(color.b)) {
+					this.dyeMayContainContent = true;
+					this.splatTo(this.dye, x, y, color, normalizedRadius, stickyAmp, dose, 0);
+				}
+			}
+		});
+		this.invalidateRender();
 	}
 
 	/** Build a MaskContext for CPU-side mask sampling, or undefined if N/A. */

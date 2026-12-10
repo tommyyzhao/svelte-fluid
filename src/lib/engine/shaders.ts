@@ -1467,6 +1467,7 @@ export const splatShader: string = `
     uniform float aspectRatio;
     uniform vec3 color;
     uniform float uDose;
+    uniform float uBlend;
     uniform vec2 point;
     uniform float radius;
     uniform sampler2D uStickyMask;
@@ -1480,7 +1481,10 @@ export const splatShader: string = `
         weight *= 1.0 + stickyVal * uStickyAmplify;
         vec4 base = texture2D(uTarget, vUv);
         float thickness = uDose > 0.0 ? clamp(base.a + weight * uDose, 0.0, ${DYE_HEIGHT_CEILING}) : base.a;
-        gl_FragColor = vec4(clamp(base.rgb + weight * color, -1000.0, 1000.0), thickness);
+        vec3 rgb = uBlend > 0.0
+            ? mix(base.rgb, color, clamp(weight * uBlend, 0.0, 1.0))
+            : base.rgb + weight * color;
+        gl_FragColor = vec4(clamp(rgb, -1000.0, 1000.0), thickness);
     }
 `;
 

@@ -83,8 +83,8 @@
 
 	// Fluid / solver controls
 	let curl = $state(30);
-	let splatRadius = $state(0.25);
-	let splatForce = $state(6000);
+	let splatRadius = $state(0.15);
+	let splatForce = $state(2200);
 	let densityDissipation = $state(1.0);
 	let velocityDissipation = $state(0.2);
 	let pressure = $state(0.8);
@@ -283,8 +283,8 @@
 	// (engine defaults overridden by FluidReveal / FluidStick / FluidDistortion).
 	const ENGINE = {
 		curl: 30,
-		splatRadius: 0.25,
-		splatForce: 6000,
+		splatRadius: 0.15,
+		splatForce: 2200,
 		densityDissipation: 1,
 		velocityDissipation: 0.2,
 		pressure: 0.8,
@@ -321,7 +321,7 @@
 		reveal: {
 			curl: 0,
 			splatRadius: 0.2,
-			splatForce: 6000,
+			splatForce: 2200,
 			velocityDissipation: 0.98,
 			pressure: 1,
 			pressureIterations: 20,
@@ -338,7 +338,7 @@
 		sticky: {
 			...ENGINE,
 			curl: 20,
-			splatRadius: 1,
+			splatRadius: 0.35,
 			densityDissipation: 0.98,
 			bloom: false,
 			shading: true,
@@ -487,8 +487,8 @@
 		Default: {
 			mode: 'fluid',
 			curl: 30,
-			splatRadius: 0.25,
-			splatForce: 6000,
+			splatRadius: 0.15,
+			splatForce: 2200,
 			densityDissipation: 1.0,
 			velocityDissipation: 0.2,
 			pressure: 0.8,
@@ -504,8 +504,8 @@
 		Afterglow: {
 			mode: 'fluid',
 			curl: 30,
-			splatRadius: 0.08,
-			splatForce: 700,
+			splatRadius: 0.09,
+			splatForce: 1600,
 			densityDissipation: 0,
 			initialDensityDissipation: 1.95,
 			initialDensityDissipationDuration: 8.0,
@@ -542,8 +542,8 @@
 		FuzzyLiquid: {
 			mode: 'fluid',
 			curl: 30,
-			splatRadius: 0.08,
-			splatForce: 700,
+			splatRadius: 0.09,
+			splatForce: 1600,
 			densityDissipation: 0,
 			initialDensityDissipation: 0.28,
 			initialDensityDissipationDuration: 3.5,
@@ -580,8 +580,8 @@
 		Glass: {
 			mode: 'fluid',
 			curl: 28,
-			splatRadius: 0.32,
-			splatForce: 4500,
+			splatRadius: 0.18,
+			splatForce: 2200,
 			densityDissipation: 0.35,
 			velocityDissipation: 0.1,
 			bloom: true,
@@ -595,8 +595,8 @@
 		'Bold Ink': {
 			mode: 'fluid',
 			curl: 22,
-			splatRadius: 0.72,
-			splatForce: 8500,
+			splatRadius: 0.36,
+			splatForce: 3200,
 			densityDissipation: 0.45,
 			shading: false,
 			bloom: true,
@@ -625,7 +625,8 @@
 		Sticky: {
 			mode: 'sticky',
 			curl: 20,
-			splatRadius: 1.0,
+			splatRadius: 0.35,
+			splatForce: 2200,
 			densityDissipation: 0.98,
 			velocityDissipation: 0.2,
 			bloom: false,
@@ -1837,12 +1838,12 @@
 					</label>
 					<label class="knob-row">
 						<span class="knob-label">splatRadius</span>
-						<input type="range" min="0.05" max="1" step="0.01" bind:value={splatRadius} oninput={markCustom} />
+						<input type="range" min="0.04" max="1" step="0.01" bind:value={splatRadius} oninput={markCustom} />
 						<span class="knob-value">{splatRadius.toFixed(2)}</span>
 					</label>
 					<label class="knob-row">
 						<span class="knob-label">splatForce</span>
-						<input type="range" min="1000" max="9000" step="100" bind:value={splatForce} oninput={markCustom} />
+						<input type="range" min="200" max="6000" step="100" bind:value={splatForce} oninput={markCustom} />
 						<span class="knob-value">{splatForce}</span>
 					</label>
 					{#if mode !== 'reveal'}

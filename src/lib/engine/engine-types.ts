@@ -703,9 +703,14 @@ export interface FluidConfig {
 	 * Default 0. Hot-updatable.
 	 */
 	vorticityAdaptive?: number;
-	/** Splat radius (NDC units). Default 0.25. */
+	/** Splat radius (NDC units). Default 0.15. */
 	splatRadius?: number;
-	/** Splat impulse force. Default 6000. */
+	/**
+	 * Pointer stick-in-water coupling force (`2000` = 1.0x cursor speed target
+	 * before Helmholtz pressure projection). Below `2000`, both target speed and
+	 * coupling rate taper smoothly as `sqrt(force / 2000)` to 0; above `2000`,
+	 * target speed scales linearly as `force / 2000`. Default 2200.
+	 */
 	splatForce?: number;
 	/** Diffuse from independent deposited thickness; appearance intentionally differs from 0.8.0. Default true. */
 	shading?: boolean;
@@ -839,10 +844,10 @@ export interface FluidConfig {
 	initialSplatCount?: number;
 	/**
 	 * Optional radius override (same units as `splatRadius`) applied ONLY to
-	 * opening splats at construction and `handle.reseed()`. Enables giant
-	 * overlapping opening plumes (e.g. `2.8–4.0`) paired with crisp fine pointer
-	 * strokes (`splatRadius: 0.25–0.35`) without runtime timers. Construct-only.
-	 * Default `null` (reuses `splatRadius`).
+	 * opening splats (both random opening splats and `presetSplats`) at
+	 * construction and `handle.reseed()`. Enables large opening plumes paired
+	 * with crisp pointer strokes (`splatRadius: 0.09–0.24`) without runtime
+	 * timers. Construct-only. Default `null` (reuses `splatRadius`).
 	 */
 	initialSplatRadius?: number | null;
 	/**

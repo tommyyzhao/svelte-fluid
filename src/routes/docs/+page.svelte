@@ -42,7 +42,7 @@
     densityDissipation={0.35}
     velocityDissipation={0.08}
     curl={45}
-    splatRadius={0.35}
+    splatRadius={0.2}
     bloomIntensity={1.2}
     sunraysWeight={0.6}
     backColor={{ r: 6, g: 10, b: 26 }}
@@ -119,8 +119,8 @@ yarn add svelte-fluid</code></pre>
 
 <pre><code>&lt;Fluid
   curl={'{'}30{'}'}
-  splatRadius={'{'}0.3{'}'}
-  splatForce={'{'}8000{'}'}
+  splatRadius={'{'}0.18{'}'}
+  splatForce={'{'}2400{'}'}
   densityDissipation={'{'}0.5{'}'}
   velocityDissipation={'{'}0.3{'}'}
   bloom

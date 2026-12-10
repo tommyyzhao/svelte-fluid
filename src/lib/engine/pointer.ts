@@ -189,6 +189,132 @@ export function clampToCanvas(pos: number, size: number): number | null {
 }
 
 /**
+ * Reference `splatForce` / `stirForce` corresponding to a 1.0x stick-in-water
+ * velocity target (matching cursor speed before Helmholtz pressure projection).
+ */
+export const REFERENCE_POINTER_FORCE = 2000;
+/**
+ * Exponential velocity-relaxation rate (1/s) under the pointer brush.
+ * Composes identically across 60 Hz (~0.70/frame), 120 Hz (~0.45/frame), and
+ * 240 Hz (~0.26/frame).
+ */
+export const STICK_COUPLING_RATE = 72;
+export const DEFAULT_POINTER_DT = 1 / 60;
+export const MIN_POINTER_DT = 1 / 240;
+export const MAX_POINTER_DT = 1 / 20;
+
+export interface PointerStickPlan {
+	/** Per-sample mix factor passed to `splatShader`'s `uBlend` uniform (0 = skip velocity injection). */
+	blend: number;
+	/** Target fluid speed along each segment's tangent, in sim-grid texels/s. */
+	targetSpeed: number;
+	/** Total frame stroke length in sim-grid texels. */
+	totalSimLength: number;
+}
+
+/**
+ * Convert an aspect-corrected delta from `recordPointerMove` into raw sim-grid
+ * texel displacement matching `advectionShader` (`coord = vUv - dt * u * texelSize`).
+ */
+export function pointerDeltaToSimTexels(
+	deltaX: number,
+	deltaY: number,
+	aspectRatio: number,
+	simWidth: number,
+	simHeight: number,
+	out: { x: number; y: number } = { x: 0, y: 0 }
+): { x: number; y: number } {
+	const safeAspect = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
+	const rawDx = safeAspect < 1 ? deltaX / safeAspect : deltaX;
+	const rawDy = safeAspect > 1 ? deltaY * safeAspect : deltaY;
+	out.x = rawDx * simWidth;
+	out.y = rawDy * simHeight;
+	return out;
+}
+
+/**
+ * Compute stick-in-water velocity relaxation parameters for one frame's queued
+ * pointer stroke samples.
+ *
+ * Unlike additive velocity splatting (`u += F * dx`), relaxing `u` toward the
+ * actual cursor velocity (`mix(u, v_target, weight * uBlend)`) prevents
+ * multi-frame overlap overshoot on slow drags while keeping fast swipes crisp
+ * and proportional, invariant to display refresh rate and mouse polling rate.
+ */
+export function computePointerStickPlan(
+	samples: Float32Array,
+	sampleCount: number,
+	dt: number,
+	aspectRatio: number,
+	simWidth: number,
+	simHeight: number,
+	radius: number,
+	force: number
+): PointerStickPlan {
+	if (
+		sampleCount <= 0 ||
+		!(force > 0) ||
+		!Number.isFinite(force) ||
+		!(radius > 0) ||
+		!Number.isFinite(radius) ||
+		!(simWidth > 0) ||
+		!(simHeight > 0)
+	) {
+		return { blend: 0, targetSpeed: 0, totalSimLength: 0 };
+	}
+
+	const safeAspect = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
+	const pointerDt =
+		Number.isFinite(dt) && dt >= MIN_POINTER_DT
+			? Math.min(MAX_POINTER_DT, dt)
+			: DEFAULT_POINTER_DT;
+
+	let totalSimLength = 0;
+	let totalP = 0;
+	for (let i = 0; i < sampleCount; i++) {
+		const dx = samples[4 * i + 2];
+		const dy = samples[4 * i + 3];
+		if (!Number.isFinite(dx) || !Number.isFinite(dy)) continue;
+		const rawDx = safeAspect < 1 ? dx / safeAspect : dx;
+		const rawDy = safeAspect > 1 ? dy * safeAspect : dy;
+		totalSimLength += Math.hypot(rawDx * simWidth, rawDy * simHeight);
+		totalP += Math.hypot(rawDx * safeAspect, rawDy);
+	}
+
+	if (!(totalSimLength > 0)) {
+		return { blend: 0, targetSpeed: 0, totalSimLength: 0 };
+	}
+
+	const gain = force / REFERENCE_POINTER_FORCE;
+	const speedScale = gain < 1 ? Math.sqrt(gain) : gain;
+	const couplingRate = STICK_COUPLING_RATE * (gain < 1 ? Math.sqrt(gain) : 1);
+	const frameCoupling = 1 - Math.exp(-couplingRate * pointerDt);
+
+	let blend = frameCoupling;
+	if (sampleCount > 1) {
+		const radiusUniform = safeAspect > 1 ? (radius / 100) * safeAspect : radius / 100;
+		let overlap = sampleCount;
+		if (radiusUniform > 0) {
+			const avgStepP = totalP / sampleCount;
+			const stepRatio = (avgStepP * avgStepP) / radiusUniform;
+			const center = (sampleCount - 1) >> 1;
+			overlap = 0;
+			for (let k = 0; k < sampleCount; k++) {
+				const d = k - center;
+				overlap += Math.exp(-d * d * stepRatio);
+			}
+			overlap = Math.max(1, Math.min(sampleCount, overlap));
+		}
+		blend = 1 - Math.pow(1 - frameCoupling, 1 / overlap);
+	}
+
+	const frameSpeed = totalSimLength / pointerDt;
+	const maxSpeed = Math.min(900, Math.max(240, 4.5 * Math.max(simWidth, simHeight)));
+	const targetSpeed = Math.min(maxSpeed, frameSpeed * speedScale);
+	return { blend, targetSpeed, totalSimLength };
+}
+
+/**
  * Maps pointerIds to pointer slots. Slot 0 is the shared mouse/pen pointer
  * (hover, glass light); touches take slots 1..maxTouches, lowest free first.
  */
