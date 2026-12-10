@@ -378,7 +378,9 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(AFTERGLOW_CONFIG.initialDensityDissipationDuration).toBeLessThanOrEqual(12);
 		expect(AFTERGLOW_CONFIG.initialDensityDissipationCurve).toBe('exp');
 		expect(AFTERGLOW_CONFIG.interactionDensityDissipation).toBeNull();
-		expect(AFTERGLOW_CONFIG.vorticityAdaptive).toBe(1);
+		expect(AFTERGLOW_CONFIG.vorticityAdaptive).toBe(0.35);
+		expect(AFTERGLOW_CONFIG.curl).toBe(30);
+		expect(AFTERGLOW_CONFIG.viscosity ?? 0).toBe(0);
 		expect(AFTERGLOW_CONFIG.dyeAdvection).toBe('maccormack');
 		expect(AFTERGLOW_CONFIG.pointerMode).toBe('hybrid');
 		expect(AFTERGLOW_CONFIG.ambientDrift).toBe(0);

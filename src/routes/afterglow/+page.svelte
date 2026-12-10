@@ -56,8 +56,8 @@
 			decayCurve: AFTERGLOW_CONFIG.initialDensityDissipationCurve ?? 'exp',
 			lockTarget: 0,
 			dragDecay: AFTERGLOW_CONFIG.interactionDensityDissipation ?? 0,
-			velocityDissipation: AFTERGLOW_CONFIG.velocityDissipation ?? 0.72,
-			curl: AFTERGLOW_CONFIG.curl ?? 22,
+			velocityDissipation: AFTERGLOW_CONFIG.velocityDissipation ?? 0.62,
+			curl: AFTERGLOW_CONFIG.curl ?? 30,
 			shading: true,
 			toneMapping: AFTERGLOW_CONFIG.toneMapping ?? 'none',
 			colorRamp: null,
@@ -75,8 +75,8 @@
 			decayCurve: 'exp',
 			lockTarget: 0,
 			dragDecay: 0,
-			velocityDissipation: 0.72,
-			curl: 22,
+			velocityDissipation: 0.62,
+			curl: 30,
 			shading: false,
 			toneMapping: 'none',
 			colorRamp: null,
@@ -366,11 +366,10 @@
 				{colorRamp}
 				colorRampRange={look.colorRampRange}
 				{velocityDissipation}
-				viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.08}
-				viscosityIterations={AFTERGLOW_CONFIG.viscosityIterations ?? 4}
+				viscosity={0}
 				{ambientDrift}
 				{curl}
-				vorticityAdaptive={1}
+				vorticityAdaptive={0.35}
 				pressure={0.8}
 				pressureIterations={24}
 				{pointerMode}
@@ -429,11 +428,10 @@
 						{colorRamp}
 						colorRampRange={look.colorRampRange}
 						{velocityDissipation}
-						viscosity={AFTERGLOW_CONFIG.viscosity ?? 0.08}
-						viscosityIterations={AFTERGLOW_CONFIG.viscosityIterations ?? 4}
+						viscosity={0}
 						{ambientDrift}
 						{curl}
-						vorticityAdaptive={1}
+						vorticityAdaptive={0.35}
 						pressure={0.8}
 						pressureIterations={24}
 						{pointerMode}
