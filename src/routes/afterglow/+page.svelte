@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import {
 		Fluid,
 		FluidBackground,
@@ -92,7 +93,9 @@
 			initialDecay: AFTERGLOW_MARBLING_CONFIG.initialDensityDissipation ?? 1.45,
 			coolDuration: AFTERGLOW_MARBLING_CONFIG.initialDensityDissipationDuration ?? 2.4,
 			decayCurve: AFTERGLOW_MARBLING_CONFIG.initialDensityDissipationCurve ?? 'easeOut',
-			lockTarget: AFTERGLOW_MARBLING_CONFIG.densityLockTarget ?? 1.25,
+			// Default off in the interactive preview so initialDecay / coolDuration always run their full schedule
+			// unless the user explicitly enables peak-brightness early lock via the lockTarget slider.
+			lockTarget: 0,
 			dragDecay: 0,
 			velocityDissipation: AFTERGLOW_MARBLING_CONFIG.velocityDissipation ?? 0.45,
 			curl: AFTERGLOW_MARBLING_CONFIG.curl ?? 14,
@@ -108,10 +111,10 @@
 			hotHex: '#fffaeb',
 			intensity: AFTERGLOW_THERMAL_CONFIG.initialFill?.intensity ?? 2.4,
 			contrast: AFTERGLOW_THERMAL_CONFIG.initialFill?.contrast ?? 0.52,
-			initialDecay: AFTERGLOW_THERMAL_CONFIG.initialDensityDissipation ?? 1.45,
+			initialDecay: 1.05,
 			coolDuration: AFTERGLOW_THERMAL_CONFIG.initialDensityDissipationDuration ?? 2.4,
 			decayCurve: 'easeOut',
-			lockTarget: AFTERGLOW_THERMAL_CONFIG.densityLockTarget ?? 1.05,
+			lockTarget: 0,
 			dragDecay: 0,
 			velocityDissipation: 0.45,
 			curl: 14,
@@ -127,10 +130,10 @@
 			hotHex: '#f5f8ff',
 			intensity: 2.4,
 			contrast: 0.52,
-			initialDecay: 1.45,
+			initialDecay: 1.05,
 			coolDuration: 2.4,
 			decayCurve: 'easeOut',
-			lockTarget: 1.05,
+			lockTarget: 0,
 			dragDecay: 0,
 			velocityDissipation: 0.45,
 			curl: 14,
@@ -153,10 +156,10 @@
 			hotHex: '#fffcf7',
 			intensity: 2.4,
 			contrast: 0.54,
-			initialDecay: 1.45,
+			initialDecay: 1.05,
 			coolDuration: 2.4,
 			decayCurve: 'easeOut',
-			lockTarget: 1.05,
+			lockTarget: 0,
 			dragDecay: 0,
 			velocityDissipation: 0.45,
 			curl: 14,
@@ -295,7 +298,10 @@
 		stageKey++;
 	}
 
-	function reignite() {
+	async function reignite() {
+		// Wait for Svelte's reactive props effect to flush new config values to engine.setConfig()
+		// before reseed() replays the opening fill/splats and resets simTime = 0.
+		await tick();
 		const h = activeHandle();
 		if (h) h.reseed();
 		else stageKey++;
@@ -590,17 +596,17 @@
 					<div class="section-title">Decay → Lock-In</div>
 					<label class="row">
 						<span>initialDecay</span>
-						<input type="range" min="0" max="6" step="0.05" bind:value={initialDecay} />
+						<input type="range" min="0" max="6" step="0.05" bind:value={initialDecay} onchange={reignite} />
 						<span class="val">{initialDecay.toFixed(2)}</span>
 					</label>
 					<label class="row">
 						<span>coolDuration</span>
-						<input type="range" min="0" max="20" step="0.5" bind:value={coolDuration} />
+						<input type="range" min="0" max="20" step="0.5" bind:value={coolDuration} onchange={reignite} />
 						<span class="val">{coolDuration.toFixed(1)}s</span>
 					</label>
 					<label class="row">
 						<span>curve</span>
-						<select bind:value={decayCurve}>
+						<select bind:value={decayCurve} onchange={reignite}>
 							<option value="exp">exp (asymptotic)</option>
 							<option value="easeOut">easeOut</option>
 							<option value="linear">linear</option>
@@ -614,9 +620,12 @@
 					</label>
 					<label class="row">
 						<span>lockTarget</span>
-						<input type="range" min="0" max="2" step="0.05" bind:value={lockTarget} />
+						<input type="range" min="0" max="2" step="0.05" bind:value={lockTarget} onchange={reignite} />
 						<span class="val">{lockTarget > 0 ? lockTarget.toFixed(2) : 'off'}</span>
 					</label>
+					{#if lockTarget > 0}
+						<p class="hint">Auto-locks early once peak dye ≤ {lockTarget.toFixed(2)} (overrides coolDuration).</p>
+					{/if}
 					<label class="row">
 						<span>steadyDecay</span>
 						<input type="range" min="0" max="1" step="0.02" bind:value={steadyDecay} />
@@ -892,5 +901,11 @@
 		gap: 0.5rem;
 		cursor: pointer;
 		opacity: 0.9;
+	}
+	.hint {
+		margin: -0.15rem 0 0;
+		font-size: 0.69rem;
+		line-height: 1.35;
+		color: rgba(246, 231, 203, 0.78);
 	}
 </style>
