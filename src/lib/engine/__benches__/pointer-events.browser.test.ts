@@ -390,4 +390,103 @@ describe('Pointer Events input', () => {
 			zeroCtx.done();
 		}
 	});
+
+	it('batches coalesced strokes into continuous capsules, hoists layout rect reads, and avoids wake-frame velocity spikes', () => {
+		const { canvas, engine, done } = setup({
+			simResolution: 128,
+			dyeResolution: 256,
+			splatRadius: 0.08,
+			splatForce: 2000,
+			curl: 0,
+			velocityDissipation: 0,
+			densityDissipation: 0,
+			colorful: false
+		});
+		const h = engine as unknown as {
+			rafRunning: boolean;
+			update(): void;
+			lastUpdateTime: number;
+			settled: boolean;
+			wake(): void;
+			userPaused: boolean;
+		};
+		try {
+			// 1. Hoisted getBoundingClientRect: 16 coalesced events invoke getBoundingClientRect once.
+			let rectCalls = 0;
+			const origRect = canvas.getBoundingClientRect.bind(canvas);
+			canvas.getBoundingClientRect = () => {
+				rectCalls++;
+				return origRect();
+			};
+			canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 16, clientY: 64, buttons: 1 }));
+			rectCalls = 0;
+			const move = pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 112, clientY: 64, buttons: 1 });
+			const coalesced = Array.from({ length: 16 }, (_, k) =>
+				pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 16 + (k + 1) * 6, clientY: 64, buttons: 1 })
+			);
+			Object.defineProperty(move, 'getCoalescedEvents', { value: () => coalesced });
+			canvas.dispatchEvent(move);
+			expect(rectCalls).toBe(1);
+
+			// 2. Continuous capsule coverage along fast swipe (zero beading gaps).
+			h.lastUpdateTime = performance.now() - 16.67;
+			h.rafRunning = true;
+			h.update();
+			h.rafRunning = false;
+			const dye = engine.readField('dye');
+			const row = Math.floor(dye.height / 2);
+			let minLum = Infinity;
+			let maxLum = 0;
+			for (let x = Math.floor(0.2 * dye.width); x <= Math.floor(0.8 * dye.width); x++) {
+				const idx = (row * dye.width + x) * 4;
+				const lum = dye.data[idx] + dye.data[idx + 1] + dye.data[idx + 2];
+				if (lum < minLum) minLum = lum;
+				if (lum > maxLum) maxLum = lum;
+			}
+			expect(maxLum).toBeGreaterThan(0.05);
+			expect(minLum / maxLum).toBeGreaterThan(0.9);
+		} finally {
+			done();
+		}
+
+		// 3. Wake-frame guard: waking from settled with a 5 ms RAF interval matches normal 60 Hz velocity.
+		const measurePeak = (elapsedMs: number, fromWake: boolean) => {
+			const ctx = setup({
+				simResolution: 128,
+				dyeResolution: 128,
+				splatRadius: 0.12,
+				splatForce: 2000,
+				curl: 0,
+				velocityDissipation: 0
+			});
+			const harness = ctx.engine as unknown as typeof h;
+			try {
+				ctx.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 40, clientY: 64, buttons: 1 }));
+				if (fromWake) {
+					harness.settled = true;
+					harness.wake();
+					ctx.engine.pause();
+					harness.userPaused = false;
+				}
+				ctx.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 52, clientY: 64, buttons: 1 }));
+				harness.lastUpdateTime = performance.now() - elapsedMs;
+				harness.rafRunning = true;
+				harness.update();
+				harness.rafRunning = false;
+				const v = ctx.engine.readField('velocity');
+				let max = 0;
+				for (let i = 0; i < v.data.length; i += v.components) {
+					const s = Math.hypot(v.data[i], v.data[i + 1]);
+					if (s > max) max = s;
+				}
+				return max;
+			} finally {
+				ctx.done();
+			}
+		};
+		const steady = measurePeak(16.67, false);
+		const wake5ms = measurePeak(5.0, true);
+		expect(wake5ms / steady).toBeGreaterThan(0.85);
+		expect(wake5ms / steady).toBeLessThan(1.15);
+	});
 });

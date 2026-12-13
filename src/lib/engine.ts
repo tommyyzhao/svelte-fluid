@@ -25,6 +25,7 @@ export type {
 	DissipationCurve,
 	InitialSplatDistribution,
 	DyeAdvection,
+	DyeMixMode,
 	InitialFillMode,
 	InitialFillConfig,
 	RevealCoverFit,

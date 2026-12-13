@@ -6,6 +6,7 @@
 		type ContainerShape,
 		type DissipationCurve,
 		type DyeAdvection,
+		type DyeMixMode,
 		type FluidHandle,
 		type InitialFillConfig,
 		type InitialSplatDistribution,
@@ -217,6 +218,7 @@
 	let curl = $state(LOOKS.splats.curl);
 	let shading = $state(LOOKS.splats.shading);
 	let dyeAdvection = $state<DyeAdvection>('maccormack');
+	let dyeMixMode = $state<DyeMixMode>('additive');
 	let controlsOpen = $state(true);
 	let showOverlayCopy = $state(true);
 	let isLocked = $state(false);
@@ -369,6 +371,7 @@
 				interactionDensityDissipation={dragDecay > 0 ? dragDecay : null}
 				densityLockTarget={lockTarget > 0 ? lockTarget : null}
 				{dyeAdvection}
+				{dyeMixMode}
 				{colorRamp}
 				colorRampRange={look.colorRampRange}
 				{velocityDissipation}
@@ -664,6 +667,16 @@
 							Splat
 						</button>
 					</div>
+					{#if pointerMode !== 'stir'}
+						<div class="seg">
+							<button type="button" class:active={dyeMixMode === 'additive'} onclick={() => (dyeMixMode = 'additive')}>
+								Additive Dye
+							</button>
+							<button type="button" class:active={dyeMixMode === 'paint'} onclick={() => (dyeMixMode = 'paint')}>
+								Paint (Ebru)
+							</button>
+						</div>
+					{/if}
 					<label class="row">
 						<span>pointerRadius</span>
 						<input type="range" min="0.02" max="0.4" step="0.01" bind:value={pointerRadius} />

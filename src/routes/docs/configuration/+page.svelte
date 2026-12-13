@@ -95,6 +95,12 @@
 			<td>Ordinary dye advection scheme. <code>'maccormack'</code> applies Selle-limited 2nd-order advection so locked tapestries stay sharp under prolonged stirring.</td>
 		</tr>
 		<tr>
+			<td><code>dyeMixMode</code></td>
+			<td><code>'additive' | 'paint'</code></td>
+			<td><code>'additive'</code></td>
+			<td>How pointer and imperative dye splats blend with existing dye. <code>'additive'</code> accumulates glowing RGB light; <code>'paint'</code> replaces pigment (like acrylic pour / Ebru marbling) so repeated strokes on <code>densityDissipation: 0</code> never blow out to white and dark colors can paint over bright clouds.</td>
+		</tr>
+		<tr>
 			<td><code>colorRamp</code></td>
 			<td><code>ReadonlyArray&lt;RGB&gt; | null</code></td>
 			<td><code>null</code></td>

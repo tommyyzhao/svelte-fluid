@@ -535,4 +535,78 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 			canvas.remove();
 		}
 	});
+
+	it('dyeMixMode paint eliminates multi-stroke whiteout at zero decay and paints dark pigment over bright dye', () => {
+		const { engine, canvas } = createEngine({
+			initialSplatCount: 0,
+			densityDissipation: 0,
+			initialDensityDissipation: 0,
+			initialDensityDissipationDuration: 0,
+			dyeMixMode: 'paint',
+			pointerInput: true,
+			pointerMode: 'splat',
+			splatRadius: 0.16,
+			splatForce: 1000,
+			colorful: true,
+			colorUpdateSpeed: 30,
+			bloom: false,
+			sunrays: false,
+			seed: 704
+		});
+		document.body.appendChild(canvas);
+		const harness = engine as unknown as { rafRunning: boolean; update(): void; lastUpdateTime: number };
+		try {
+			const rect = canvas.getBoundingClientRect();
+			for (let strokeIdx = 0; strokeIdx < 6; strokeIdx++) {
+				const dir = strokeIdx % 2 === 0 ? 1 : -1;
+				const x0 = dir === 1 ? 32 : 128;
+				canvas.dispatchEvent(
+					new PointerEvent('pointerdown', {
+						pointerId: 1,
+						pointerType: 'mouse',
+						buttons: 1,
+						clientX: rect.left + x0,
+						clientY: rect.top + 80,
+						bubbles: true
+					})
+				);
+				for (let step = 1; step <= 12; step++) {
+					canvas.dispatchEvent(
+						new PointerEvent('pointermove', {
+							pointerId: 1,
+							pointerType: 'mouse',
+							buttons: 1,
+							clientX: rect.left + x0 + dir * step * 8,
+							clientY: rect.top + 80,
+							bubbles: true
+						})
+					);
+					harness.lastUpdateTime = performance.now() - 16.67;
+					harness.rafRunning = true;
+					harness.update();
+					harness.rafRunning = false;
+				}
+				window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', buttons: 0, bubbles: true }));
+			}
+			const afterStrokes = dyeStats(engine);
+			expect(afterStrokes.maxChan).toBeLessThan(1.1);
+			expect(afterStrokes.whiteFraction).toBe(0);
+			expect(afterStrokes.meanLum).toBeGreaterThan(0.05);
+
+			// Imperative paint mode can lay dark pigment cleanly over bright white dye.
+			engine.splat(0.5, 0.5, 0, 0, { r: 1, g: 1, b: 1 });
+			const centerAvg = () => {
+				const f = engine.readField('dye');
+				const idx = (Math.floor(f.height / 2) * f.width + Math.floor(f.width / 2)) * 4;
+				return (f.data[idx] + f.data[idx + 1] + f.data[idx + 2]) / 3;
+			};
+			const bright = centerAvg();
+			expect(bright).toBeGreaterThan(0.75);
+			engine.splat(0.5, 0.5, 0, 0, { r: 0.05, g: 0.08, b: 0.25 });
+			const darkened = centerAvg();
+			expect(darkened).toBeLessThan(bright * 0.45);
+		} finally {
+			canvas.remove();
+		}
+	});
 });

@@ -20,6 +20,7 @@ const rich: Required<FluidConfig> = {
 	interactionDensityDissipation: 0.06,
 	densityLockTarget: 0.9,
 	dyeAdvection: 'maccormack',
+	dyeMixMode: 'paint',
 	colorRamp: [
 		{ r: 0.05, g: 0.05, b: 0.1 },
 		{ r: 1, g: 0.9, b: 0.8 }

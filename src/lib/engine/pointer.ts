@@ -204,8 +204,10 @@ export const MIN_POINTER_DT = 1 / 240;
 export const MAX_POINTER_DT = 1 / 20;
 
 export interface PointerStickPlan {
-	/** Per-sample mix factor passed to `splatShader`'s `uBlend` uniform (0 = skip velocity injection). */
+	/** Per-sample mix factor for sequential point splats (0 = skip velocity injection). */
 	blend: number;
+	/** Whole-frame exponential coupling factor (`1 - exp(-k * dt)`) for capsule-batched splats. */
+	frameBlend: number;
 	/** Target fluid speed along each segment's tangent, in sim-grid texels/s. */
 	targetSpeed: number;
 	/** Total frame stroke length in sim-grid texels. */
@@ -260,7 +262,7 @@ export function computePointerStickPlan(
 		!(simWidth > 0) ||
 		!(simHeight > 0)
 	) {
-		return { blend: 0, targetSpeed: 0, totalSimLength: 0 };
+		return { blend: 0, frameBlend: 0, targetSpeed: 0, totalSimLength: 0 };
 	}
 
 	const safeAspect = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
@@ -282,7 +284,7 @@ export function computePointerStickPlan(
 	}
 
 	if (!(totalSimLength > 0)) {
-		return { blend: 0, targetSpeed: 0, totalSimLength: 0 };
+		return { blend: 0, frameBlend: 0, targetSpeed: 0, totalSimLength: 0 };
 	}
 
 	const gain = force / REFERENCE_POINTER_FORCE;
@@ -311,7 +313,7 @@ export function computePointerStickPlan(
 	const frameSpeed = totalSimLength / pointerDt;
 	const maxSpeed = Math.min(900, Math.max(240, 4.5 * Math.max(simWidth, simHeight)));
 	const targetSpeed = Math.min(maxSpeed, frameSpeed * speedScale);
-	return { blend, targetSpeed, totalSimLength };
+	return { blend, frameBlend: frameCoupling, targetSpeed, totalSimLength };
 }
 
 /**

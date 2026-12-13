@@ -45,6 +45,7 @@
 		interactionDensityDissipation,
 		densityLockTarget,
 		dyeAdvection,
+		dyeMixMode,
 		colorRamp,
 		colorRampRange,
 		pointerMode,
@@ -224,10 +225,30 @@
 		return backColor ? `rgb(${backColor.r}, ${backColor.g}, ${backColor.b})` : '#000';
 	});
 
+	// Hold initialBackColor on the CSS canvas only during the opening fade window so
+	// later resizes or context restores never flash the bright opening color again.
+	let initialBgEpoch = $state(0);
+	let initialBgExpired = $state(false);
+	$effect(() => {
+		void initialBgEpoch;
+		const color = initialBackColor;
+		const dur = initialBackColorDuration ?? 0;
+		if (!color || !(dur > 0)) {
+			initialBgExpired = false;
+			return;
+		}
+		initialBgExpired = false;
+		if (typeof window === 'undefined') return;
+		const timer = window.setTimeout(() => {
+			initialBgExpired = true;
+		}, Math.ceil(dur * 1000));
+		return () => window.clearTimeout(timer);
+	});
+
 	const canvasBackground = $derived(
 		transparent || reveal
 			? 'transparent'
-			: initialBackColor
+			: initialBackColor && !initialBgExpired
 				? `rgb(${initialBackColor.r}, ${initialBackColor.g}, ${initialBackColor.b})`
 				: backColor
 					? `rgb(${backColor.r}, ${backColor.g}, ${backColor.b})`
@@ -277,6 +298,7 @@
 			interactionDensityDissipation,
 			densityLockTarget,
 			dyeAdvection,
+			dyeMixMode,
 			colorRamp,
 			colorRampRange,
 			pointerMode,
@@ -580,7 +602,10 @@
 		unlockDecay: () => engine?.unlockDecay(),
 		get isDecayLocked() { return engine ? engine.isDecayLocked : false; },
 		get effectiveDensityDissipation() { return engine ? engine.effectiveDensityDissipation : 0; },
-		reseed: () => engine?.reseed(),
+		reseed: () => {
+			initialBgEpoch++;
+			engine?.reseed();
+		},
 		randomSplats: (count) => engine?.randomSplats(count),
 		pause: () => engine?.pause(),
 		resume: () => engine?.resume(),

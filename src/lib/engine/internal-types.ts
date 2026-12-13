@@ -8,6 +8,7 @@ import type {
 	ContainerShape,
 	DissipationCurve,
 	DyeAdvection,
+	DyeMixMode,
 	FlowConfig,
 	InitialFillConfig,
 	InitialSplatDistribution,
@@ -33,6 +34,7 @@ export interface ResolvedConfig {
 	INTERACTION_DENSITY_DISSIPATION: number | null;
 	DENSITY_LOCK_TARGET: number | null;
 	DYE_ADVECTION: DyeAdvection;
+	DYE_MIX_MODE: DyeMixMode;
 	COLOR_RAMP: ReadonlyArray<RGB> | null;
 	COLOR_RAMP_RANGE: [number, number];
 	POINTER_MODE: PointerMode;

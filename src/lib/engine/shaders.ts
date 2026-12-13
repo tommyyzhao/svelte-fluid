@@ -1477,13 +1477,75 @@ export const splatShader: string = `
         vec2 p = vUv - point.xy;
         p.x *= aspectRatio;
         float weight = exp(-dot(p, p) / radius);
-        float stickyVal = texture2D(uStickyMask, vec2(vUv.x, 1.0 - vUv.y)).r;
-        weight *= 1.0 + stickyVal * uStickyAmplify;
+        if (uStickyAmplify > 0.0) {
+            float stickyVal = texture2D(uStickyMask, vec2(vUv.x, 1.0 - vUv.y)).r;
+            weight *= 1.0 + stickyVal * uStickyAmplify;
+        }
         vec4 base = texture2D(uTarget, vUv);
         float thickness = uDose > 0.0 ? clamp(base.a + weight * uDose, 0.0, ${DYE_HEIGHT_CEILING}) : base.a;
         vec3 rgb = uBlend > 0.0
             ? mix(base.rgb, color, clamp(weight * uBlend, 0.0, 1.0))
             : base.rgb + weight * color;
+        gl_FragColor = vec4(clamp(rgb, -1000.0, 1000.0), thickness);
+    }
+`;
+
+/**
+ * Batched capsule-segment pointer splat shader: applies up to 16 coalesced stroke
+ * segments in a single FBO pass with exact continuous capsule coverage (no beading
+ * on fast swipes and exact polling-rate invariance across 60 Hz – 1000 Hz mice).
+ */
+export const pointerSplatShader: string = `
+    precision highp float;
+    precision highp sampler2D;
+
+    #define MAX_POINTER_BATCH 16
+
+    varying vec2 vUv;
+    uniform sampler2D uTarget;
+    uniform float aspectRatio;
+    uniform int uCount;
+    uniform vec4 uSeg[MAX_POINTER_BATCH];
+    uniform vec2 uVel[MAX_POINTER_BATCH];
+    uniform vec3 color;
+    uniform float uDose;
+    uniform float uBlend;
+    uniform float uMode;
+    uniform float radius;
+    uniform sampler2D uStickyMask;
+    uniform float uStickyAmplify;
+
+    void main () {
+        float bestW = 0.0;
+        vec2 bestVel = vec2(0.0);
+        for (int i = 0; i < MAX_POINTER_BATCH; i++) {
+            if (i >= uCount) break;
+            vec2 a = uSeg[i].xy;
+            vec2 b = uSeg[i].zw;
+            vec2 pa = vUv - a;
+            vec2 ba = b - a;
+            pa.x *= aspectRatio;
+            ba.x *= aspectRatio;
+            float ba2 = dot(ba, ba);
+            float t = ba2 > 1e-10 ? clamp(dot(pa, ba) / ba2, 0.0, 1.0) : 0.0;
+            vec2 d = pa - ba * t;
+            float w = exp(-dot(d, d) / radius);
+            if (w > bestW) {
+                bestW = w;
+                bestVel = uVel[i];
+            }
+        }
+        float weight = bestW;
+        if (uStickyAmplify > 0.0) {
+            float stickyVal = texture2D(uStickyMask, vec2(vUv.x, 1.0 - vUv.y)).r;
+            weight *= 1.0 + stickyVal * uStickyAmplify;
+        }
+        vec4 base = texture2D(uTarget, vUv);
+        float thickness = uDose > 0.0 ? clamp(base.a + weight * uDose, 0.0, ${DYE_HEIGHT_CEILING}) : base.a;
+        vec3 src = uMode > 0.5 ? vec3(bestVel, 0.0) : color;
+        vec3 rgb = uBlend > 0.0
+            ? mix(base.rgb, src, clamp(weight * uBlend, 0.0, 1.0))
+            : base.rgb + weight * src;
         gl_FragColor = vec4(clamp(rgb, -1000.0, 1000.0), thickness);
     }
 `;

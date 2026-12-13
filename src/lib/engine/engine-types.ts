@@ -17,6 +17,9 @@ export type InitialSplatDistribution = 'random' | 'stratified';
 /** Ordinary dye advection scheme. See {@link FluidConfig.dyeAdvection}. */
 export type DyeAdvection = 'semilagrangian' | 'maccormack';
 
+/** How pointer and imperative dye splats combine with existing dye. See {@link FluidConfig.dyeMixMode}. */
+export type DyeMixMode = 'additive' | 'paint';
+
 /** Seeding mode for {@link InitialFillConfig}. */
 export type InitialFillMode = 'palette' | 'energy';
 
@@ -575,6 +578,15 @@ export interface FluidConfig {
 	 * filtering is unavailable. Hot-updatable.
 	 */
 	dyeAdvection?: DyeAdvection;
+	/**
+	 * How dye splats combine with existing dye on the canvas.
+	 * - `'additive'` (default): classic glowing fluid accumulation (`base + weight * color`).
+	 * - `'paint'`: pigment-replacement blending (`mix(base, pigment, weight * alpha)`) like
+	 *   acrylic pour / Ebru marbling — eliminates additive whiteout on `densityDissipation: 0`
+	 *   canvases and lets darker pigments paint cleanly over bright clouds.
+	 * Hot-updatable.
+	 */
+	dyeMixMode?: DyeMixMode;
 	/**
 	 * Optional 1D color ramp (2–8 RGB stops in 0–1 / HDR linear space, ordered
 	 * from cool/low energy to hottest peak) applied in the display shader before
