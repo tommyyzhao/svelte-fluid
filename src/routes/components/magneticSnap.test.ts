@@ -140,17 +140,53 @@ describe('createMagneticChapters (natural scroll + post-stop centroid snap)', ()
 			stepRaf(120);
 			expect(scrollY).toBe(800);
 
-			// Start another snap toward chapter 2, then interrupt immediately with wheel.
+			// Start another snap toward chapter 2, verify decaying 1px inertia tail does NOT cancel it,
+			// then verify a fresh wheel gesture immediately interrupts it.
 			scrollY = 1480;
 			dispatch('scroll');
 			dispatch('scrollend');
 			expect(rafQueue.length).toBeGreaterThan(0);
+			dispatch('wheel', { deltaY: 2, deltaMode: 0 } as unknown as Event);
+			expect(rafQueue.length).toBeGreaterThan(0);
 			stepRaf(3);
 			const yAtInterrupt = scrollY;
-			dispatch('wheel');
+			dispatch('wheel', { deltaY: 24, deltaMode: 0 } as unknown as Event);
 			expect(rafQueue.length).toBe(0);
 			stepRaf(20);
 			expect(scrollY).toBe(yAtInterrupt);
+		} finally {
+			cleanup();
+		}
+	});
+
+	it('catches decaying trackpad inertia on the next frame with zero scrollend wait', () => {
+		const els = [
+			makeChapter(0, 800, () => scrollY),
+			makeChapter(800, 800, () => scrollY),
+			makeChapter(1600, 800, () => scrollY)
+		];
+		const ctrl = createMagneticChapters(() => els, () => {});
+		const cleanup = ctrl.mount();
+		try {
+			// Simulate fast flick decelerating into low-velocity creep (< 65 px/s) without scrollend ever firing.
+			nowMs += 16;
+			scrollY = 400;
+			dispatch('scroll');
+			nowMs += 16;
+			scrollY = 860; // high speed burst -> sets peakScrollSpeed
+			dispatch('scroll');
+			nowMs += 16;
+			scrollY = 860.5; // decays into creep (~31 px/s)
+			dispatch('scroll');
+			nowMs += 16;
+			scrollY = 860.7;
+			dispatch('scroll');
+
+			// On the very next frame (no 180ms pause, no scrollend), spring engages and pulls to centroid 800.
+			stepRaf(1, 16);
+			expect(rafQueue.length).toBeGreaterThan(0);
+			stepRaf(120, 16);
+			expect(scrollY).toBe(800);
 		} finally {
 			cleanup();
 		}
