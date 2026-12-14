@@ -94,6 +94,9 @@ export interface ResolvedConfig {
 	POINTER_INPUT: boolean;
 	POINTER_TARGET: 'canvas' | 'window';
 	SPLAT_ON_HOVER: boolean;
+	SPLAT_ON_CLICK: boolean;
+	HOVER_DWELL_DELAY: number | null;
+	HOVER_DWELL_DURATION: number;
 	SEED: number;
 	REQUIRE_HARDWARE_ACCELERATION: boolean;
 	AUTO_SPLAT_RATE: number;

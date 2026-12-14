@@ -489,4 +489,70 @@ describe('Pointer Events input', () => {
 		expect(wake5ms / steady).toBeGreaterThan(0.85);
 		expect(wake5ms / steady).toBeLessThan(1.15);
 	});
+
+	it('splatOnClick blooms on bare click, and hoverDwellDelay activates hover splatting after stillness then stops after hoverDwellDuration', async () => {
+		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+		// 1. splatOnClick emits an immediate splat on pointerdown without dragging.
+		const clickCtx = setup({ splatOnClick: true, splatOnHover: false, densityDissipation: 0 });
+		try {
+			expect(energy(clickCtx.engine, 'dye')).toBe(0);
+			clickCtx.canvas.dispatchEvent(pe('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: 64, clientY: 64, buttons: 1 }));
+			clickCtx.canvas.dispatchEvent(pe('pointerup', { pointerType: 'mouse', pointerId: 1, clientX: 64, clientY: 64, buttons: 0 }));
+			expect(energy(clickCtx.engine, 'dye')).toBeGreaterThan(0);
+			expect(energy(clickCtx.engine, 'velocity')).toBeGreaterThan(0);
+		} finally {
+			clickCtx.done();
+		}
+
+		// 2. Dwell-to-hover lifecycle: plain hover -> zero; dwell > delay -> blooms; move -> trails for duration -> stops.
+		const dwellCtx = setup({
+			splatOnHover: false,
+			hoverDwellDelay: 0.08,
+			hoverDwellDuration: 0.12,
+			densityDissipation: 0,
+			velocityDissipation: 4
+		});
+		try {
+			// Continuous hover moving faster than hoverDwellDelay must NOT splat.
+			for (const x of [20, 45, 70, 95]) {
+				dwellCtx.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: x, clientY: 64, buttons: 0 }));
+				await wait(25);
+			}
+			run(dwellCtx.engine);
+			expect(energy(dwellCtx.engine, 'dye')).toBe(0);
+
+			// Hold still at (64, 64) for > 80ms -> dwell activates and blooms!
+			dwellCtx.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: 64, clientY: 64, buttons: 0 }));
+			await wait(120);
+			const afterDwellDye = energy(dwellCtx.engine, 'dye');
+			expect(afterDwellDye).toBeGreaterThan(0);
+
+			// Start moving the cursor -> continues splatting along the hover trail during hoverDwellDuration.
+			for (const x of [76, 92, 108]) {
+				dwellCtx.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: x, clientY: 64, buttons: 0 }));
+			}
+			run(dwellCtx.engine);
+			const afterTrailDye = energy(dwellCtx.engine, 'dye');
+			expect(afterTrailDye).toBeGreaterThan(afterDwellDye * 1.1);
+
+			// Wait past hoverDwellDuration -> hover stops splatting again.
+			await wait(170);
+			for (const x of [30, 50, 70]) {
+				dwellCtx.canvas.dispatchEvent(pe('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: x, clientY: 16, buttons: 0 }));
+			}
+			// No hover pointer stroke was queued after the trail duration expired.
+			expect(dwellCtx.internals.pointers[0].moved).toBe(false);
+			expect(dwellCtx.internals.pointers[0].down).toBe(false);
+			run(dwellCtx.engine);
+			// And the top band where the expired hover moved remains untouched.
+			const dye = dwellCtx.engine.readField('dye');
+			const topRow = Math.floor((1 - 16 / 128) * dye.height);
+			const topCol = Math.floor((50 / 128) * dye.width);
+			const topIdx = (topRow * dye.width + topCol) * dye.components;
+			expect(dye.data[topIdx] + dye.data[topIdx + 1] + dye.data[topIdx + 2]).toBeLessThan(0.01);
+		} finally {
+			dwellCtx.done();
+		}
+	});
 });

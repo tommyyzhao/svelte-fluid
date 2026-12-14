@@ -913,6 +913,29 @@ export interface FluidConfig {
 	 */
 	splatOnHover?: boolean;
 	/**
+	 * When true, pressing down (clicking or tapping) emits an immediate gentle
+	 * splat at the press point even without dragging. Holding and dragging
+	 * continues the stroke normally. Default `false` on `<Fluid>` (`true` on
+	 * `<FluidBackground>`). Hot-updatable.
+	 */
+	splatOnClick?: boolean;
+	/**
+	 * Dwell-to-hover activation delay in seconds (non-touch mouse/pen only).
+	 * When positive and `splatOnHover` is `false`, holding the cursor still at
+	 * one spot for `hoverDwellDelay` seconds activates hover autosplatting at
+	 * the cursor; once the user starts moving again, hover splats continue for
+	 * {@link FluidConfig.hoverDwellDuration} seconds before turning back off.
+	 * `null` or `<= 0` disables dwell hover (default `null` on `<Fluid>`, `3` on
+	 * `<FluidBackground>`). Hot-updatable.
+	 */
+	hoverDwellDelay?: number | null;
+	/**
+	 * How long (in seconds) dwell-activated hover splatting continues after the
+	 * cursor begins moving before automatically returning to click/drag-only mode.
+	 * Default `3`. Hot-updatable.
+	 */
+	hoverDwellDuration?: number;
+	/**
 	 * 32-bit unsigned integer seed for the deterministic PRNG. Construct-only.
 	 * If omitted, the Svelte components pick a random seed once per mount and
 	 * reuse it across resizes, so the same opening splats reappear. A bare

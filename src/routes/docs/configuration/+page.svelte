@@ -284,6 +284,24 @@
 			<td>Create splats on mouse or pen move without requiring a press (never for touch). No effect when <code>pointerInput</code> is false.</td>
 		</tr>
 		<tr>
+			<td><code>splatOnClick</code></td>
+			<td><code>boolean</code></td>
+			<td><code>false</code> (<code>true</code> on <code>FluidBackground</code>)</td>
+			<td>Emit a gentle splat burst immediately on pointer down (click/tap) even without dragging. Holding and dragging continues the stroke normally.</td>
+		</tr>
+		<tr>
+			<td><code>hoverDwellDelay</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code> (<code>3</code> on <code>FluidBackground</code>)</td>
+			<td>Seconds a non-touch cursor must rest still at one spot (when <code>splatOnHover</code> is false) before hover autosplatting activates at the cursor. <code>null</code> or <code>&lt;= 0</code> disables dwell hover.</td>
+		</tr>
+		<tr>
+			<td><code>hoverDwellDuration</code></td>
+			<td><code>number</code></td>
+			<td><code>3</code></td>
+			<td>Seconds dwell-activated hover splatting continues after the user starts moving the cursor before returning to click/drag-only mode.</td>
+		</tr>
+		<tr>
 			<td><code>pointerInput</code></td>
 			<td><code>boolean</code></td>
 			<td><code>true</code></td>

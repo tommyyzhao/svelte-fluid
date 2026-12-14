@@ -235,6 +235,7 @@ ${SCRIPT_CLOSE}
 		<tr><td><code>style</code></td><td><code>string</code></td><td>—</td><td>Inline style on wrapper div.</td></tr>
 		<tr><td><code>minContrast</code></td><td><code>number</code></td><td><code>0</code> (off)</td><td>WCAG ratio the fluid must keep against <code>contrastColor</code>. Use <code>4.5</code> for body text.</td></tr>
 		<tr><td><code>contrastColor</code></td><td><code>RGB</code></td><td>content's computed text colour</td><td>Text colour (0–255) to guarantee contrast against. Set it when text colours vary or change at runtime.</td></tr>
+		<tr><td><code>splatOnHover</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Set <code>true</code> for immediate splatting on any hover. By default, <code>FluidBackground</code> splats on click/drag (<code>splatOnClick: true</code>) and activates hover autosplatting after resting still for <code>hoverDwellDelay</code> (<code>3</code> s), continuing for <code>hoverDwellDuration</code> (<code>3</code> s) once moving.</td></tr>
 	</tbody>
 </table>
 

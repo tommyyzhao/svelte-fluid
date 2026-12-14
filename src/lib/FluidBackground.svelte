@@ -60,7 +60,10 @@
 		initialSplatCount = 0,
 		backColor = { r: 8, g: 8, b: 16 },
 		pointerTarget = 'window' as const,
-		splatOnHover = true,
+		splatOnHover = false,
+		splatOnClick = true,
+		hoverDwellDelay = 3,
+		hoverDwellDuration = 3,
 		contrastColor,
 		...fluidProps
 	}: FluidBackgroundProps = $props();
@@ -233,6 +236,9 @@
 			{backColor}
 			{pointerTarget}
 			{splatOnHover}
+			{splatOnClick}
+			{hoverDwellDelay}
+			{hoverDwellDuration}
 			contrastColor={contrastColor ?? textColor}
 			{...fluidProps}
 		/>

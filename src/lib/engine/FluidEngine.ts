@@ -397,6 +397,9 @@ export const DEFAULTS: ResolvedConfig = {
 	POINTER_INPUT: true,
 	POINTER_TARGET: 'canvas' as const,
 	SPLAT_ON_HOVER: false,
+	SPLAT_ON_CLICK: false,
+	HOVER_DWELL_DELAY: null,
+	HOVER_DWELL_DURATION: 3,
 	SEED: 0,
 	REQUIRE_HARDWARE_ACCELERATION: false,
 	AUTO_SPLAT_RATE: 0,
@@ -669,6 +672,18 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 	if (input.pointerInput !== undefined) out.POINTER_INPUT = input.pointerInput;
 	if (input.pointerTarget !== undefined) out.POINTER_TARGET = input.pointerTarget;
 	if (input.splatOnHover !== undefined) out.SPLAT_ON_HOVER = input.splatOnHover;
+	if (input.splatOnClick !== undefined) out.SPLAT_ON_CLICK = input.splatOnClick;
+	if (input.hoverDwellDelay !== undefined) {
+		out.HOVER_DWELL_DELAY =
+			input.hoverDwellDelay === null || !(input.hoverDwellDelay > 0) ? null : input.hoverDwellDelay;
+	}
+	if (
+		input.hoverDwellDuration !== undefined &&
+		Number.isFinite(input.hoverDwellDuration) &&
+		input.hoverDwellDuration >= 0
+	) {
+		out.HOVER_DWELL_DURATION = input.hoverDwellDuration;
+	}
 	if (input.seed !== undefined) out.SEED = input.seed >>> 0;
 	if (input.requireHardwareAcceleration !== undefined)
 		out.REQUIRE_HARDWARE_ACCELERATION = input.requireHardwareAcceleration;
@@ -2453,6 +2468,14 @@ export class FluidEngine implements FluidHandle {
 		if (a.INITIAL_BACK_COLOR !== b.INITIAL_BACK_COLOR) {
 			this.normalizedInitialBackColor = b.INITIAL_BACK_COLOR ? normalizeColor(b.INITIAL_BACK_COLOR) : null;
 		}
+		if (
+			b.SPLAT_ON_HOVER ||
+			!b.POINTER_INPUT ||
+			b.HOVER_DWELL_DELAY === null ||
+			a.HOVER_DWELL_DELAY !== b.HOVER_DWELL_DELAY
+		) {
+			this.clearHoverDwell();
+		}
 
 		const applyResourceChanges = () => {
 			try {
@@ -2703,6 +2726,7 @@ export class FluidEngine implements FluidHandle {
 
 	dispose(): void {
 		if (this.disposed) return;
+		this.clearHoverDwell();
 		this.cancelSettleProbe();
 		this.cancelLockProbe();
 		this.invalidateVelocitySnapshots(true);
@@ -7788,6 +7812,14 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	private installedTouchAction: string | null = null;
 	private pointerSlots = new PointerSlots();
 	private capturedPointers = new Set<number>();
+	private hoverDwellState: 'idle' | 'armed' | 'trailing' = 'idle';
+	private hoverDwellAnchorX = 0;
+	private hoverDwellAnchorY = 0;
+	private hoverDwellPointerId = 0;
+	private hoverDwellTimer: ReturnType<typeof setTimeout> | null = null;
+	private hoverDwellPulseTimer: ReturnType<typeof setInterval> | null = null;
+	private hoverTrailTimer: ReturnType<typeof setTimeout> | null = null;
+	private hoverTrailUntil = 0;
 
 	private installPointerListeners(): void {
 		if (this.pointerListenersInstalled) return;
@@ -7816,6 +7848,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	}
 
 	private removePointerListeners(): void {
+		this.clearHoverDwell();
 		if (!this.pointerListenersInstalled) return;
 		const target = this.installedPointerTarget ?? this.canvas;
 
@@ -7877,6 +7910,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	}
 
 	private clearPressedPointers(): void {
+		this.clearHoverDwell();
 		this.capturedPointers.clear();
 		this.pointerSlots.clear();
 		for (const p of this.pointers) {
@@ -7886,14 +7920,145 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	}
 
 	private clearHoverPointer(): void {
+		this.clearHoverDwell();
 		const pointer = this.pointers[0];
 		if (pointer && !pointer.pressed) {
 			updatePointerUpData(pointer);
 		}
 	}
 
+	private clearHoverDwell(): void {
+		if (this.hoverDwellTimer !== null) {
+			clearTimeout(this.hoverDwellTimer);
+			this.hoverDwellTimer = null;
+		}
+		if (this.hoverDwellPulseTimer !== null) {
+			clearInterval(this.hoverDwellPulseTimer);
+			this.hoverDwellPulseTimer = null;
+		}
+		if (this.hoverTrailTimer !== null) {
+			clearTimeout(this.hoverTrailTimer);
+			this.hoverTrailTimer = null;
+		}
+		this.hoverDwellState = 'idle';
+		this.hoverTrailUntil = 0;
+	}
+
+	private scheduleHoverDwell(clientX: number, clientY: number, pointerId: number): void {
+		const delaySec = this.config.HOVER_DWELL_DELAY;
+		if (this.hoverDwellTimer !== null) {
+			clearTimeout(this.hoverDwellTimer);
+			this.hoverDwellTimer = null;
+		}
+		if (!(delaySec && delaySec > 0) || this.config.SPLAT_ON_HOVER || !this.config.POINTER_INPUT) {
+			return;
+		}
+		this.hoverDwellAnchorX = clientX;
+		this.hoverDwellAnchorY = clientY;
+		this.hoverDwellPointerId = pointerId;
+		this.hoverDwellTimer = setTimeout(() => {
+			this.hoverDwellTimer = null;
+			this.activateHoverDwell();
+		}, delaySec * 1000);
+	}
+
+	private emitAmbientPointerBloom(uvX: number, uvY: number, isClick: boolean): void {
+		if (this.disposed || this.contextLost || this.failed || this.config.PAUSED) return;
+		const stirOnly =
+			this.config.POINTER_MODE === 'stir' || (this.config.POINTER_MODE === 'hybrid' && !isClick);
+		const rawRadius = stirOnly ? (this.config.STIR_RADIUS ?? this.config.SPLAT_RADIUS) : this.config.SPLAT_RADIUS;
+		const angle = this.rng() * Math.PI * 2;
+		const speed = isClick ? 120 : 95;
+		const dx = Math.cos(angle) * speed;
+		const dy = Math.sin(angle) * speed;
+		if (stirOnly) {
+			this.stir(uvX, uvY, dx, dy, rawRadius);
+			return;
+		}
+		const base = generateColor(this.rng);
+		const paintMode = this.config.DYE_MIX_MODE === 'paint';
+		const scale = paintMode ? 6.0 : isClick ? 2.2 : 1.6;
+		const color: RGB = { r: base.r * scale, g: base.g * scale, b: base.b * scale };
+		this.splatWithDose(uvX, uvY, dx, dy, color, S.DYE_SPLAT_DOSE, rawRadius, paintMode ? 0.7 : 0);
+	}
+
+	private activateHoverDwell(): void {
+		if (
+			this.disposed ||
+			this.contextLost ||
+			this.failed ||
+			this.config.PAUSED ||
+			!this.config.POINTER_INPUT ||
+			this.config.SPLAT_ON_HOVER ||
+			!(this.config.HOVER_DWELL_DELAY && this.config.HOVER_DWELL_DELAY > 0) ||
+			this.hasPressedPointer()
+		) {
+			return;
+		}
+		const rect = this.canvas.getBoundingClientRect();
+		if (
+			this.hoverDwellAnchorX < rect.left ||
+			this.hoverDwellAnchorX > rect.right ||
+			this.hoverDwellAnchorY < rect.top ||
+			this.hoverDwellAnchorY > rect.bottom
+		) {
+			return;
+		}
+		const pos = this.pointerCanvasPos(this.hoverDwellAnchorX, this.hoverDwellAnchorY, rect);
+		if (!pos) return;
+		this.hoverDwellState = 'armed';
+		this.wake();
+		const pointer = this.pointers[0];
+		if (pointer && !pointer.pressed) {
+			seedHoverPointer(
+				pointer,
+				this.hoverDwellPointerId,
+				pos.x,
+				pos.y,
+				this.canvas.width,
+				this.canvas.height,
+				generateColor(this.rng)
+			);
+		}
+		const uvX = pos.x / Math.max(1, this.canvas.width);
+		const uvY = 1.0 - pos.y / Math.max(1, this.canvas.height);
+		this.emitAmbientPointerBloom(uvX, uvY, false);
+		if (this.hoverDwellPulseTimer !== null) clearInterval(this.hoverDwellPulseTimer);
+		this.hoverDwellPulseTimer = setInterval(() => {
+			if (this.hoverDwellState !== 'armed' || this.disposed || this.contextLost || this.failed || this.config.PAUSED) {
+				if (this.hoverDwellPulseTimer !== null) {
+					clearInterval(this.hoverDwellPulseTimer);
+					this.hoverDwellPulseTimer = null;
+				}
+				return;
+			}
+			this.emitAmbientPointerBloom(uvX, uvY, false);
+		}, 650);
+	}
+
+	private endHoverDwellTrail(): void {
+		if (this.hoverTrailTimer !== null) {
+			clearTimeout(this.hoverTrailTimer);
+			this.hoverTrailTimer = null;
+		}
+		if (this.hoverDwellPulseTimer !== null) {
+			clearInterval(this.hoverDwellPulseTimer);
+			this.hoverDwellPulseTimer = null;
+		}
+		this.hoverDwellState = 'idle';
+		this.hoverTrailUntil = 0;
+		const pointer = this.pointers[0];
+		if (pointer && !pointer.pressed && !this.config.SPLAT_ON_HOVER) {
+			updatePointerUpData(pointer);
+		}
+	}
+
 	private isIgnoredWindowTarget(target: EventTarget | null): boolean {
-		if (!target || typeof (target as Element).closest !== 'function') return false;
+		if (!target) return false;
+		if (typeof HTMLCanvasElement !== 'undefined' && target instanceof HTMLCanvasElement && target !== this.canvas) {
+			return true;
+		}
+		if (typeof (target as Element).closest !== 'function') return false;
 		return Boolean((target as Element).closest('button, input, select, textarea, a, label, [data-fluid-ignore]'));
 	}
 
@@ -7903,6 +8068,7 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		if (this.config.POINTER_TARGET === 'window' && this.isIgnoredWindowTarget(e.target)) return;
 		const slot = this.pointerSlots.slotFor(e.pointerId, e.pointerType, true);
 		if (slot < 0) return;
+		this.clearHoverDwell();
 		this.wake();
 		const pos = this.pointerCanvasPos(e.clientX, e.clientY);
 		if (!pos) return;
@@ -7910,6 +8076,9 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const pointer = this.pointerFor(slot);
 		updatePointerDownData(pointer, e.pointerId, x, y, this.canvas.width, this.canvas.height, generateColor(this.rng));
 		pointer.pressureScale = pressureScale(e.pointerType, e.pressure);
+		if (this.config.SPLAT_ON_CLICK) {
+			this.emitAmbientPointerBloom(pointer.texcoordX, pointer.texcoordY, true);
+		}
 		// Canvas target: keep the stroke alive after the pointer leaves the canvas.
 		if (this.config.POINTER_TARGET !== 'window') {
 			try {
@@ -7930,13 +8099,70 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		if (pointer.pressed && e.pointerType !== 'touch' && typeof e.buttons === 'number' && (e.buttons & 1) === 0) {
 			pointer.pressed = false;
 		}
-		if (!pointer.pressed && !this.config.SPLAT_ON_HOVER) {
-			if (pointer.down) updatePointerUpData(pointer);
-			return;
+
+		let hoverAllowed = this.config.SPLAT_ON_HOVER;
+		if (!pointer.pressed && !hoverAllowed) {
+			const dwellDelay = this.config.HOVER_DWELL_DELAY;
+			if (e.pointerType === 'touch' || !(dwellDelay && dwellDelay > 0)) {
+				this.clearHoverDwell();
+				if (pointer.down) updatePointerUpData(pointer);
+				return;
+			}
+			if (this.config.POINTER_TARGET === 'window' && this.isIgnoredWindowTarget(e.target)) {
+				this.clearHoverDwell();
+				if (pointer.down) updatePointerUpData(pointer);
+				return;
+			}
+			const HOVER_DWELL_JITTER_PX = 6;
+			if (this.hoverDwellState === 'idle') {
+				const movedFar =
+					this.hoverDwellTimer === null ||
+					Math.hypot(e.clientX - this.hoverDwellAnchorX, e.clientY - this.hoverDwellAnchorY) > HOVER_DWELL_JITTER_PX;
+				if (movedFar) {
+					this.scheduleHoverDwell(e.clientX, e.clientY, e.pointerId);
+				}
+				if (pointer.down) updatePointerUpData(pointer);
+				return;
+			}
+			if (this.hoverDwellState === 'armed') {
+				const dist = Math.hypot(e.clientX - this.hoverDwellAnchorX, e.clientY - this.hoverDwellAnchorY);
+				if (dist <= HOVER_DWELL_JITTER_PX) return;
+				// User started moving after dwell activation: stop stationary pulse and trail for hoverDwellDuration.
+				if (this.hoverDwellPulseTimer !== null) {
+					clearInterval(this.hoverDwellPulseTimer);
+					this.hoverDwellPulseTimer = null;
+				}
+				const durMs = Math.max(0, this.config.HOVER_DWELL_DURATION * 1000);
+				if (durMs <= 0) {
+					this.endHoverDwellTrail();
+					return;
+				}
+				this.hoverDwellState = 'trailing';
+				this.hoverDwellAnchorX = e.clientX;
+				this.hoverDwellAnchorY = e.clientY;
+				this.hoverDwellPointerId = e.pointerId;
+				this.hoverTrailUntil = performance.now() + durMs;
+				if (this.hoverTrailTimer !== null) clearTimeout(this.hoverTrailTimer);
+				this.hoverTrailTimer = setTimeout(() => {
+					this.hoverTrailTimer = null;
+					this.endHoverDwellTrail();
+				}, durMs);
+				hoverAllowed = true;
+			} else if (this.hoverDwellState === 'trailing') {
+				this.hoverDwellAnchorX = e.clientX;
+				this.hoverDwellAnchorY = e.clientY;
+				this.hoverDwellPointerId = e.pointerId;
+				if (performance.now() >= this.hoverTrailUntil) {
+					this.endHoverDwellTrail();
+					return;
+				}
+				hoverAllowed = true;
+			}
 		}
+
 		if (!pointer.down) {
 			// Hover never applies to touch (slotFor only returns slot 0 for mouse/pen).
-			if (!this.config.SPLAT_ON_HOVER || e.pointerType === 'touch') return;
+			if (!hoverAllowed || e.pointerType === 'touch') return;
 			this.wake();
 			const pos = this.pointerCanvasPos(e.clientX, e.clientY);
 			if (!pos) return;
@@ -7970,11 +8196,16 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 	}
 
 	private handlePointerLeave(e: PointerEvent): void {
-		// End the hover-splat stream when the cursor leaves the canvas so
-		// re-entering doesn't stretch a splat across the gap. A captured
-		// (pressed) stroke continues until release.
-		if (!this.config.SPLAT_ON_HOVER || e.pointerType === 'touch') return;
+		// End the hover-splat stream and any pending dwell when the cursor leaves the canvas so
+		// re-entering doesn't stretch a splat across the gap. A captured (pressed) stroke continues.
+		if (e.pointerType === 'touch') return;
 		if (this.capturedPointers.has(e.pointerId)) return;
+		this.clearHoverDwell();
+		if (!this.config.SPLAT_ON_HOVER) {
+			const pointer = this.pointers[0];
+			if (pointer && !pointer.pressed) updatePointerUpData(pointer);
+			return;
+		}
 		const pointer = this.pointers[0];
 		if (pointer) updatePointerUpData(pointer);
 	}
