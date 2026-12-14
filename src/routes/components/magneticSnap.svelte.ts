@@ -1,15 +1,16 @@
 /*
- * Critically damped magnetic section snapping for full-viewport chapters.
+ * Natural-scroll magnetic section centroid snapping for desktop homepage chapters.
  *
- * - Each deliberate wheel/trackpad gesture advances or retreats exactly one
- *   chapter, with subtle magnetic resistance on tiny nudges.
- * - Critically damped spring physics (c = 2 * sqrt(k)) settles smoothly into
- *   dead-center with zero overshoot or bounce.
- * - Wheel events inside floating code windows (`.code-win`) pass through
- *   untouched so code blocks remain scrollable.
- * - Falls back gracefully to natural scroll on narrow viewports (<= 760px)
- *   and when `prefers-reduced-motion: reduce` is active, while still tracking
- *   which single chapter is centered so only one section header shows at a time.
+ * - Never hijacks `wheel` or constrains the user's native scroll velocity/inertia:
+ *   fast flicks travel freely across as many sections as OS momentum carries them.
+ * - Once natural scrolling comes to rest (`scrollend`, with an idle debounce fallback
+ *   for browsers without `scrollend`), smoothly settles to the nearest chapter's
+ *   vertical centroid with a critically damped spring (zero overshoot).
+ * - Immediately cancels any active spring on the first frame of new user input
+ *   (`wheel`, `touchstart`, `pointerdown`, or navigation keys).
+ * - Respects tall sections (`height > viewport`) while scrolling inside them so users
+ *   are never yanked away from multi-row content, and stays completely free on mobile
+ *   (`<= 760px`) and `prefers-reduced-motion: reduce`.
  */
 
 export interface ChapterMeta {
@@ -17,12 +18,12 @@ export interface ChapterMeta {
 	label: string;
 }
 
-const STIFFNESS = 195;
+const STIFFNESS = 185;
 const DAMPING = 2 * Math.sqrt(STIFFNESS); // critical damping: zero overshoot
-const WHEEL_THRESHOLD = 44;
-const GESTURE_COOLDOWN_MS = 460;
-const IDLE_RESET_MS = 140;
-const MAGNETIC_TUG_MAX = 14;
+const SCROLL_IDLE_MS = 180;
+const SNAP_EPSILON_PX = 2;
+const TALL_SECTION_MARGIN_PX = 24;
+const NAV_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 export function createMagneticChapters(
 	getElements: () => HTMLElement[],
@@ -36,12 +37,10 @@ export function createMagneticChapters(
 	let lastTs = 0;
 	let isAnimating = false;
 
-	let wheelAccum = 0;
-	let wheelResetTimer: ReturnType<typeof setTimeout> | undefined;
-	let cooldownUntil = 0;
-	let lastWheelAbs = 0;
-	let lastWheelTime = 0;
-	let scrollSettleTimer: ReturnType<typeof setTimeout> | undefined;
+	let touchActive = false;
+	let pointerHolding = false;
+	let scrolledWhileHolding = false;
+	let scrollIdleTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function isMagneticEnabled(): boolean {
 		if (typeof window === 'undefined') return false;
@@ -53,8 +52,8 @@ export function createMagneticChapters(
 	function sectionTargetY(el: HTMLElement): number {
 		const rect = el.getBoundingClientRect();
 		const elTop = rect.top + window.scrollY;
-		// Center the chapter vertically in the viewport (clamped to document bounds).
-		const centered = elTop - Math.max(0, (window.innerHeight - rect.height) / 2);
+		// Align the chapter's vertical centroid with the viewport centroid (clamped to document bounds).
+		const centered = elTop + (rect.height - window.innerHeight) * 0.5;
 		const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 		return Math.max(0, Math.min(maxScroll, Math.round(centered)));
 	}
@@ -85,10 +84,20 @@ export function createMagneticChapters(
 		isAnimating = false;
 	}
 
-	function startSpring(targetY: number, initialVelocity = 0) {
+	function cancelPendingSnap() {
+		clearTimeout(scrollIdleTimer);
+		scrollIdleTimer = undefined;
+		if (isAnimating) {
+			stopSpring();
+		}
+	}
+
+	function startSpring(targetY: number) {
 		stopSpring();
+		clearTimeout(scrollIdleTimer);
+		scrollIdleTimer = undefined;
 		animY = window.scrollY;
-		animV = initialVelocity;
+		animV = 0;
 		animTargetY = targetY;
 		lastTs = performance.now();
 		isAnimating = true;
@@ -116,6 +125,37 @@ export function createMagneticChapters(
 		animRaf = requestAnimationFrame(step);
 	}
 
+	function settleToNearest() {
+		if (isAnimating || touchActive || pointerHolding || !isMagneticEnabled()) return;
+		const els = getElements();
+		if (els.length === 0) return;
+
+		const idx = nearestIndex();
+		if (idx !== activeIndex) {
+			activeIndex = idx;
+			onActiveChange(idx);
+		}
+
+		const el = els[idx];
+		if (!el) return;
+
+		const rect = el.getBoundingClientRect();
+		// Tall sections (> viewport): let the user scroll freely inside the section
+		// without yanking them away from top or bottom rows.
+		if (
+			rect.height > window.innerHeight + TALL_SECTION_MARGIN_PX &&
+			rect.top <= 16 &&
+			rect.bottom >= window.innerHeight - 16
+		) {
+			return;
+		}
+
+		const targetY = sectionTargetY(el);
+		if (Math.abs(window.scrollY - targetY) > SNAP_EPSILON_PX) {
+			startSpring(targetY);
+		}
+	}
+
 	function goTo(index: number, instant = false) {
 		const els = getElements();
 		if (els.length === 0) return;
@@ -125,7 +165,7 @@ export function createMagneticChapters(
 
 		const targetY = sectionTargetY(els[clamped]);
 		if (instant || !isMagneticEnabled()) {
-			stopSpring();
+			cancelPendingSnap();
 			window.scrollTo({
 				top: targetY,
 				behavior: instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
@@ -135,104 +175,9 @@ export function createMagneticChapters(
 		startSpring(targetY);
 	}
 
-	function onWheel(e: WheelEvent) {
-		if (!isMagneticEnabled()) return;
-		if (e.ctrlKey || e.metaKey) return; // preserve browser pinch-zoom
-
-		const target = e.target as HTMLElement | null;
-		// Allow scrollable code popups to scroll normally without snapping the page.
-		if (target?.closest('.code-win')) return;
-
-		e.preventDefault();
-
-		const now = performance.now();
-		const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
-		const absDy = Math.abs(dy);
-		const dt = now - lastWheelTime;
-		lastWheelTime = now;
-
-		// During cooldown, ignore decaying trackpad inertia tails; allow only a sharp
-		// fresh gesture (rising edge after brief pause).
-		if (now < cooldownUntil) {
-			const isFreshImpulse = dt > 90 && absDy > lastWheelAbs * 1.6 && absDy > 24;
-			lastWheelAbs = absDy;
-			if (!isFreshImpulse) return;
-		}
-		lastWheelAbs = absDy;
-
-		// Reset accumulation if user reverses direction or pauses.
-		if (wheelAccum !== 0 && Math.sign(dy) !== Math.sign(wheelAccum)) {
-			wheelAccum = 0;
-		}
-		wheelAccum += dy;
-
-		clearTimeout(wheelResetTimer);
-
-		if (Math.abs(wheelAccum) >= WHEEL_THRESHOLD) {
-			const dir = Math.sign(wheelAccum);
-			wheelAccum = 0;
-			cooldownUntil = now + GESTURE_COOLDOWN_MS;
-			const els = getElements();
-			const next = Math.max(0, Math.min(els.length - 1, activeIndex + dir));
-			if (next !== activeIndex) {
-				goTo(next);
-			} else {
-				// At top/bottom boundary: spring cleanly back to home detent.
-				const el = els[activeIndex];
-				if (el) startSpring(sectionTargetY(el));
-			}
-			return;
-		}
-
-		// Subtle magnetic resistance before crossing the snap threshold.
-		if (!isAnimating) {
-			const els = getElements();
-			const el = els[activeIndex];
-			if (el) {
-				const base = sectionTargetY(el);
-				const frac = Math.max(-1, Math.min(1, wheelAccum / WHEEL_THRESHOLD));
-				window.scrollTo(0, base + frac * MAGNETIC_TUG_MAX);
-			}
-		}
-
-		wheelResetTimer = setTimeout(() => {
-			wheelAccum = 0;
-			if (!isAnimating && isMagneticEnabled()) {
-				const els = getElements();
-				const el = els[activeIndex];
-				if (el) startSpring(sectionTargetY(el));
-			}
-		}, IDLE_RESET_MS);
-	}
-
-	function onKeyDown(e: KeyboardEvent) {
-		if (!isMagneticEnabled()) return;
-		const target = e.target as HTMLElement | null;
-		if (target && (target.closest('input, textarea, select, [contenteditable]') || target.closest('.code-win'))) {
-			return;
-		}
-		if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-		const els = getElements();
-		if (els.length === 0) return;
-
-		if (e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !target?.closest('button, a'))) {
-			e.preventDefault();
-			goTo(activeIndex + 1);
-		} else if (e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey && !target?.closest('button, a'))) {
-			e.preventDefault();
-			goTo(activeIndex - 1);
-		} else if (e.key === 'Home') {
-			e.preventDefault();
-			goTo(0);
-		} else if (e.key === 'End') {
-			e.preventDefault();
-			goTo(els.length - 1);
-		}
-	}
-
 	function onScroll() {
 		if (isAnimating) return;
+
 		const idx = nearestIndex();
 		if (idx !== activeIndex) {
 			activeIndex = idx;
@@ -240,44 +185,105 @@ export function createMagneticChapters(
 		}
 
 		if (!isMagneticEnabled()) return;
-		// If user dragged the scrollbar directly, gently snap once they let go.
-		clearTimeout(scrollSettleTimer);
-		scrollSettleTimer = setTimeout(() => {
-			if (isAnimating || !isMagneticEnabled()) return;
-			const els = getElements();
-			const el = els[activeIndex];
-			if (!el) return;
-			const targetY = sectionTargetY(el);
-			if (Math.abs(window.scrollY - targetY) > 4) {
-				startSpring(targetY);
-			}
-		}, 160);
+		if (touchActive || pointerHolding) {
+			scrolledWhileHolding = true;
+			return;
+		}
+
+		clearTimeout(scrollIdleTimer);
+		scrollIdleTimer = setTimeout(() => {
+			scrollIdleTimer = undefined;
+			settleToNearest();
+		}, SCROLL_IDLE_MS);
+	}
+
+	function onScrollEnd() {
+		if (isAnimating) return;
+		clearTimeout(scrollIdleTimer);
+		scrollIdleTimer = undefined;
+		settleToNearest();
+	}
+
+	function onUserScrollIntent() {
+		cancelPendingSnap();
+	}
+
+	function onTouchStart() {
+		touchActive = true;
+		onUserScrollIntent();
+	}
+
+	function onTouchEnd() {
+		touchActive = false;
+	}
+
+	function onPointerDown(e: PointerEvent) {
+		// Grabbing the scrollbar or starting a drag should immediately yield control.
+		if (e.pointerType !== 'touch') {
+			pointerHolding = true;
+			scrolledWhileHolding = false;
+		}
+		if (isAnimating) {
+			cancelPendingSnap();
+		}
+	}
+
+	function onPointerUp() {
+		if (!pointerHolding) return;
+		const hadScroll = scrolledWhileHolding;
+		pointerHolding = false;
+		scrolledWhileHolding = false;
+		// Only settle if the user actually dragged the scrollbar while holding.
+		if (hadScroll && !isAnimating && isMagneticEnabled()) {
+			clearTimeout(scrollIdleTimer);
+			scrollIdleTimer = setTimeout(() => {
+				scrollIdleTimer = undefined;
+				settleToNearest();
+			}, SCROLL_IDLE_MS);
+		}
+	}
+
+	function onKeyDown(e: KeyboardEvent) {
+		if (NAV_KEYS.has(e.key)) {
+			onUserScrollIntent();
+		}
 	}
 
 	function onResize() {
-		if (!isMagneticEnabled()) return;
-		const els = getElements();
-		const el = els[activeIndex];
-		if (el) {
-			stopSpring();
-			window.scrollTo(0, sectionTargetY(el));
+		cancelPendingSnap();
+		const idx = nearestIndex();
+		if (idx !== activeIndex) {
+			activeIndex = idx;
+			onActiveChange(idx);
 		}
 	}
 
 	function mount() {
 		activeIndex = nearestIndex();
 		onActiveChange(activeIndex);
-		window.addEventListener('wheel', onWheel, { passive: false });
-		window.addEventListener('keydown', onKeyDown);
 		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('scrollend', onScrollEnd, { passive: true });
+		window.addEventListener('wheel', onUserScrollIntent, { passive: true });
+		window.addEventListener('touchstart', onTouchStart, { passive: true });
+		window.addEventListener('touchend', onTouchEnd, { passive: true });
+		window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+		window.addEventListener('pointerdown', onPointerDown, { passive: true });
+		window.addEventListener('pointerup', onPointerUp, { passive: true });
+		window.addEventListener('pointercancel', onPointerUp, { passive: true });
+		window.addEventListener('keydown', onKeyDown, { passive: true });
 		window.addEventListener('resize', onResize, { passive: true });
 		return () => {
-			stopSpring();
-			clearTimeout(wheelResetTimer);
-			clearTimeout(scrollSettleTimer);
-			window.removeEventListener('wheel', onWheel);
-			window.removeEventListener('keydown', onKeyDown);
+			cancelPendingSnap();
 			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('scrollend', onScrollEnd);
+			window.removeEventListener('wheel', onUserScrollIntent);
+			window.removeEventListener('touchstart', onTouchStart);
+			window.removeEventListener('touchend', onTouchEnd);
+			window.removeEventListener('touchcancel', onTouchEnd);
+			window.removeEventListener('pointerdown', onPointerDown);
+			window.removeEventListener('pointerup', onPointerUp);
+			window.removeEventListener('pointercancel', onPointerUp);
+			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('resize', onResize);
 		};
 	}

@@ -1,15 +1,14 @@
 <!--
   Cardless fluid showcase stage for the homepage.
 
-  - Zero card background, border, or permanent title chrome: fluid shapes sit
-    directly over `<FluidBackground>` (either via transparent-exterior cutout
-    with optional `excludePath` so background fluid flows around/through holes,
-    or as a clean frameless viewport for full-bleed scenes).
-  - Hovering, focusing, or short-clicking (< 6px drag) reveals a theme-matched
-    floating pill centered cleanly BELOW the stage (zero overlap with the fluid)
-    with a seamless hover bridge so moving onto the pill never dismisses it.
-  - Clicking Code opens a CK3/Gwern-style floating popover that can be pinned
-    or dragged into a persistent multi-window via `CodePopupLayer`.
+  - Zero card background or border around the fluid: shapes sit directly over
+    `<FluidBackground>` (either via transparent-exterior cutout with optional
+    `excludePath`, or as a clean frameless viewport).
+  - Always displays a quiet, borderless minimal preset label beneath the stage
+    so every preset is immediately identifiable on both desktop and mobile.
+  - Hovering (desktop mouse/pen) or tapping/clicking the label reveals a rich
+    detail panel with the preset's description, Playground link, and Code
+    button (which opens the pinnable `CodePopupLayer`).
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -20,6 +19,7 @@
 	let {
 		id,
 		title,
+		description,
 		snippet,
 		fullSnippet,
 		height = 280,
@@ -35,6 +35,8 @@
 		/** Stable id for the floating code popup window (defaults to title). */
 		id?: string;
 		title: string;
+		/** Detailed description shown on hover (desktop) or click/tap (mobile & desktop). */
+		description?: string;
 		snippet?: string;
 		/** Optional full recreate-from-scratch code shown in the second tab of the code window. */
 		fullSnippet?: string;
@@ -62,39 +64,56 @@
 	const popupId = $derived(id ?? title);
 	const codeOpen = $derived(codePopups.isOpen(popupId));
 
+	let figureEl = $state<HTMLElement | undefined>(undefined);
 	let stageEl = $state<HTMLDivElement | undefined>(undefined);
-	let hudEl = $state<HTMLElement | undefined>(undefined);
+	let detailEl = $state<HTMLElement | undefined>(undefined);
 	let mounted = $state(false);
 	let hovered = $state(false);
-	let tapped = $state(false);
+	let expanded = $state(false);
 
 	let downX = 0;
 	let downY = 0;
 	let downActive = false;
 
-	const hudVisible = $derived(hovered || tapped || codeOpen);
+	const detailVisible = $derived(hovered || expanded || codeOpen);
 
-	function onPointerDown(e: PointerEvent) {
+	function onPointerEnter(e: PointerEvent) {
+		// Touch browsers synthesize pointerenter on tap; only mouse/pen hover should auto-open.
+		if (e.pointerType === 'touch') return;
+		hovered = true;
+	}
+
+	function onPointerLeave(e: PointerEvent) {
+		if (e.pointerType === 'touch') return;
+		hovered = false;
+		downActive = false;
+	}
+
+	function onStagePointerDown(e: PointerEvent) {
 		const target = e.target as HTMLElement | null;
-		if (target?.closest('.stage-hud')) return;
+		if (target?.closest('.stage-caption')) return;
 		downX = e.clientX;
 		downY = e.clientY;
 		downActive = true;
 	}
 
-	function onPointerUp(e: PointerEvent) {
+	function onStagePointerUp(e: PointerEvent) {
 		if (!downActive) return;
 		downActive = false;
 		const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-		// Distinguish an intentional click/tap from a fluid-stirring drag.
+		// Distinguish an intentional short tap/click on the stage from a fluid-stirring drag.
 		if (dist < 6) {
-			tapped = !tapped;
+			expanded = !expanded;
 		}
+	}
+
+	function toggleExpanded() {
+		expanded = !expanded;
 	}
 
 	function handleOpenCode() {
 		if (!snippet) return;
-		const rect = (hudEl ?? stageEl)?.getBoundingClientRect();
+		const rect = (detailEl ?? stageEl)?.getBoundingClientRect();
 		codePopups.open({
 			id: popupId,
 			title,
@@ -107,16 +126,25 @@
 
 	onMount(() => {
 		const onOutside = (e: PointerEvent) => {
-			if (!tapped) return;
+			if (!expanded) return;
 			const target = e.target as Node | null;
-			if (target && stageEl?.parentElement?.contains(target)) return;
-			tapped = false;
+			if (target && figureEl?.contains(target)) return;
+			expanded = false;
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape' && expanded) {
+				expanded = false;
+			}
 		};
 		window.addEventListener('pointerdown', onOutside, true);
+		window.addEventListener('keydown', onKey);
 
 		if (!deferMount || !stageEl || typeof IntersectionObserver === 'undefined') {
 			mounted = true;
-			return () => window.removeEventListener('pointerdown', onOutside, true);
+			return () => {
+				window.removeEventListener('pointerdown', onOutside, true);
+				window.removeEventListener('keydown', onKey);
+			};
 		}
 		const io = new IntersectionObserver(
 			(entries) => {
@@ -131,21 +159,21 @@
 		return () => {
 			io.disconnect();
 			window.removeEventListener('pointerdown', onOutside, true);
+			window.removeEventListener('keydown', onKey);
 		};
 	});
 </script>
 
 <figure
+	bind:this={figureEl}
 	class="stage"
 	class:is-free={shape === 'free'}
 	class:is-viewport={shape === 'viewport'}
-	onpointerenter={() => (hovered = true)}
-	onpointerleave={() => {
-		hovered = false;
-		downActive = false;
-	}}
-	onpointerdown={onPointerDown}
-	onpointerup={onPointerUp}
+	class:is-open={detailVisible}
+	onpointerenter={onPointerEnter}
+	onpointerleave={onPointerLeave}
+	onpointerdown={onStagePointerDown}
+	onpointerup={onStagePointerUp}
 >
 	<div
 		bind:this={stageEl}
@@ -161,29 +189,49 @@
 		{/if}
 	</div>
 
-	<figcaption bind:this={hudEl} class="stage-hud-wrap" class:visible={hudVisible}>
-		<div class="stage-hud">
-			<span class="stage-name">{title}</span>
-			{#if playgroundHref || onCustomize || snippet}
-				<div class="stage-actions">
-					{#if playgroundHref}
-						<IconAction icon="playground" label="Open {title} in playground" href={playgroundHref} />
-					{:else if onCustomize}
-						<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
-					{/if}
-					{#if snippet}
-						<span data-code-trigger>
-							<IconAction
-								icon="code"
-								label={codeOpen ? `Close ${title} code` : `View ${title} code`}
-								active={codeOpen}
-								expanded={codeOpen}
-								onclick={handleOpenCode}
-							/>
-						</span>
+	<figcaption class="stage-caption">
+		<button
+			type="button"
+			class="stage-label-btn"
+			aria-expanded={detailVisible}
+			aria-label={`${title} details`}
+			onclick={toggleExpanded}
+		>
+			<span class="stage-label-text">{title}</span>
+			<svg class="stage-label-chevron" width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+				<path d="M3 4.75L6 7.75L9 4.75" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+			</svg>
+		</button>
+
+		<div bind:this={detailEl} class="stage-detail-wrap" class:visible={detailVisible}>
+			<div class="stage-detail">
+				<div class="stage-detail-head">
+					<span class="stage-detail-name">{title}</span>
+					{#if playgroundHref || onCustomize || snippet}
+						<div class="stage-actions">
+							{#if playgroundHref}
+								<IconAction icon="playground" label="Open {title} in playground" href={playgroundHref} />
+							{:else if onCustomize}
+								<IconAction icon="playground" label="Open {title} in playground" onclick={onCustomize} />
+							{/if}
+							{#if snippet}
+								<span data-code-trigger>
+									<IconAction
+										icon="code"
+										label={codeOpen ? `Close ${title} code` : `View ${title} code`}
+										active={codeOpen}
+										expanded={codeOpen}
+										onclick={handleOpenCode}
+									/>
+								</span>
+							{/if}
+						</div>
 					{/if}
 				</div>
-			{/if}
+				{#if description}
+					<p class="stage-detail-desc">{description}</p>
+				{/if}
+			</div>
 		</div>
 	</figcaption>
 </figure>
@@ -196,6 +244,9 @@
 		background: transparent;
 		overflow: visible;
 	}
+	.stage.is-open {
+		z-index: 12;
+	}
 	.stage-canvas {
 		position: relative;
 		width: 100%;
@@ -207,19 +258,73 @@
 		overflow: hidden;
 	}
 
+	/* Quiet, always-visible minimal label centered cleanly beneath each stage */
+	.stage-caption {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		margin-top: 8px;
+	}
+	.stage-label-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 10px;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--ink-soft, rgba(17, 19, 24, 0.62));
+		font: inherit;
+		font-size: 12.5px;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+		line-height: 1.2;
+		cursor: pointer;
+		transition:
+			color 0.16s ease,
+			background-color 0.16s ease;
+	}
+	.stage-label-btn:hover,
+	.stage-label-btn:focus-visible,
+	.stage.is-open .stage-label-btn {
+		color: var(--ink, #111318);
+		background: var(--hover, rgba(17, 19, 24, 0.045));
+	}
+	.stage-label-btn:focus-visible {
+		outline: 2px solid var(--accent, #175cd3);
+		outline-offset: 2px;
+	}
+	.stage-label-text {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		max-width: 24ch;
+	}
+	.stage-label-chevron {
+		flex-shrink: 0;
+		opacity: 0.5;
+		transition:
+			transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+			opacity 0.16s ease;
+	}
+	.stage.is-open .stage-label-chevron {
+		opacity: 0.85;
+		transform: rotate(180deg);
+	}
+
 	/*
-	 * Theme-matched floating pill anchored cleanly BELOW the fluid stage
-	 * (zero overlap with circles, rings, glyphs, or viewports). The wrapper's
-	 * top padding bridges the gap so moving the cursor from canvas to pill
-	 * never loses hover.
+	 * Floating detail popover anchored beneath the minimal label on desktop.
+	 * Top padding forms a seamless hover bridge so moving onto the card never dismisses it.
 	 */
-	.stage-hud-wrap {
+	.stage-detail-wrap {
 		position: absolute;
 		top: 100%;
 		left: 50%;
-		z-index: 8;
-		padding-top: 8px;
-		max-width: calc(100% + 16px);
+		z-index: 16;
+		padding-top: 6px;
+		width: max-content;
+		max-width: min(292px, calc(100vw - 28px));
 		opacity: 0;
 		transform: translate(-50%, -4px);
 		pointer-events: none;
@@ -227,34 +332,45 @@
 			opacity 0.16s ease,
 			transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	.stage-hud-wrap.visible,
-	.stage-hud-wrap:focus-within {
+	.stage-detail-wrap.visible,
+	.stage-detail-wrap:focus-within {
 		opacity: 1;
 		transform: translate(-50%, 0);
 		pointer-events: auto;
 	}
-	.stage-hud {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		max-width: 100%;
-		padding: 4px 5px 4px 12px;
-		border-radius: 999px;
+	.stage-detail {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 9px 10px 10px 12px;
+		border-radius: 13px;
 		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
 		background: var(--card, #ffffff);
 		color: var(--ink, #111318);
 		box-shadow:
-			0 6px 20px rgba(0, 0, 0, 0.08),
-			0 1px 3px rgba(0, 0, 0, 0.05);
+			0 10px 28px rgba(0, 0, 0, 0.1),
+			0 2px 6px rgba(0, 0, 0, 0.05);
+		text-align: left;
 	}
-	.stage-name {
+	.stage-detail-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+	.stage-detail-name {
 		color: var(--ink, #111318);
 		font-size: 12.5px;
-		font-weight: 500;
-		letter-spacing: -0.01em;
+		font-weight: 600;
+		letter-spacing: -0.015em;
 		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+	}
+	.stage-detail-desc {
+		margin: 0;
+		font-size: 12px;
+		line-height: 1.45;
+		color: var(--ink-soft, rgba(17, 19, 24, 0.68));
+		max-width: 34ch;
 	}
 	.stage-actions {
 		display: inline-flex;
@@ -268,9 +384,50 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.stage-hud-wrap {
+		.stage-detail-wrap {
 			transform: translate(-50%, 0);
 			transition: opacity 0.12s ease;
+		}
+		.stage-label-chevron {
+			transition: none;
+		}
+	}
+
+	/* Native mobile disclosure: comfortable touch target & inline detail card so nothing overlaps or clips */
+	@media (max-width: 760px) {
+		.stage-caption {
+			margin-top: 6px;
+		}
+		.stage-label-btn {
+			min-height: 36px;
+			padding: 6px 12px;
+			font-size: 13px;
+		}
+		.stage-detail-wrap {
+			position: static;
+			width: 100%;
+			max-width: 100%;
+			padding-top: 6px;
+			transform: none;
+			display: none;
+			opacity: 1;
+			pointer-events: auto;
+		}
+		.stage-detail-wrap.visible,
+		.stage-detail-wrap:focus-within {
+			display: block;
+			transform: none;
+		}
+		.stage-detail {
+			padding: 11px 12px 12px 14px;
+		}
+		.stage-detail-desc {
+			max-width: none;
+			font-size: 12.5px;
+		}
+		.stage-actions :global(.icon-action) {
+			width: 32px;
+			height: 32px;
 		}
 	}
 
