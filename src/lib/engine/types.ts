@@ -3,7 +3,7 @@
  */
 
 import type { Snippet } from 'svelte';
-import type { HTMLButtonAttributes, HTMLCanvasAttributes } from 'svelte/elements';
+import type { HTMLAttributes, HTMLButtonAttributes, HTMLCanvasAttributes } from 'svelte/elements';
 import type { WebGLUnavailableReason } from './gl-support.js';
 import type {
 	ContainerShape,
@@ -987,6 +987,134 @@ export interface MetaballButtonProps extends Omit<HTMLButtonAttributes, 'childre
 	/** Inline CSS style on the outer button/link element. */
 	style?: string;
 	/** Button label / icon content. */
+	children?: Snippet;
+}
+
+/** Semantic HTML element tag supported by {@link LiquidContainerProps} and {@link MetaballContainerProps}. */
+export type ContainerTag = 'div' | 'nav' | 'section' | 'aside' | 'header' | 'footer' | 'article';
+
+/**
+ * Props for `<LiquidContainer />`: a generalized, non-clickable Liquid Glass
+ * fluid-filled container (`<div>`, `<nav>`, `<section>`, `<aside>`, etc.)
+ * combining Snell's-law convex bezel refraction with an optional shared-host
+ * Navier-Stokes fluid interior. All interactive descendants inside the slot
+ * remain natively clickable and focusable.
+ */
+export interface LiquidContainerProps extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'style' | 'class'> {
+	/** Semantic wrapper element tag. Default `'div'`. */
+	as?: ContainerTag;
+	/** Visual surface & optics preset. Default `'glass'`. */
+	variant?: FluidButtonVariant;
+	/** Container silhouette & WebGL bezel geometry. Default `'rounded'`. */
+	shape?: FluidButtonShape;
+	/** Explicit corner radius in CSS px overriding the shape default. */
+	radius?: number;
+	/** Fluid motion behavior. Default `'hover'` (zero-GPU resting path, wakes on pointer). */
+	motion?: FluidButtonMotion;
+	/** Run live WebGL fluid inside the glass lens. Default `true`. */
+	fluid?: boolean;
+	/** React to pointer movement with rim sheen and fluid wakes. Default `true`. */
+	interactive?: boolean;
+	/** Opacity (0–1) of the glass tint over the lens and fluid. */
+	glassAlpha?: number;
+	/** Frostiness in CSS px of blur driving backdrop frost and fluid blur together. */
+	frostiness?: number;
+	/** Dye color scheme, or `'auto'` to follow the variant. Default `'auto'`. */
+	palette?: FluidButtonPalette;
+	/** Custom 0–1 RGB splat colors overriding `palette`. */
+	colors?: RGB[];
+	/** Base fluid canvas background color (0–255 RGB) overriding the variant. */
+	backColor?: RGB;
+	/** Composable optical filter overrides. */
+	filter?: FluidButtonFilter;
+	/** WebGL glass refraction strength (0–1). */
+	glassRefraction?: number;
+	/** WebGL glass rim reflectivity (0–1). */
+	glassReflectivity?: number;
+	/** WebGL chromatic edge dispersion (0–1). */
+	glassChromatic?: number;
+	/** WebGL glass edge thickness (0–0.2). */
+	glassThickness?: number;
+	/** Vorticity confinement curl. */
+	curl?: number;
+	/** Velocity viscosity (0–0.2). */
+	viscosity?: number;
+	/** Pointer wake impulse multiplier. Default `0.75`. */
+	splatStrength?: number;
+	/** Enable glow bloom on bright fluid regions. */
+	bloom?: boolean;
+	/** Defer WebGL initialization until visible (`'once'` mounts once and auto-pauses). Default `'once'`. */
+	lazy?: boolean | 'once';
+	/** Deterministic PRNG seed for initial fluid state. */
+	seed?: number;
+	/** Maximum physical DPR for the container canvas. Default `1.5`. */
+	maxPixelRatio?: number | null;
+	/** Additional CSS class on the outer container element. */
+	class?: string;
+	/** Additional inline CSS styles on the outer container element. */
+	style?: string;
+	/** Container slot content. */
+	children?: Snippet;
+}
+
+/**
+ * Props for `<MetaballContainer />`: a generalized, non-clickable Rayleigh-Lamb
+ * capillary metaball container (`<div>`, `<nav>`, `<section>`, `<aside>`, etc.)
+ * on the shared WebGL2 host — ideal for Liquid Glass navbars, floating docks,
+ * toolbars, and cards. Unlike `<MetaballButton />`, it is not a clickable button,
+ * keeps interior links and controls steady by default (`deformContent: false`),
+ * and defaults to non-pinching liquid glass (`pinchOff: false`).
+ */
+export interface MetaballContainerProps extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'style' | 'class'> {
+	/** Semantic wrapper element tag. Default `'div'`. */
+	as?: ContainerTag;
+	/** Physical capillary material preset. Default `'water'`. */
+	material?: MetaballMaterial;
+	/** Optical surface appearance. Default `'glass'`. */
+	look?: MetaballLook;
+	/** Cursor interaction with the container rim. Default `'attract'`. */
+	cursorMode?: MetaballCursorMode;
+	/** Rest contour geometry. Default `'pill'`. */
+	shape?: MetaballShape;
+	/** Explicit corner radius in CSS px overriding the shape default. */
+	radius?: number;
+	/** Page lighting tone (`'auto'` measures the page behind the container). Default `'auto'`. */
+	tone?: LiquidTone;
+	/** React to cursor proximity/motion along the container rim. Default `true`. */
+	interactive?: boolean;
+	/** Apply subtle capillary translation/squash to slotted content. Default `false` (keeps nav links and controls steady). */
+	deformContent?: boolean;
+	/** Apply frosted backdrop blur inside the glass container contour when `look === 'glass'`. Default `true`. */
+	backdropFrost?: boolean;
+	/** Enable Plateau-Rayleigh neck pinch-off when pulling past breakup. Default `false`. */
+	pinchOff?: boolean;
+	/** Enable rim splatter on high-speed slashes (requires `pinchOff: true`). Default `false`. */
+	splatter?: boolean;
+	/** Pointer speed boundary (CSS px/s) separating deliberate draws from high-speed slashes. Default `520`. */
+	pinchSpeedThreshold?: number;
+	/** Gravitational acceleration on pinched-off droplets. Default `false`. */
+	gravity?: boolean | number | Vec2;
+	/** Render pinched-off droplets in a floating viewport portal canvas. Default `true`. */
+	escapeBounds?: boolean;
+	/** Optional tint color (RGB 0–1 linear or `#rrggbb` hex string). */
+	accent?: RGB | string;
+	/** Frequency multiplier on natural Rayleigh-Lamb stiffness (0.3–2.5). Default `1`. */
+	stiffness?: number;
+	/** Multiplier on viscous mode damping (0.25–3.0). Default `1`. */
+	damping?: number;
+	/** Multiplier on cursor pull/repel coupling (0–2.0). Default `0.55`. */
+	pull?: number;
+	/** Canvas overflow bleed in CSS px around the container for capillary meniscus/ripples. Default `28`. */
+	bleed?: number;
+	/** Maximum physical DPR for the container canvas. Default `1.5`. */
+	maxPixelRatio?: number | null;
+	/** Called whenever a Plateau-Rayleigh neck pinch-off snaps. */
+	onpinchoff?: (info: { angle: number; count: number }) => void;
+	/** Additional CSS class on the outer container element. */
+	class?: string;
+	/** Additional inline CSS styles on the outer container element. */
+	style?: string;
+	/** Container slot content. */
 	children?: Snippet;
 }
 

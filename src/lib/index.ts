@@ -27,8 +27,14 @@ export { default as FluidText } from './FluidText.svelte';
 /** Native `<button>` or `<a href>` with a live fluid core behind Snell-refracting liquid glass on the shared host context. */
 export { default as FluidButton } from './FluidButton.svelte';
 
+/** Generalized non-clickable Liquid Glass fluid-filled container (`div`, `nav`, `section`, `aside`, `header`, `footer`, `article`) on the shared host context. */
+export { default as LiquidContainer } from './LiquidContainer.svelte';
+
 /** Native `<button>` or `<a href>` backed by a Rayleigh–Lamb capillary metaball droplet (`glass`, `mercury`, `gel`, `fluid`) on the shared host context. */
 export { default as MetaballButton } from './MetaballButton.svelte';
+
+/** Generalized non-clickable Rayleigh–Lamb capillary metaball container (`div`, `nav`, `section`, `aside`, `header`, `footer`, `article`) on the shared host context. */
+export { default as MetaballContainer } from './MetaballContainer.svelte';
 
 // Interface primitives on the shared WebGL2 host. Without
 // WebGL2 each falls back to a plain native control.
@@ -130,7 +136,10 @@ export type {
 	MetaballConfig,
 	MetaballEngineOptions,
 	MetaballButtonSize,
-	MetaballButtonProps
+	MetaballButtonProps,
+	ContainerTag,
+	LiquidContainerProps,
+	MetaballContainerProps
 } from './engine/types.js';
 // Deprecated helper re-exports. Thin wrappers (not `export { } from`) so the
 // `@deprecated` tag lives on the root declaration, in the emitted .d.ts and in

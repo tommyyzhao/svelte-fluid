@@ -102,9 +102,19 @@ export const COMPONENTS: Array<{ name: string; summary: string }> = [
 			'Native <button> or <a href> with a live fluid core behind refracting glass, on the shared WebGL2 host. Ten variants (glass, primary, secondary, frosted, paper, obsidian, prismatic, milk, neon, subtle), five shapes. Glass axes: glassAlpha (tint for legibility), frostiness (blur px), glassChromatic (chromatic aberration); fluid={false} keeps the glass with no WebGL for dense UIs. Prefer icon buttons (shape="circle", size="icon", aria-label) over text-only buttons.'
 	},
 	{
+		name: 'LiquidContainer',
+		summary:
+			'Generalized non-clickable Liquid Glass fluid-filled container (`as="div" | "nav" | "section" | "aside" | "header" | "footer" | "article"`) on the shared WebGL2 host. Same Snell-refracting bezel optics, variants, and zero-GPU hover-wake fluid interior as FluidButton, while keeping slotted links and controls natively interactive.'
+	},
+	{
 		name: 'MetaballButton',
 		summary:
 			'Native <button> or <a href> backed by a Rayleigh-Lamb capillary metaball droplet on the shared WebGL2 host (and standalone MetaballEngine). Four looks (glass, mercury, gel, fluid), four physical materials (mercury, water, jelly, honey), attract/repel cursor modes with Plateau-Rayleigh neck pinch-off recoil, magnetic momentum-driven pinched droplets with gradual mass loss and optional gravity, clamped label inertia, reduced-motion still state, and plain-button fallback without WebGL2.'
+	},
+	{
+		name: 'MetaballContainer',
+		summary:
+			'Generalized non-clickable Rayleigh-Lamb capillary metaball container (`as="div" | "nav" | "section" | "aside" | "header" | "footer" | "article"`) on the shared WebGL2 host — ideal for Liquid Glass navbars, floating docks, toolbars, and cards. Defaults to look="glass", shape="pill", deformContent={false}, pinchOff={false}, splatter={false}, backdropFrost={true}, pull={0.55}, bleed={28}.'
 	},
 	{
 		name: 'InkPaper',
@@ -190,7 +200,9 @@ function componentPropReference(): string[] {
 				? 'Also accepts native `HTMLFieldsetAttributes` (`class`, `style`, `id`, etc.). `legend` names the group; `name` must be unique; `value` is bindable and `onchange(value)` fires on selection.'
 				: c.name === 'FluidButton' || c.name === 'MetaballButton'
 					? 'Renders a native `<button>` or `<a href>` when `href` is supplied, forwarding standard button/anchor attributes. Shares the single WebGL2 host context and falls back to a plain native control without WebGL2.'
-					: 'Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.',
+					: c.name === 'LiquidContainer' || c.name === 'MetaballContainer'
+						? 'Renders the semantic container element named by `as` (`div`, `nav`, `section`, `aside`, `header`, `footer`, `article`), forwarding standard HTML attributes while keeping interior controls natively interactive. Shares the single WebGL2 host context and falls back to a styled native container without WebGL2.'
+						: 'Also accepts native attributes from its declared element type: InkPaper/LiquidCaustics = div; LiquidButton = button; LiquidDropZone = label (not the file input); LiquidToggle = input; EnamelText = span. Prefer visible native labels; decorative canvases are hidden from assistive tech.',
 			''
 		])
 	];

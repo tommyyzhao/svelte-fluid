@@ -224,7 +224,7 @@
 <FluidBackground
 	exclude=".nav, .fluid-exclude-rect, .footer"
 	excludeRadius={14}
-	excludePad={-1}
+	excludePad={-2}
 	maxPixelRatio={1}
 	colorful={false}
 	shading

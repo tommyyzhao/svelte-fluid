@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
-	import { FluidButton, MetaballButton, LiquidToggle, LiquidButton, LiquidCaustics, LiquidDropZone, LiquidSegmented, InkPaper, EnamelText } from '$lib/index.js';
+	import { FluidButton, LiquidContainer, MetaballButton, MetaballContainer, LiquidToggle, LiquidButton, LiquidCaustics, LiquidDropZone, LiquidSegmented, InkPaper, EnamelText } from '$lib/index.js';
 	import SeoHead from '../../components/SeoHead.svelte';
 	import { breadcrumbGraph, techArticleNode } from '../../components/seo.js';
 
@@ -33,6 +33,24 @@ ${SCRIPT_CLOSE}
 <MetaballButton look="mercury" material="mercury">Chrome</MetaballButton>
 <MetaballButton look="gel" material="jelly" accent="#2484f5">Tinted Gel</MetaballButton>
 <MetaballButton look="fluid" material="water" cursorMode="attract" pinchOff>Fluid Core</MetaballButton>`;
+
+	const LIQUID_CONTAINER_EXAMPLE = `${SCRIPT_OPEN}
+  import { LiquidContainer } from 'svelte-fluid';
+${SCRIPT_CLOSE}
+
+<LiquidContainer as="section" variant="glass" shape="rounded" style="padding: 16px 20px;">
+  <h3>Refracting Glass Panel</h3>
+  <p>Non-clickable container with live Navier–Stokes wakes behind Snell-refracting glass.</p>
+</LiquidContainer>`;
+
+	const METABALL_CONTAINER_EXAMPLE = `${SCRIPT_OPEN}
+  import { MetaballContainer } from 'svelte-fluid';
+${SCRIPT_CLOSE}
+
+<MetaballContainer as="nav" look="glass" shape="pill" pull={0.5} aria-label="Primary">
+  <a href="/">Home</a>
+  <a href="/docs">Docs</a>
+</MetaballContainer>`;
 	const INK_EXAMPLE = `${SCRIPT_OPEN}
   import { InkPaper } from 'svelte-fluid';
 ${SCRIPT_CLOSE}
@@ -146,7 +164,7 @@ ${SCRIPT_CLOSE}
 
 <ul class="component-index">
 	<li>Fluid: <a href="#fluid">Fluid</a>, <a href="#fluidbackground">FluidBackground</a>, <a href="#fluidreveal">FluidReveal</a>, <a href="#fluiddistortion">FluidDistortion</a>, <a href="#fluidstick">FluidStick</a>, <a href="#fluidtext">FluidText</a></li>
-	<li>Liquid Glass &amp; Metaball buttons: <a href="#fluidbutton">FluidButton</a>, <a href="#metaballbutton">MetaballButton</a></li>
+	<li>Liquid Glass &amp; Metaball buttons &amp; containers: <a href="#fluidbutton">FluidButton</a>, <a href="#liquidcontainer">LiquidContainer</a>, <a href="#metaballbutton">MetaballButton</a>, <a href="#metaballcontainer">MetaballContainer</a></li>
 	<li>Interface primitives: <a href="#inkpaper">InkPaper</a>, <a href="#liquidbutton">LiquidButton</a>, <a href="#liquidsegmented">LiquidSegmented</a>, <a href="#liquiddropzone">LiquidDropZone</a>, <a href="#liquidcaustics">LiquidCaustics</a>, <a href="#liquidtoggle">LiquidToggle</a>, <a href="#enameltext">EnamelText</a></li>
 </ul>
 
@@ -526,6 +544,66 @@ ${SCRIPT_CLOSE}
 	<strong>Reduced motion:</strong> disables capillary waves, tether stretching, and label inertia; draws a settled still droplet.<br>
 	<strong>No WebGL2:</strong> renders a clean, styled native button with identical semantics.
 </div>
+
+<!-- ============================================================ -->
+<h2 id="liquidcontainer">&lt;LiquidContainer&gt;</h2>
+
+<p>Generalized, non-clickable container counterpart to <a href="#fluidbutton"><code>&lt;FluidButton&gt;</code></a>. Wraps any semantic element (<code>as="div" | "nav" | "section" | "aside" | "header" | "footer" | "article"</code>) in Snell-refracting Liquid Glass with an optional shared-host Navier–Stokes fluid interior, while keeping interior links and controls natively interactive.</p>
+
+<div class="demo-row">
+	<LiquidContainer as="div" variant="glass" shape="rounded" style="padding: 14px 18px; display: inline-flex; align-items: center; gap: 12px;">
+		<strong>LiquidContainer</strong>
+		<span>Glass panel with hover wakes</span>
+	</LiquidContainer>
+	<LiquidContainer as="div" variant="frosted" shape="pill" motion="ambient" style="padding: 10px 18px; display: inline-flex; align-items: center; gap: 10px;">
+		<span>Frosted Pill Dock</span>
+	</LiquidContainer>
+</div>
+
+<pre><code>{LIQUID_CONTAINER_EXAMPLE}</code></pre>
+
+<table>
+	<thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+	<tbody>
+		<tr><td><code>as</code></td><td><code>ContainerTag</code></td><td><code>'div'</code></td><td>Semantic element: <code>'div' | 'nav' | 'section' | 'aside' | 'header' | 'footer' | 'article'</code>.</td></tr>
+		<tr><td><code>variant</code></td><td><code>FluidButtonVariant</code></td><td><code>'glass'</code></td><td>Visual optics preset (same variants as <code>FluidButton</code>).</td></tr>
+		<tr><td><code>shape</code></td><td><code>FluidButtonShape</code></td><td><code>'rounded'</code></td><td><code>'pill' | 'squircle' | 'rounded' | 'square' | 'circle'</code>.</td></tr>
+		<tr><td><code>radius</code></td><td><code>number</code></td><td>shape default</td><td>Explicit corner radius in CSS px.</td></tr>
+		<tr><td><code>motion</code></td><td><code>FluidButtonMotion</code></td><td><code>'hover'</code></td><td><code>'hover'</code> (zero-GPU at rest), <code>'ambient'</code>, <code>'energetic'</code>, or <code>'still'</code>.</td></tr>
+		<tr><td><code>fluid</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Run live Navier–Stokes fluid inside the lens; <code>false</code> keeps pure CSS/SVG glass optics at 0 WebGL cost.</td></tr>
+		<tr><td><code>interactive</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Enable pointer-tracking rim sheen and fluid wakes across the container.</td></tr>
+		<tr><td><code>glassAlpha</code> / <code>frostiness</code></td><td><code>number</code></td><td>variant default</td><td>Glass tint opacity (0–1) and unified frost blur in CSS px.</td></tr>
+	</tbody>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="metaballcontainer">&lt;MetaballContainer&gt;</h2>
+
+<p>Generalized, non-clickable container counterpart to <a href="#metaballbutton"><code>&lt;MetaballButton&gt;</code></a> — ideal for Liquid Glass navbars, floating docks, toolbars, and cards. Renders a semantic HTML element backed by a shared-host Rayleigh–Lamb capillary metaball surface with steady content (<code>deformContent: false</code>) and non-pinching liquid glass (<code>pinchOff: false</code>) by default.</p>
+
+<div class="demo-row">
+	<MetaballContainer as="div" look="glass" shape="pill" style="padding: 10px 20px; display: inline-flex; align-items: center; gap: 14px;">
+		<strong>MetaballContainer</strong>
+		<span>Liquid Glass pill bar</span>
+	</MetaballContainer>
+</div>
+
+<pre><code>{METABALL_CONTAINER_EXAMPLE}</code></pre>
+
+<table>
+	<thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+	<tbody>
+		<tr><td><code>as</code></td><td><code>ContainerTag</code></td><td><code>'div'</code></td><td>Semantic element: <code>'div' | 'nav' | 'section' | 'aside' | 'header' | 'footer' | 'article'</code>.</td></tr>
+		<tr><td><code>look</code></td><td><code>MetaballLook</code></td><td><code>'glass'</code></td><td><code>'glass' | 'mercury' | 'gel' | 'fluid'</code> optical surface shader.</td></tr>
+		<tr><td><code>material</code></td><td><code>MetaballMaterial</code></td><td><code>'water'</code></td><td><code>'mercury' | 'water' | 'jelly' | 'honey'</code> capillary stiffness &amp; damping preset.</td></tr>
+		<tr><td><code>shape</code> / <code>radius</code></td><td><code>MetaballShape</code> / <code>number</code></td><td><code>'pill'</code></td><td>Rest contour (<code>'pill' | 'circle' | 'squircle' | 'rounded'</code>) plus optional explicit CSS px corner radius.</td></tr>
+		<tr><td><code>interactive</code></td><td><code>boolean</code></td><td><code>true</code></td><td>React to cursor proximity along the rim with subtle capillary meniscus &amp; Fresnel lighting.</td></tr>
+		<tr><td><code>deformContent</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Apply capillary shift/squash to slotted children; off by default so links and inputs stay rock-steady.</td></tr>
+		<tr><td><code>backdropFrost</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Applies frosted backdrop blur strictly inside the glass contour when <code>look === 'glass'</code>.</td></tr>
+		<tr><td><code>pinchOff</code> / <code>splatter</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Opt-in Plateau–Rayleigh droplet pinch-off and rim splatter.</td></tr>
+		<tr><td><code>pull</code> / <code>bleed</code></td><td><code>number</code></td><td><code>0.55</code> / <code>28</code></td><td>Cursor meniscus pull multiplier and overflow canvas bleed (CSS px).</td></tr>
+	</tbody>
+</table>
 
 <!-- ============================================================ -->
 <h2 id="liquidbutton">&lt;LiquidButton&gt;</h2>

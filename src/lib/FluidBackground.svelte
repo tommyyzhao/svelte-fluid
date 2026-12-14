@@ -91,6 +91,16 @@
 
 	const OUTLINE = '[data-fluid-exclude-path]';
 
+	/** Read an element's CSS corner radius (px), falling back to `excludeRadius` when unset/square. */
+	function elementRadius(el: Element, fallback: number): number {
+		if (typeof getComputedStyle !== 'function') return fallback;
+		const raw = getComputedStyle(el).borderTopLeftRadius;
+		if (!raw) return fallback;
+		const parsed = Number.parseFloat(raw);
+		if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+		return raw.endsWith('%') ? 9999 : parsed;
+	}
+
 	function buildPath(): string | null {
 		if (!contentEl) return null;
 		const outlines = contentEl.querySelectorAll(OUTLINE);
@@ -124,7 +134,8 @@
 				const w = q(b.width + pad * 2);
 				const h = q(b.height + pad * 2);
 				if (w <= 0 || h <= 0) continue;
-				d += rrPath(q(b.left - pad), q(b.top - pad), w, h, Math.max(0, r + pad));
+				const cornerR = elementRadius(el, r);
+				d += rrPath(q(b.left - pad), q(b.top - pad), w, h, Math.max(0, cornerR + pad));
 			}
 		}
 		for (const el of outlines) {

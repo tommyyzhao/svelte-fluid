@@ -26,7 +26,9 @@ import repoSkillMd from '../../skills/svelte-fluid/SKILL.md?raw';
 const ALL_COMPONENTS = [
 	'Fluid',
 	'FluidButton',
+	'LiquidContainer',
 	'MetaballButton',
+	'MetaballContainer',
 	'FluidBackground',
 	'FluidReveal',
 	'FluidDistortion',

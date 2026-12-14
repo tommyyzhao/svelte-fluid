@@ -1,11 +1,13 @@
 <!--
   Shared minimalist top navigation bar across home, docs, and for-agents.
-  Features a live <FluidText> wordmark logo, hairline frosted chrome, explicit
-  pointer-events: auto so clicks always work above FluidBackground, and light/dark toggle.
+  Uses `<MetaballContainer as="nav" look="glass">` for a non-clickable Liquid
+  Glass pill shell backed by Rayleigh-Lamb capillary optics, with a live
+  turbulent `<FluidText>` wordmark logo and light/dark theme toggle.
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
-	import { FluidText, type FluidHandle } from '$lib/index.js';
+	import { FluidText, MetaballContainer, type FluidHandle } from '$lib/index.js';
 	import { DARK_THEME_ID, hexToRgb255, toggleThemeId, type DemoTheme, type DemoThemeId } from './themes.js';
 
 	let {
@@ -22,6 +24,16 @@
 
 	const isDark = $derived(themeId === DARK_THEME_ID || theme?.group === 'Dark');
 	const contrastRgb = $derived(theme ? hexToRgb255(theme.card) : { r: 255, g: 255, b: 255 });
+
+	let narrow = $state(false);
+	onMount(() => {
+		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+		const mq = window.matchMedia('(max-width: 760px)');
+		narrow = mq.matches;
+		const onChange = (e: MediaQueryListEvent) => (narrow = e.matches);
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
+	});
 
 	let brandEl = $state<HTMLAnchorElement | undefined>(undefined);
 	let brandFluid = $state<{ handle: FluidHandle } | undefined>(undefined);
@@ -52,7 +64,20 @@
 	}
 </script>
 
-<nav class="nav" aria-label="Primary">
+<MetaballContainer
+	as="nav"
+	class="nav"
+	look="glass"
+	material="water"
+	shape={narrow ? 'rounded' : 'pill'}
+	radius={narrow ? 16 : undefined}
+	tone={isDark ? 'dark' : 'light'}
+	pinchOff={false}
+	splatter={false}
+	pull={0.5}
+	bleed={24}
+	aria-label="Primary"
+>
 	<a
 		bind:this={brandEl}
 		class="brand"
@@ -68,24 +93,25 @@
 				font="800 96px Geist, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
 				height={30}
 				maskResolution={512}
-				simResolution={32}
-				dyeResolution={128}
-				pressureIterations={6}
+				simResolution={48}
+				dyeResolution={192}
+				pressureIterations={8}
 				maxPixelRatio={1.5}
-				maxFps={30}
-				curl={24}
-				densityDissipation={0.22}
-				velocityDissipation={0.12}
-				splatRadius={0.36}
+				maxFps={45}
+				curl={52}
+				vorticityAdaptive={0.2}
+				densityDissipation={0.28}
+				velocityDissipation={0.08}
+				splatRadius={0.26}
 				splatForce={4200}
 				shading
 				colorful
 				bloom={false}
 				sunrays={false}
-				initialSplatCount={8}
-				autoSplatRate={0.35}
-				autoSplatCount={1}
-				autoSplatSwirl={220}
+				initialSplatCount={14}
+				autoSplatRate={1.1}
+				autoSplatCount={3}
+				autoSplatSwirl={460}
 				pointerInput={false}
 				splatOnHover={false}
 				minContrast={4.5}
@@ -137,10 +163,10 @@
 			{/if}
 		</button>
 	{/if}
-</nav>
+</MetaballContainer>
 
 <style>
-	.nav {
+	:global(.nav.mc-root) {
 		position: relative;
 		z-index: 20;
 		pointer-events: auto;
@@ -149,10 +175,6 @@
 		justify-content: space-between;
 		gap: 20px;
 		padding: 7px 10px 7px 16px;
-		background: var(--card, #ffffff);
-		border: 1px solid var(--hairline, rgba(17, 19, 24, 0.1));
-		border-radius: 999px;
-		box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
 		width: 100%;
 		box-sizing: border-box;
 		align-self: stretch;
@@ -227,9 +249,8 @@
 	}
 
 	@media (max-width: 760px) {
-		.nav {
+		:global(.nav.mc-root) {
 			width: 100%;
-			border-radius: 16px;
 			padding: 10px 14px;
 			gap: 10px 14px;
 			flex-wrap: wrap;
