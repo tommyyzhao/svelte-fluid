@@ -30,6 +30,9 @@ interface CompilerCounter {
 	readonly gl: WebGL2RenderingContext;
 	sources: string[];
 	links: number;
+	/** Links issued when the first LINK_STATUS query (a blocking wait) arrived. */
+	linksAtFirstStatus: number | null;
+	compileStatusQueries: number;
 	failLinkSource: string | null;
 	shaderDeletes: number;
 	programDeletes: number;
@@ -63,6 +66,8 @@ function createCountedCanvas(): { canvas: HTMLCanvasElement; counter: CompilerCo
 		gl,
 		sources: [],
 		links: 0,
+		linksAtFirstStatus: null,
+		compileStatusQueries: 0,
 		failLinkSource: null,
 		shaderDeletes: 0,
 		programDeletes: 0,
@@ -101,11 +106,20 @@ function createCountedCanvas(): { canvas: HTMLCanvasElement; counter: CompilerCo
 	Object.defineProperty(gl, 'getProgramParameter', {
 		configurable: true,
 		value: (program: WebGLProgram, pname: number) => {
+			if (pname === gl.LINK_STATUS) counter.linksAtFirstStatus ??= counter.links;
 			if (
 				pname === gl.LINK_STATUS && counter.failLinkSource &&
 				programSources.get(program)?.has(counter.failLinkSource)
 			) return false;
 			return originalGetProgramParameter(program, pname);
+		}
+	});
+	const originalGetShaderParameter = gl.getShaderParameter.bind(gl);
+	Object.defineProperty(gl, 'getShaderParameter', {
+		configurable: true,
+		value: (shader: WebGLShader, pname: number) => {
+			if (pname === gl.COMPILE_STATUS) counter.compileStatusQueries++;
+			return originalGetShaderParameter(shader, pname);
 		}
 	});
 	Object.defineProperty(gl, 'deleteShader', {
@@ -151,6 +165,21 @@ function once(target: EventTarget, type: string, timeoutMs = 10_000): Promise<Ev
 }
 
 describe('selected engine program compilation', () => {
+	it('issues every construction link before the first blocking status query', () => {
+		// A status query waits for its compile/link. Checking each link before
+		// issuing the next serialised the driver's parallel compile: cold shader
+		// cache, home page, 4.3 s of main-thread stalls before batching, 1.3 s after.
+		const { canvas, counter } = createCountedCanvas();
+		const engine = new FluidEngine({ canvas, autoStart: false, config: SMALL_CONFIG });
+		try {
+			expect(counter.compileStatusQueries).toBe(0);
+			// 13 core passes + the display variant; link-then-check gives 1.
+			expect(counter.linksAtFirstStatus).toBeGreaterThanOrEqual(14);
+		} finally {
+			engine.dispose();
+		}
+	});
+
 	it('omits inactive families and prewarms each family before first use', () => {
 		const { canvas, counter } = createCountedCanvas();
 		const engine = new FluidEngine({ canvas, autoStart: false, config: SMALL_CONFIG });

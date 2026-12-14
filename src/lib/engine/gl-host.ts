@@ -8,7 +8,7 @@
  * Internal: never root-exported, so GL types stay out of public declarations.
  */
 
-import { compileShader, createBlit, getWebGLContext, makeProgram, WebGLUnavailableError } from './gl-utils.js';
+import { compileShader, createBlit, createProgram, finishProgram, getWebGLContext, WebGLUnavailableError } from './gl-utils.js';
 import type { BlitFn, ProgramWrap } from './gl-utils.js';
 import { notifyHost } from './notify-host.js';
 import type { ExtInfo, FBO } from './internal-types.js';
@@ -32,6 +32,8 @@ export interface GlHost {
 	 * siblings share it, so set every uniform and texture binding you read.
 	 */
 	program(name: string, vertex: string, fragment: string, defines?: string[]): ProgramWrap;
+	/** Start linking what program() with the same arguments will return, without waiting (see createProgram). */
+	prefetch(name: string, vertex: string, fragment: string, defines?: string[]): void;
 	/** Draw the shared quad into `target` (null = host drawing buffer). Only inside run(). */
 	blit(target: FBO | null, clear?: boolean): void;
 	/**
@@ -116,6 +118,8 @@ class Host implements GlHost {
 	ext: ExtInfo;
 	private surface: Surface;
 	private programs = new Map<string, ProgramWrap>();
+	/** Linked by prefetch, not yet checked by program(). */
+	private pending = new Map<string, WebGLProgram>();
 	private quad: Quad | null;
 	private activeWidth = 1;
 	private activeHeight = 1;
@@ -133,29 +137,44 @@ class Host implements GlHost {
 	}
 
 	program(name: string, vertex: string, fragment: string, defines?: string[]): ProgramWrap {
+		const key = this.link(name, vertex, fragment, defines);
+		let wrap = this.programs.get(key);
+		if (wrap) return wrap;
+		const pending = this.pending.get(key)!;
+		this.pending.delete(key);
+		wrap = finishProgram(this.gl, pending);
+		this.programs.set(key, wrap);
+		return wrap;
+	}
+
+	prefetch(name: string, vertex: string, fragment: string, defines?: string[]): void {
+		this.link(name, vertex, fragment, defines);
+	}
+
+	/** Cache key; starts the link unless it is cached or already pending. */
+	private link(name: string, vertex: string, fragment: string, defines?: string[]): string {
 		if (!this.quad || this.gl.isContextLost()) throw new Error('svelte-fluid: gl-host context is lost or released');
 		const keywords = [...new Set(defines)].sort();
 		// Source ids keep an edited shader (HMR) from reusing a stale program.
 		const key = JSON.stringify([name, keywords, sourceId(vertex), sourceId(fragment)]);
-		let wrap = this.programs.get(key);
-		if (wrap) return wrap;
+		if (this.programs.has(key) || this.pending.has(key)) return key;
 		const gl = this.gl;
 		// GLSL 300 requires #version before any #define; legacy GLSL has no version.
 		const prefix = keywords.map((keyword) => `#define ${keyword}\n`).join('');
 		const source = (src: string) => src.replace(/^(\s*#version[^\n]*\n)?/, (version) => version + prefix);
+		// Deleting attached shaders only flags them; the program keeps them for error logs.
 		const vs = compileShader(gl, gl.VERTEX_SHADER, source(vertex));
 		try {
 			const fs = compileShader(gl, gl.FRAGMENT_SHADER, source(fragment));
 			try {
-				wrap = makeProgram(gl, vs, fs);
+				this.pending.set(key, createProgram(gl, vs, fs));
 			} finally {
 				gl.deleteShader(fs);
 			}
 		} finally {
 			gl.deleteShader(vs);
 		}
-		this.programs.set(key, wrap);
-		return wrap;
+		return key;
 	}
 
 	blit(target: FBO | null, clear?: boolean): void {
@@ -251,6 +270,7 @@ class Host implements GlHost {
 	private onLost = (event: Event): void => {
 		event.preventDefault();
 		this.programs.clear();
+		this.pending.clear();
 		this.quad = null;
 		for (const presenter of this.instances.values()) presenter.presentedFloor = ++presenter.seq;
 		for (const instance of [...this.instances.keys()]) {
@@ -292,12 +312,14 @@ class Host implements GlHost {
 		this.surface.removeEventListener('webglcontextrestored', this.onRestored);
 		if (!gl.isContextLost()) {
 			for (const wrap of this.programs.values()) gl.deleteProgram(wrap.program);
+			for (const program of this.pending.values()) gl.deleteProgram(program);
 			if (this.quad) {
 				gl.deleteVertexArray(this.quad.vao);
 				for (const buffer of this.quad.buffers) gl.deleteBuffer(buffer);
 			}
 		}
 		this.programs.clear();
+		this.pending.clear();
 		this.quad = null;
 		// Unlike an engine (invariant #6) nothing rebuilds on this context: the
 		// next acquire makes a new host, so free the slot now rather than at GC,

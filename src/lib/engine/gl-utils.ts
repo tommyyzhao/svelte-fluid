@@ -200,7 +200,7 @@ export function supportRenderTextureFormat(
  * for conditional compilation (used for the display material variants and
  * the advection MANUAL_FILTERING fallback).
  *
- * Throws on compile error so library consumers see clear messages.
+ * Compile errors throw from finishProgram/makeProgram, with the shader log.
  */
 export function compileShader(
 	gl: GL,
@@ -208,17 +208,14 @@ export function compileShader(
 	source: string,
 	keywords?: string[] | null
 ): WebGLShader {
-	const finalSource = addKeywords(source, keywords);
 	const shader = gl.createShader(type);
 	if (!shader) throw new Error('svelte-fluid: gl.createShader returned null');
-	gl.shaderSource(shader, finalSource);
+	gl.shaderSource(shader, addKeywords(source, keywords));
 	gl.compileShader(shader);
-
-	if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-		const log = gl.getShaderInfoLog(shader) ?? '(no info log)';
-		gl.deleteShader(shader);
-		throw new Error(`svelte-fluid: shader compile failed:\n${log}\n\nSource:\n${finalSource}`);
-	}
+	// No COMPILE_STATUS query: it is a synchronous wait on the GPU process, so
+	// querying each shader serialises compiles the driver would run in
+	// parallel. finishProgram reports a compile failure (log + source) when the
+	// link it causes fails.
 	return shader;
 }
 
@@ -231,38 +228,25 @@ function addKeywords(source: string, keywords?: string[] | null): string {
 	return prefix + source;
 }
 
-/** Link a vertex + fragment shader pair. Throws on link error. */
+/**
+ * Start linking a vertex + fragment shader pair without waiting for it.
+ * Issue every link a pass needs, then finishProgram each: the first status
+ * query waits, so link-then-check one at a time serialises the driver's
+ * parallel compile (cold Metal cache, 48 engine programs: 3.9 s vs 0.6 s).
+ */
 export function createProgram(gl: GL, vs: WebGLShader, fs: WebGLShader): WebGLProgram {
 	const program = gl.createProgram();
 	if (!program) throw new Error('svelte-fluid: gl.createProgram returned null');
 	gl.attachShader(program, vs);
 	gl.attachShader(program, fs);
 	gl.linkProgram(program);
-
-	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-		const log = gl.getProgramInfoLog(program) ?? '(no info log)';
-		gl.deleteProgram(program);
-		throw new Error(`svelte-fluid: program link failed:\n${log}`);
-	}
 	return program;
 }
 
-/** Pull out every active uniform location into a name-keyed map. */
-export function getUniforms(gl: GL, program: WebGLProgram): Record<string, WebGLUniformLocation | null> {
-	const uniforms: Record<string, WebGLUniformLocation | null> = {};
-	const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number;
-	for (let i = 0; i < count; i++) {
-		const info = gl.getActiveUniform(program, i);
-		if (!info) continue;
-		uniforms[info.name] = gl.getUniformLocation(program, info.name);
-	}
-	return uniforms;
-}
-
-/** Convenience: compile + link + uniforms in one call. */
-export function makeProgram(gl: GL, vs: WebGLShader, fs: WebGLShader): ProgramWrap {
-	const program = createProgram(gl, vs, fs);
+/** Wait for a createProgram link and read its uniforms. Throws (and deletes it) on compile or link error. */
+export function finishProgram(gl: GL, program: WebGLProgram): ProgramWrap {
 	try {
+		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw linkError(gl, program);
 		const uniforms = getUniforms(gl, program);
 		return {
 			program,
@@ -277,6 +261,32 @@ export function makeProgram(gl: GL, vs: WebGLShader, fs: WebGLShader): ProgramWr
 	}
 }
 
+function linkError(gl: GL, program: WebGLProgram): Error {
+	for (const shader of gl.getAttachedShaders(program) ?? []) {
+		if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) continue;
+		const log = gl.getShaderInfoLog(shader) ?? '(no info log)';
+		return new Error(`svelte-fluid: shader compile failed:\n${log}\n\nSource:\n${gl.getShaderSource(shader)}`);
+	}
+	return new Error(`svelte-fluid: program link failed:\n${gl.getProgramInfoLog(program) ?? '(no info log)'}`);
+}
+
+/** Pull out every active uniform location into a name-keyed map. */
+export function getUniforms(gl: GL, program: WebGLProgram): Record<string, WebGLUniformLocation | null> {
+	const uniforms: Record<string, WebGLUniformLocation | null> = {};
+	const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number;
+	for (let i = 0; i < count; i++) {
+		const info = gl.getActiveUniform(program, i);
+		if (!info) continue;
+		uniforms[info.name] = gl.getUniformLocation(program, info.name);
+	}
+	return uniforms;
+}
+
+/** Link + uniforms in one call, waiting for this program alone. */
+export function makeProgram(gl: GL, vs: WebGLShader, fs: WebGLShader): ProgramWrap {
+	return finishProgram(gl, createProgram(gl, vs, fs));
+}
+
 /**
  * Multi-variant material — a single fragment shader source compiled with
  * different `#define` keyword sets, used by the display shader to toggle
@@ -287,6 +297,7 @@ export function makeProgram(gl: GL, vs: WebGLShader, fs: WebGLShader): ProgramWr
 export class Material {
 	private programs = new Map<string, ProgramWrap>();
 	private fragmentShaders = new Map<string, WebGLShader>();
+	private linking = new Map<string, WebGLProgram>();
 	activeProgram: WebGLProgram | null = null;
 	uniforms: Record<string, WebGLUniformLocation | null> = {};
 
@@ -300,6 +311,15 @@ export class Material {
 		private fragmentShaderSource: string
 	) {}
 
+	/** Start linking an own-context variant without waiting (see createProgram); prepareKeywords finishes it. */
+	prefetchKeywords(keywords: string[]): void {
+		const hash = [...keywords].sort().join(',');
+		if (typeof this.vertexShader === 'function' || this.programs.has(hash) || this.linking.has(hash)) return;
+		const fragmentShader = compileShader(this.gl, this.gl.FRAGMENT_SHADER, this.fragmentShaderSource, keywords);
+		this.fragmentShaders.set(hash, fragmentShader);
+		this.linking.set(hash, createProgram(this.gl, this.vertexShader, fragmentShader));
+	}
+
 	prepareKeywords(keywords: string[]): string {
 		const hash = [...keywords].sort().join(',');
 		if (this.programs.has(hash)) return hash;
@@ -308,19 +328,15 @@ export class Material {
 			return hash;
 		}
 
-		const fragmentShader = compileShader(
-			this.gl,
-			this.gl.FRAGMENT_SHADER,
-			this.fragmentShaderSource,
-			keywords
-		);
+		this.prefetchKeywords(keywords);
+		const program = this.linking.get(hash)!;
+		this.linking.delete(hash);
 		try {
-			const program = makeProgram(this.gl, this.vertexShader, fragmentShader);
-			this.programs.set(hash, program);
-			this.fragmentShaders.set(hash, fragmentShader);
+			this.programs.set(hash, finishProgram(this.gl, program));
 			return hash;
 		} catch (error) {
-			this.gl.deleteShader(fragmentShader);
+			this.gl.deleteShader(this.fragmentShaders.get(hash)!);
+			this.fragmentShaders.delete(hash);
 			throw error;
 		}
 	}
@@ -344,6 +360,11 @@ export class Material {
 
 	dispose(): void {
 		if (typeof this.vertexShader === 'function') this.programs.clear();
+		for (const [hash, program] of this.linking) {
+			this.gl.deleteProgram(program);
+			this.gl.deleteShader(this.fragmentShaders.get(hash)!);
+		}
+		this.linking.clear();
 		for (const [hash, p] of this.programs) {
 			const fs = this.fragmentShaders.get(hash);
 			if (fs) {

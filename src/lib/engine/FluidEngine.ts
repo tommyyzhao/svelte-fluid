@@ -62,8 +62,10 @@ import {
 	createBlit,
 	createDoubleFBO,
 	createFBO,
+	createProgram,
 	disposeDoubleFBO,
 	disposeFBO,
+	finishProgram,
 	getResolution,
 	getTextureScale,
 	getWebGLContext,
@@ -3229,18 +3231,25 @@ export class FluidEngine implements FluidHandle {
 			this.blit = rawBlit;
 		}
 
-		for (const name of CORE_PROGRAM_NAMES) this.assignProgram(name, this.linkCompiledProgram(name));
-		for (const name of this.selectedOptionalPrograms(this.config)) {
-			if (name.startsWith('tracer') && this.tracerFailure) continue;
-			try { this.assignProgram(name, this.linkCompiledProgram(name)); }
-			catch (error) { if (!name.startsWith('tracer')) throw error; this.warnTracers(error); }
-		}
-
 		// On restore, Material still owns stale handles from the lost context.
 		if (this.displayMaterial) this.displayMaterial.dispose();
+		const display = (keywords: string[]) => ['fluid:display', S.baseVertexShader, S.displayShaderSource, keywords] as const;
 		this.displayMaterial = host
-			? new Material(gl, (keywords) => host.program('fluid:display', S.baseVertexShader, S.displayShaderSource, keywords), S.displayShaderSource)
+			? new Material(gl, (keywords) => host.program(...display(keywords)), S.displayShaderSource)
 			: new Material(gl, this.baseVertexShader, S.displayShaderSource);
+
+		// Start every link, the display variant included, before the first
+		// status query (see createProgram).
+		const names = [...CORE_PROGRAM_NAMES, ...this.selectedOptionalPrograms(this.config)].filter(
+			(name) => !(name.startsWith('tracer') && this.tracerFailure)
+		);
+		const started = new Map(names.map((name) => [name, this.startProgram(name)]));
+		if (host) host.prefetch(...display(this.displayKeywords(this.config)));
+		else this.displayMaterial.prefetchKeywords(this.displayKeywords(this.config));
+		for (const name of names) {
+			try { this.assignProgram(name, this.host ? this.cachedProgram(name) : finishProgram(gl, started.get(name)!)); }
+			catch (error) { if (!name.startsWith('tracer')) throw error; this.warnTracers(error); }
+		}
 
 		// 1x1 black fallback for sticky mask (prevents undefined sampler reads)
 		if (this.stickyFallbackTexture) gl.deleteTexture(this.stickyFallbackTexture);
@@ -3439,6 +3448,10 @@ export class FluidEngine implements FluidHandle {
 
 	/** Program from the shared host cache; keyed by engine pass name plus defines. */
 	private cachedProgram(name: EngineProgramName): ProgramWrap {
+		return this.host!.program(...this.hostProgramArgs(name));
+	}
+
+	private hostProgramArgs(name: EngineProgramName): [string, string, string, string[] | undefined] {
 		const vertex =
 			name === 'tracerSplat'
 				? T.tracerSplatVertex
@@ -3450,16 +3463,20 @@ export class FluidEngine implements FluidHandle {
 							? S.blurVertexShader
 							: S.baseVertexShader;
 		const defines = (name === 'advection' || name === 'thermalAdvection') && !this.ext.supportLinearFiltering ? ['MANUAL_FILTERING'] : undefined;
-		return this.host!.program(`fluid:${name}`, vertex, this.fragmentSource(name), defines);
+		return [`fluid:${name}`, vertex, this.fragmentSource(name), defines];
 	}
 
-	private linkCompiledProgram(name: EngineProgramName): ProgramWrap {
-		if (this.host) return this.cachedProgram(name);
+	/** Start the link without waiting; null on the host, whose cache holds it. */
+	private startProgram(name: EngineProgramName): WebGLProgram | null {
+		if (this.host) {
+			this.host.prefetch(...this.hostProgramArgs(name));
+			return null;
+		}
 		const fragment = this._fragmentShadersByName[name];
 		if (!fragment) throw new Error(`svelte-fluid: selected shader ${name} was not compiled`);
 		const vertex = this.programVertex(name);
 		if (!vertex) throw new Error(`svelte-fluid: selected vertex shader for ${name} was not compiled`);
-		return makeProgram(this.gl, vertex, fragment);
+		return createProgram(this.gl, vertex, fragment);
 	}
 
 	private programVertex(name: EngineProgramName): WebGLShader {

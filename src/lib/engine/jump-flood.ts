@@ -9,7 +9,7 @@
  * bilinearly filterable R16F. WebGL1 keeps the coverage-texture path.
  */
 
-import { compileShader, createDoubleFBO, createFBO, disposeDoubleFBO, disposeFBO, makeProgram } from './gl-utils.js';
+import { compileShader, createDoubleFBO, createFBO, createProgram, disposeDoubleFBO, disposeFBO, finishProgram } from './gl-utils.js';
 import type { BlitFn, GL, ProgramWrap } from './gl-utils.js';
 import type { DoubleFBO, ExtInfo, FBO } from './internal-types.js';
 import { jumpFloodDistanceShader, jumpFloodSeedShader, jumpFloodStepShader } from './shaders.js';
@@ -93,7 +93,9 @@ export class JumpFlood {
 			return;
 		}
 		this.shaders = Object.values(sources).map((src) => compileShader(gl, gl.FRAGMENT_SHADER, src));
-		[this.seed, this.step, this.distance] = this.shaders.map((fs) => makeProgram(gl, programs, fs));
+		// Link all three before the first status wait (see createProgram).
+		const linking = this.shaders.map((fs) => createProgram(gl, programs, fs));
+		[this.seed, this.step, this.distance] = linking.map((program) => finishProgram(gl, program));
 	}
 
 	/** Build (or rebuild into `out`) the SDF of a `w`×`h` coverage texture. */
