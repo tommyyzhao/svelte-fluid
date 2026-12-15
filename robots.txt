@@ -1,0 +1,35 @@
+User-agent: *
+Allow: /
+Disallow: /afterglow
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /afterglow
+
+User-agent: GPTBot
+Allow: /
+Disallow: /afterglow
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /afterglow
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /afterglow
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /afterglow
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /afterglow
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /afterglow
+
+Sitemap: https://svelte-fluid.dev/sitemap.xml
+
+# Machine-readable docs index: https://svelte-fluid.dev/llms.txt

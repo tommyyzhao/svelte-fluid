@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="72%">
+      <stop offset="0%" stop-color="#1d3d3a"/>
+      <stop offset="65%" stop-color="#132928"/>
+      <stop offset="100%" stop-color="#0d1e1e"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#dec184"/>
+      <stop offset="48%" stop-color="#b69356"/>
+      <stop offset="100%" stop-color="#7c6034"/>
+    </linearGradient>
+    <linearGradient id="goldSoft" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8b6e3c" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#c9ab6f" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#765c32" stop-opacity="0.72"/>
+    </linearGradient>
+    <pattern id="weave" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 4h8M4 0v8" stroke="#ffffff" stroke-opacity="0.025" stroke-width="0.6"/>
+      <path d="M0 0l8 8M8 0l-8 8" stroke="#000000" stroke-opacity="0.05" stroke-width="0.5"/>
+    </pattern>
+    <!-- Single symmetrical damask motif centered at (0,0), spanning ~110x110 -->
+    <g id="motif">
+      <!-- Outer ogee scrollwork -->
+      <path d="M0,-62 C16,-48 38,-44 46,-24 C52,-8 36,6 28,16 C22,24 38,34 32,48 C24,62 8,54 0,66 C-8,54 -24,62 -32,48 C-38,34 -22,24 -28,16 C-36,6 -52,-8 -46,-24 C-38,-44 -16,-48 0,-62 Z"
+            fill="none" stroke="url(#goldSoft)" stroke-width="2.2"/>
+      <!-- Acanthus side plumes -->
+      <path d="M0,-44 C12,-34 26,-34 32,-18 C36,-6 24,4 16,10 C22,2 24,-10 18,-18 C12,-26 4,-24 0,-18 C-4,-24 -12,-26 -18,-18 C-24,-10 -22,2 -16,10 C-24,4 -36,-6 -32,-18 C-26,-34 -12,-34 0,-44 Z"
+            fill="url(#gold)" fill-opacity="0.78"/>
+      <!-- Lower fleur-de-lis scrolls -->
+      <path d="M0,12 C10,18 24,20 26,34 C28,44 16,50 8,44 C14,42 16,34 12,28 C8,22 2,26 0,34 C-2,26 -8,22 -12,28 C-16,34 -14,42 -8,44 C-16,50 -28,44 -26,34 C-24,20 -10,18 0,12 Z"
+            fill="url(#gold)" fill-opacity="0.72"/>
+      <!-- Central crown & finial -->
+      <path d="M0,-58 C5,-48 7,-38 0,-30 C-7,-38 -5,-48 0,-58 Z" fill="url(#gold)"/>
+      <path d="M0,-14 C9,-6 12,8 0,20 C-12,8 -9,-6 0,-14 Z" fill="#142d2b" stroke="url(#gold)" stroke-width="2"/>
+      <circle cx="0" cy="3" r="4.2" fill="url(#gold)"/>
+      <!-- Delicate leafy tendrils -->
+      <path d="M-20,-30 C-34,-36 -48,-30 -54,-14 M20,-30 C34,-36 48,-30 54,-14" fill="none" stroke="url(#gold)" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M-18,22 C-32,26 -44,20 -50,6 M18,22 C32,26 44,20 50,6" fill="none" stroke="url(#goldSoft)" stroke-width="1.4" stroke-linecap="round"/>
+      <!-- Leaf accents -->
+      <ellipse cx="-44" cy="-24" rx="5.5" ry="2.4" transform="rotate(-32 -44 -24)" fill="url(#gold)" fill-opacity="0.82"/>
+      <ellipse cx="44" cy="-24" rx="5.5" ry="2.4" transform="rotate(32 44 -24)" fill="url(#gold)" fill-opacity="0.82"/>
+      <ellipse cx="-40" cy="18" rx="5" ry="2.2" transform="rotate(28 -40 18)" fill="url(#gold)" fill-opacity="0.75"/>
+      <ellipse cx="40" cy="18" rx="5" ry="2.2" transform="rotate(-28 40 18)" fill="url(#gold)" fill-opacity="0.75"/>
+      <circle cx="0" cy="52" r="3" fill="url(#gold)"/>
+    </g>
+    <!-- Small diamond rosette between half-drop medallions -->
+    <g id="rosette">
+      <path d="M0,-14 L6,-4 L14,0 L6,4 L0,14 L-6,4 L-14,0 L-6,-4 Z" fill="url(#gold)" fill-opacity="0.55"/>
+      <circle cx="0" cy="0" r="2.8" fill="#132928" stroke="url(#gold)" stroke-width="1.2"/>
+    </g>
+  </defs>
+
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <rect width="256" height="256" fill="url(#weave)"/>
+
+  <!-- Interlocking lattice hairlines (seamless across tile edges) -->
+  <path d="M0,0 C64,32 64,96 128,128 C192,96 192,32 256,0 M0,256 C64,224 64,160 128,128 C192,160 192,224 256,256"
+        fill="none" stroke="#c5a468" stroke-opacity="0.22" stroke-width="1.2"/>
+  <path d="M128,0 C96,64 32,64 0,128 C32,192 96,192 128,256 M128,0 C160,64 224,64 256,128 C224,192 160,192 128,256"
+        fill="none" stroke="#c5a468" stroke-opacity="0.16" stroke-width="1"/>
+
+  <!-- Center medallion + 4 corner quarter-medallions (seamless half-drop tile!) -->
+  <use href="#motif" transform="translate(128,128)"/>
+  <use href="#motif" transform="translate(0,0)"/>
+  <use href="#motif" transform="translate(256,0)"/>
+  <use href="#motif" transform="translate(0,256)"/>
+  <use href="#motif" transform="translate(256,256)"/>
+
+  <!-- Edge midpoint rosettes (seamless across opposing edges) -->
+  <use href="#rosette" transform="translate(128,0)"/>
+  <use href="#rosette" transform="translate(128,256)"/>
+  <use href="#rosette" transform="translate(0,128)"/>
+  <use href="#rosette" transform="translate(256,128)"/>
+</svg>
