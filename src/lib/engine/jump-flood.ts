@@ -65,6 +65,23 @@ export function supportsJumpFlood(ext: ExtInfo | undefined): boolean {
 /** Compiles a fragment through a shared cache that owns the result (gl-host, ADR-0088). */
 export type JumpFloodProgramFactory = (name: string, fragment: string) => ProgramWrap;
 
+/** Program name -> fragment source, in seed, step, distance order. */
+export const JUMP_FLOOD_SOURCES: Readonly<Record<string, string>> = {
+	'jfa-seed': jumpFloodSeedShader,
+	'jfa-step': jumpFloodStepShader,
+	'jfa-distance': jumpFloodDistanceShader
+};
+
+/** Start the three own-context links without waiting (see createProgram); JumpFlood finishes them. */
+export function startJumpFloodPrograms(gl: GL, vertex: WebGLShader): WebGLProgram[] {
+	return Object.values(JUMP_FLOOD_SOURCES).map((src) => {
+		const fragment = compileShader(gl, gl.FRAGMENT_SHADER, src);
+		const program = createProgram(gl, vertex, fragment);
+		gl.deleteShader(fragment); // Only flagged while attached: freed with the program.
+		return program;
+	});
+}
+
 /**
  * Owns the three JFA programs and a reusable seed ping-pong pair. One
  * instance serves every mask of an engine; outputs are owned by the caller
@@ -76,26 +93,23 @@ export class JumpFlood {
 	private seed: ProgramWrap;
 	private step: ProgramWrap;
 	private distance: ProgramWrap;
-	private shaders: WebGLShader[] = [];
 	private ownsPrograms: boolean;
 	private seeds: DoubleFBO | null = null;
 
 	constructor(
 		private gl: GL,
 		private ext: ExtInfo,
-		programs: WebGLShader | JumpFloodProgramFactory,
+		/** A program cache, a vertex shader, or links from startJumpFloodPrograms. */
+		programs: WebGLShader | WebGLProgram[] | JumpFloodProgramFactory,
 		private blit: BlitFn
 	) {
-		const sources = { 'jfa-seed': jumpFloodSeedShader, 'jfa-step': jumpFloodStepShader, 'jfa-distance': jumpFloodDistanceShader };
 		this.ownsPrograms = typeof programs !== 'function';
 		if (typeof programs === 'function') {
-			[this.seed, this.step, this.distance] = Object.entries(sources).map(([name, src]) => programs(name, src));
+			[this.seed, this.step, this.distance] = Object.entries(JUMP_FLOOD_SOURCES).map(([name, src]) => programs(name, src));
 			return;
 		}
-		this.shaders = Object.values(sources).map((src) => compileShader(gl, gl.FRAGMENT_SHADER, src));
-		// Link all three before the first status wait (see createProgram).
-		const linking = this.shaders.map((fs) => createProgram(gl, programs, fs));
-		[this.seed, this.step, this.distance] = linking.map((program) => finishProgram(gl, program));
+		const started = Array.isArray(programs) ? programs : startJumpFloodPrograms(gl, programs);
+		[this.seed, this.step, this.distance] = started.map((program) => finishProgram(gl, program));
 	}
 
 	/** Build (or rebuild into `out`) the SDF of a `w`×`h` coverage texture. */
@@ -151,7 +165,5 @@ export class JumpFlood {
 		disposeDoubleFBO(gl, this.seeds ?? undefined);
 		this.seeds = null;
 		if (this.ownsPrograms) for (const p of [this.seed, this.step, this.distance]) gl.deleteProgram(p.program);
-		for (const s of this.shaders) gl.deleteShader(s);
-		this.shaders = [];
 	}
 }

@@ -276,7 +276,14 @@ uniform float uBodyRadius;      // corner radius in CSS px
 uniform float uMinorR;          // min(halfW, halfH) in CSS px
 uniform float uDpr;             // devicePixelRatio
 uniform int uShape;             // 0=pill, 1=circle, 2=squircle, 3=rounded
-uniform int uLook;              // 0=glass, 1=mercury, 2=gel, 3=fluid
+// 0=glass, 1=mercury, 2=gel, 3=fluid. The engine defines LOOK so only that
+// look's branch survives: the 4-look shader links ~3x slower (cold glass:
+// ~115-170 ms vs ~41 ms) for no per-pixel gain.
+#ifdef LOOK
+const int uLook = LOOK;
+#else
+uniform int uLook;
+#endif
 uniform float uTone;            // 0.0=light page, 1.0=dark page
 uniform float uFocus;           // 0.0 or 1.0 (focus-visible ring)
 

@@ -202,6 +202,7 @@
 			const fe = new FluidEngine({
 				canvas: c,
 				preferSharedContext: true,
+				deferInit: true,
 				config: {
 					simResolution: 48,
 					dyeResolution: 96,

@@ -82,6 +82,10 @@ export function getWebGLContext(
 		);
 	}
 
+	// Before any link: Chrome answers COMPLETION_STATUS_KHR without blocking
+	// only for programs linked after the extension was enabled (see linkDone).
+	gl.getExtension('KHR_parallel_shader_compile');
+
 	let halfFloat: OES_texture_half_float | null = null;
 	let supportLinearFiltering: unknown;
 	if (isWebGL2) {
@@ -261,6 +265,16 @@ export function finishProgram(gl: GL, program: WebGLProgram): ProgramWrap {
 	}
 }
 
+/**
+ * Whether a createProgram link has finished, without waiting
+ * (KHR_parallel_shader_compile). True where the extension is missing, so
+ * callers fall through to finishProgram's blocking wait as before.
+ */
+export function linkDone(gl: GL, program: WebGLProgram): boolean {
+	const ext = gl.getExtension('KHR_parallel_shader_compile');
+	return !ext || gl.getProgramParameter(program, ext.COMPLETION_STATUS_KHR) === true;
+}
+
 function linkError(gl: GL, program: WebGLProgram): Error {
 	for (const shader of gl.getAttachedShaders(program) ?? []) {
 		if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) continue;
@@ -318,6 +332,12 @@ export class Material {
 		const fragmentShader = compileShader(this.gl, this.gl.FRAGMENT_SHADER, this.fragmentShaderSource, keywords);
 		this.fragmentShaders.set(hash, fragmentShader);
 		this.linking.set(hash, createProgram(this.gl, this.vertexShader, fragmentShader));
+	}
+
+	/** True once prepareKeywords(keywords) would not wait on a prefetched link. */
+	linked(keywords: string[]): boolean {
+		const program = this.linking.get([...keywords].sort().join(','));
+		return !program || linkDone(this.gl, program);
 	}
 
 	prepareKeywords(keywords: string[]): string {

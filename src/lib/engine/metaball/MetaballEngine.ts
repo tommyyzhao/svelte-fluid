@@ -173,13 +173,18 @@ export class MetaballEngine {
 			onContextRestored: () => this.handleContextRestored()
 		};
 		this.host = acquireGlHost(this.hostAdapter);
-		// Pre-warm the instanced droplet portal shader on the shared host cache so the first slash never hitches.
-		if (this.config.escapeBounds && this.config.pinchOff) {
-			try {
-				this.host.program('metaball-droplet-instanced', DROPLET_INSTANCED_VS, DROPLET_INSTANCED_FS);
-			} catch {
-				// Non-fatal: portal compiles lazily if needed.
+		// Start links now without waiting on them: the body program for the first
+		// frame (onFrame skips frames until it is ready) and the droplet portal so
+		// the first slash never hitches.
+		try {
+			this.host.prefetch(...this.programArgs());
+			if (this.config.escapeBounds && this.config.pinchOff) {
+				this.host.prefetch('metaball-droplet-instanced', DROPLET_INSTANCED_VS, DROPLET_INSTANCED_FS);
 			}
+			// Start compiling now, not at the end of this task.
+			this.host.gl.flush();
+		} catch {
+			// Non-fatal (host lost at construction): programs link on first use after restore.
 		}
 		this.fps = trackFps(this.canvas);
 		this.invalidate();
@@ -222,6 +227,7 @@ export class MetaballEngine {
 		}
 		if (patch.look !== undefined && patch.look !== prev.look) {
 			prev.look = patch.look;
+			this.programWrap = null;
 			if (!this.customAccent && patch.accent === undefined) {
 				prev.accent = { ...DEFAULT_ACCENT[patch.look] };
 			}
@@ -553,6 +559,11 @@ export class MetaballEngine {
 		} else {
 			this.fluidIdleGate.reset();
 		}
+		// Never block the frame on a cold shader link; the first frame waits instead.
+		if (!this.programWrap && this.host && !this.lost && !this.host.ready(...this.programArgs())) {
+			this.schedule();
+			return;
+		}
 		const dt = this.lastNow ? Math.min((now - this.lastNow) / 1000, 1 / 20) : 1 / 60;
 		this.lastNow = now;
 		if (this.tick(dt, true) && this.host && !this.lost) {
@@ -633,7 +644,7 @@ export class MetaballEngine {
 		if (!host) return;
 
 		if (!this.programWrap) {
-			this.programWrap = host.program('metaball', METABALL_VS, METABALL_FS);
+			this.programWrap = host.program(...this.programArgs());
 		}
 		const prog = this.programWrap;
 		const geom = this.physics.getGeometry();
@@ -739,6 +750,11 @@ export class MetaballEngine {
 		if (u.uHasTextTex) gl.uniform1f(u.uHasTextTex, hasText);
 
 		host.blit(null, true);
+	}
+
+	/** The body program, specialised to the current look (see METABALL_FS LOOK). */
+	private programArgs(): [string, string, string, string[]] {
+		return ['metaball', METABALL_VS, METABALL_FS, [`LOOK ${METABALL_LOOK_ID[this.config.look]}`]];
 	}
 
 	private freeTextReliefTexture(): void {

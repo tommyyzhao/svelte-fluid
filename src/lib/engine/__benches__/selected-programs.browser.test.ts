@@ -180,6 +180,56 @@ describe('selected engine program compilation', () => {
 		}
 	});
 
+	it('defers construction (deferInit) until links finish, never waiting on them', async () => {
+		const make = () => {
+			const { canvas, counter } = createCountedCanvas();
+			const gl = counter.gl;
+			const ext = gl.getExtension('KHR_parallel_shader_compile');
+			const state = { linked: false };
+			const original = gl.getProgramParameter.bind(gl);
+			Object.defineProperty(gl, 'getProgramParameter', {
+				configurable: true,
+				value: (program: WebGLProgram, pname: number) =>
+					ext && pname === ext.COMPLETION_STATUS_KHR && !state.linked ? false : original(program, pname)
+			});
+			const engine = new FluidEngine({ canvas, autoStart: false, deferInit: true, config: SMALL_CONFIG });
+			const internals = engine as unknown as { initPending: boolean; programsLinked(): boolean };
+			return { engine, counter, state, pending: () => internals.initPending, linked: () => internals.programsLinked(), ext };
+		};
+
+		const a = make();
+		if (!a.ext) return a.engine.dispose(); // Without the extension construction finishes synchronously.
+		try {
+			expect(a.pending()).toBe(true);
+			expect(a.counter.linksAtFirstStatus).toBeNull();
+			renderOne(a.engine);
+			expect(a.pending()).toBe(true);
+			a.state.linked = true;
+			// Completion status updates asynchronously, after the links reach the GPU process.
+			for (let i = 0; i < 300 && !a.linked(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+			renderOne(a.engine);
+			expect(a.pending()).toBe(false);
+			expect(a.counter.linksAtFirstStatus).toBeGreaterThanOrEqual(14);
+		} finally {
+			a.engine.dispose();
+		}
+
+		// A GL-touching call finishes it synchronously; dispose while pending builds nothing.
+		const b = make();
+		try {
+			b.engine.splat(0.5, 0.5, 10, 0, { r: 1, g: 0, b: 0 });
+			expect(b.pending()).toBe(false);
+		} finally {
+			b.engine.dispose();
+		}
+		const c = make();
+		const linksBeforeDispose = c.counter.links;
+		c.engine.dispose();
+		expect(c.pending()).toBe(false);
+		expect(c.counter.links).toBe(linksBeforeDispose);
+		expect(c.counter.linksAtFirstStatus).toBeNull();
+	});
+
 	it('omits inactive families and prewarms each family before first use', () => {
 		const { canvas, counter } = createCountedCanvas();
 		const engine = new FluidEngine({ canvas, autoStart: false, config: SMALL_CONFIG });

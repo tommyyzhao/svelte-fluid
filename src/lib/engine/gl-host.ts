@@ -8,7 +8,7 @@
  * Internal: never root-exported, so GL types stay out of public declarations.
  */
 
-import { compileShader, createBlit, createProgram, finishProgram, getWebGLContext, WebGLUnavailableError } from './gl-utils.js';
+import { compileShader, createBlit, createProgram, finishProgram, getWebGLContext, linkDone, WebGLUnavailableError } from './gl-utils.js';
 import type { BlitFn, ProgramWrap } from './gl-utils.js';
 import { notifyHost } from './notify-host.js';
 import type { ExtInfo, FBO } from './internal-types.js';
@@ -34,6 +34,11 @@ export interface GlHost {
 	program(name: string, vertex: string, fragment: string, defines?: string[]): ProgramWrap;
 	/** Start linking what program() with the same arguments will return, without waiting (see createProgram). */
 	prefetch(name: string, vertex: string, fragment: string, defines?: string[]): void;
+	/**
+	 * Prefetch, then whether program() would return without waiting. Poll from a
+	 * frame callback and skip the frame while false; a cold link can take 100+ ms.
+	 */
+	ready(name: string, vertex: string, fragment: string, defines?: string[]): boolean;
 	/** Draw the shared quad into `target` (null = host drawing buffer). Only inside run(). */
 	blit(target: FBO | null, clear?: boolean): void;
 	/**
@@ -151,6 +156,11 @@ class Host implements GlHost {
 		this.link(name, vertex, fragment, defines);
 	}
 
+	ready(name: string, vertex: string, fragment: string, defines?: string[]): boolean {
+		const pending = this.pending.get(this.link(name, vertex, fragment, defines));
+		return !pending || linkDone(this.gl, pending);
+	}
+
 	/** Cache key; starts the link unless it is cached or already pending. */
 	private link(name: string, vertex: string, fragment: string, defines?: string[]): string {
 		if (!this.quad || this.gl.isContextLost()) throw new Error('svelte-fluid: gl-host context is lost or released');
@@ -207,8 +217,7 @@ class Host implements GlHost {
 		const height = Math.max(1, instance.canvas.height);
 		// Grow monotonically to the high-water mark: shrinking per instance
 		// reallocates the Metal/ANGLE backing store on every sibling draw.
-		if (this.surface.width < width) this.surface.width = width;
-		if (this.surface.height < height) this.surface.height = height;
+		if (this.surface.width < width || this.surface.height < height) this.growSurface();
 		// Respect WebGL drawing-buffer clamping if the driver caps below requested size.
 		const drawW = Math.max(1, Math.min(width, gl.drawingBufferWidth));
 		const drawH = Math.max(1, Math.min(height, gl.drawingBufferHeight));
@@ -291,6 +300,22 @@ class Host implements GlHost {
 			if (this.instances.has(instance)) notifyHost(() => instance.onContextRestored?.(), 'onContextRestored');
 		}
 	};
+
+	/**
+	 * Each resize reallocates the drawing buffer in a synchronous GPU-process
+	 * round trip. Grow once to cover every registered instance instead of one
+	 * instance at a time (home page: 6 resizes -> 3).
+	 */
+	private growSurface(): void {
+		let w = this.surface.width;
+		let h = this.surface.height;
+		for (const inst of this.instances.keys()) {
+			w = Math.max(w, inst.canvas.width);
+			h = Math.max(h, inst.canvas.height);
+		}
+		if (this.surface.width !== w) this.surface.width = w;
+		if (this.surface.height !== h) this.surface.height = h;
+	}
 
 	compactSurface(): void {
 		if (this.gl.isContextLost() || this.instances.size === 0) return;

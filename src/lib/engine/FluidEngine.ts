@@ -66,6 +66,7 @@ import {
 	disposeDoubleFBO,
 	disposeFBO,
 	finishProgram,
+	linkDone,
 	getResolution,
 	getTextureScale,
 	getWebGLContext,
@@ -99,7 +100,7 @@ import { createFrameGate, subscribeFrame } from './frame-scheduler.js';
 import { notifyHost } from './notify-host.js';
 import { acquireGlHost, releaseGlHost } from './gl-host.js';
 import type { GlHost, GlHostInstance } from './gl-host.js';
-import { JumpFlood, supportsJumpFlood } from './jump-flood.js';
+import { JUMP_FLOOD_SOURCES, JumpFlood, startJumpFloodPrograms, supportsJumpFlood } from './jump-flood.js';
 import {
 	MAX_COALESCED_PER_EVENT,
 	MAX_AUTO_SPLAT_COUNT,
@@ -203,6 +204,11 @@ function canUseThermalMrt(
 		!(config.OBSTRUCTIONS && config.OBSTRUCTIONS.length) &&
 		(hasThermalFlow(config.FLOW) || !!config.FLOW?.visualization?.emission)
 	);
+}
+
+/** Shared-host cache arguments for a display material variant. */
+function displayProgramArgs(keywords: string[]): [string, string, string, string[]] {
+	return ['fluid:display', S.baseVertexShader, S.displayShaderSource, keywords];
 }
 
 const CORE_PROGRAM_NAMES = [
@@ -988,6 +994,13 @@ export interface FluidEngineOptions {
 	/** @internal Construct without auto-starting the requestAnimationFrame loop. */
 	autoStart?: boolean;
 	/**
+	 * @internal Never wait on a shader link in the constructor: if links are
+	 * still compiling (KHR_parallel_shader_compile), the frame loop finishes
+	 * construction once they are done. Any GL-touching call finishes it first,
+	 * synchronously. A cold link set can block the main thread 100+ ms.
+	 */
+	deferInit?: boolean;
+	/**
 	 * @internal Whole-frame benchmark instrumentation. Uses disjoint timer
 	 * queries when available and an explicit CPU submission-time fallback.
 	 */
@@ -1407,16 +1420,9 @@ export class FluidEngine implements FluidHandle {
 				this.withGl(() => {
 					this.clearGlErrors();
 					this.profileLifecycle('shaderCompile', () => this.compileShaders());
-					this.profileLifecycle('programLink', () => this.initBuffersAndPrograms());
-					this.profileLifecycle('initialAllocation', () => this.allocateResources());
-					this.checkGlErrors('construction');
-					if (this.config.DISTORTION_IMAGE_URL) {
-						this.loadDistortionImage(this.config.DISTORTION_IMAGE_URL);
-					}
-					if (this.config.REVEAL_COVER_IMAGE_URL) {
-						this.loadRevealCoverImage(this.config.REVEAL_COVER_IMAGE_URL);
-					}
-					this.replayOpeningScene();
+					this.startPrograms();
+					if (opts.deferInit && !this.programsLinked()) this.initPending = true;
+					else this.completeInit('construction');
 				});
 			}
 
@@ -1443,6 +1449,28 @@ export class FluidEngine implements FluidHandle {
 			ownGl?.getExtension('WEBGL_lose_context')?.loseContext();
 			throw err;
 		}
+	}
+
+	/** Finish links, allocate, and replay the opening scene (construction and restore). */
+	private completeInit(phase: string): void {
+		this.profileLifecycle('programLink', () => this.finishPrograms());
+		this.profileLifecycle('initialAllocation', () => this.allocateResources());
+		this.checkGlErrors(phase);
+		// Images are GL textures: (re)load them with every fresh resource set.
+		if (this.config.DISTORTION_IMAGE_URL) {
+			this.loadDistortionImage(this.config.DISTORTION_IMAGE_URL);
+		}
+		if (this.config.REVEAL_COVER_IMAGE_URL) {
+			this.loadRevealCoverImage(this.config.REVEAL_COVER_IMAGE_URL);
+		}
+		this.replayOpeningScene();
+	}
+
+	/** Finish a deferred construction now, waiting on any link still compiling. */
+	private ensureReady(): void {
+		if (!this.initPending) return;
+		this.initPending = false;
+		this.withGl(() => this.completeInit('construction'));
 	}
 
 	/** Every GL resource group, freshly allocated (construction and restore). */
@@ -1479,6 +1507,7 @@ export class FluidEngine implements FluidHandle {
 	private withGl<T>(fn: () => T): T | undefined {
 		// After dispose a shared engine has no host scope: never touch the context.
 		if (this.disposed) return undefined;
+		this.ensureReady();
 		const host = this.host;
 		if (!host || this.glDepth > 0) return fn();
 		let out: T | undefined;
@@ -1841,6 +1870,7 @@ export class FluidEngine implements FluidHandle {
 	 * frame, render once, and stay stopped. resume() leaves the still.
 	 */
 	settleStill(): void {
+		this.ensureReady();
 		if (this.disposed) return;
 		this.stopRaf();
 		this.resetPerformanceGovernor();
@@ -1886,6 +1916,7 @@ export class FluidEngine implements FluidHandle {
 
 	/** @internal Present a stale frame while the loop is stopped (resize/config change in a still). */
 	renderOnce(): void {
+		this.ensureReady();
 		if (this.disposed || this.contextLost || this.failed || this.rafRunning || !this.renderDirty) return;
 		this.renderCore(null);
 		this.renderDirty = false;
@@ -1901,6 +1932,7 @@ export class FluidEngine implements FluidHandle {
 	 * rebuilds resources against them.
 	 */
 	resize(width: number, height: number): boolean {
+		this.ensureReady();
 		if (this.disposed || !Number.isFinite(width) || !Number.isFinite(height)) return false;
 		const viewport = this.contextLost
 			? null
@@ -1970,6 +2002,7 @@ export class FluidEngine implements FluidHandle {
 	 * loop while keeping the timebase deterministic.
 	 */
 	advance(steps: number, dt: number): void {
+		this.ensureReady();
 		if (this.disposed || this.contextLost || this.failed) return;
 		if (!Number.isFinite(steps) || steps <= 0 || dt <= 0) return;
 		const count = Math.max(0, Math.floor(steps));
@@ -2004,6 +2037,7 @@ export class FluidEngine implements FluidHandle {
 	 * NOT display coverage. The byte fallback quantizes/clips this readback.
 	 */
 	readField(field: ReadField, options: ReadFieldOptions = {}): ReadFieldResult {
+		this.ensureReady();
 		if (this.disposed || this.contextLost) {
 			throw new Error('svelte-fluid: cannot readField while context is unavailable');
 		}
@@ -2018,6 +2052,7 @@ export class FluidEngine implements FluidHandle {
 	 * row-major BOTTOM row first. Exact area/box average, not point/linear sampling.
 	 */
 	queueVelocitySnapshot(tick: number, width: number, height: number): boolean {
+		this.ensureReady();
 		if (this.disposed || this.contextLost || this.failed) return false;
 		if (
 			!Number.isSafeInteger(tick) ||
@@ -2355,6 +2390,7 @@ export class FluidEngine implements FluidHandle {
 	 * failed frame.
 	 */
 	setConfig(patch: FluidConfig): void {
+		this.ensureReady();
 		if (this.disposed || this.contextLost || this.failed) return;
 		const next = resolvePatch(patch, this.config);
 		this.applyHardwareLimits(next);
@@ -2569,6 +2605,10 @@ export class FluidEngine implements FluidHandle {
 	private handleContextLost(e?: Event): void {
 		e?.preventDefault(); // Signals to the browser we intend to restore
 		this.contextLost = true;
+		// Restore rebuilds everything, a pending deferred construction included.
+		this.startedPrograms = null;
+		this.startedJumpFlood = null;
+		this.initPending = false;
 		this.invalidateVelocitySnapshots();
 		this.velocitySnapshotProgram = null;
 		this.cancelSettleProbe();
@@ -2591,17 +2631,8 @@ export class FluidEngine implements FluidHandle {
 			this.withGl(() => {
 				this.clearGlErrors();
 				this.profileLifecycle('shaderCompile', () => this.compileShaders());
-				this.profileLifecycle('programLink', () => this.initBuffersAndPrograms());
-				this.profileLifecycle('initialAllocation', () => this.allocateResources());
-				this.checkGlErrors('context restore');
-				// Re-load distortion / reveal cover images (GL textures were lost with context)
-				if (this.config.DISTORTION_IMAGE_URL) {
-					this.loadDistortionImage(this.config.DISTORTION_IMAGE_URL);
-				}
-				if (this.config.REVEAL_COVER_IMAGE_URL) {
-					this.loadRevealCoverImage(this.config.REVEAL_COVER_IMAGE_URL);
-				}
-				this.replayOpeningScene();
+				this.startPrograms();
+				this.completeInit('context restore');
 			});
 		} catch (error) {
 			this.failTransition(error);
@@ -2728,6 +2759,12 @@ export class FluidEngine implements FluidHandle {
 
 	dispose(): void {
 		if (this.disposed) return;
+		// A deferred construction that never finished: drop its links, build nothing.
+		if (this.initPending) {
+			this.initPending = false;
+			if (!this.host) for (const program of this.startedPrograms?.programs.values() ?? []) if (program) this.gl.deleteProgram(program);
+			this.startedPrograms = null;
+		}
 		this.clearHoverDwell();
 		this.cancelSettleProbe();
 		this.cancelLockProbe();
@@ -2862,6 +2899,7 @@ export class FluidEngine implements FluidHandle {
 		this.obstructionSdf = null;
 		this.jumpFlood?.dispose();
 		this.jumpFlood = null;
+		for (const program of this.takeStartedJumpFlood() ?? []) gl.deleteProgram(program);
 
 		// Sticky mask texture
 		if (this.stickyMaskTexture) {
@@ -3206,8 +3244,15 @@ export class FluidEngine implements FluidHandle {
 	}
 
 	private _fragmentShadersByName: Partial<Record<EngineProgramName, WebGLShader>> = {};
+	/** Links begun by startPrograms; null once finishPrograms assigned them. */
+	private startedPrograms: { names: EngineProgramName[]; programs: Map<EngineProgramName, WebGLProgram | null>; display: string[]; jumpFlood: boolean } | null = null;
+	/** deferInit construction waiting on links; see ensureReady. */
+	private initPending = false;
+	/** Own-context jump-flood links started with the batch, finished by buildMaskSdf. */
+	private startedJumpFlood: WebGLProgram[] | null = null;
 
-	private initBuffersAndPrograms(): void {
+	/** Buffers, the display material and every link the config selects, started without waiting. */
+	private startPrograms(): void {
 		const gl = this.gl;
 		const host = this.host;
 
@@ -3233,9 +3278,8 @@ export class FluidEngine implements FluidHandle {
 
 		// On restore, Material still owns stale handles from the lost context.
 		if (this.displayMaterial) this.displayMaterial.dispose();
-		const display = (keywords: string[]) => ['fluid:display', S.baseVertexShader, S.displayShaderSource, keywords] as const;
 		this.displayMaterial = host
-			? new Material(gl, (keywords) => host.program(...display(keywords)), S.displayShaderSource)
+			? new Material(gl, (keywords) => host.program(...displayProgramArgs(keywords)), S.displayShaderSource)
 			: new Material(gl, this.baseVertexShader, S.displayShaderSource);
 
 		// Start every link, the display variant included, before the first
@@ -3243,11 +3287,46 @@ export class FluidEngine implements FluidHandle {
 		const names = [...CORE_PROGRAM_NAMES, ...this.selectedOptionalPrograms(this.config)].filter(
 			(name) => !(name.startsWith('tracer') && this.tracerFailure)
 		);
-		const started = new Map(names.map((name) => [name, this.startProgram(name)]));
-		if (host) host.prefetch(...display(this.displayKeywords(this.config)));
-		else this.displayMaterial.prefetchKeywords(this.displayKeywords(this.config));
-		for (const name of names) {
-			try { this.assignProgram(name, this.host ? this.cachedProgram(name) : finishProgram(gl, started.get(name)!)); }
+		const display = this.displayKeywords(this.config);
+		const c = this.config;
+		const jumpFlood = !this.jumpFlood && supportsJumpFlood(this.ext) && (c.CONTAINER_SHAPE?.type === 'svgPath' || !!c.OBSTRUCTIONS?.length);
+		this.startedPrograms = { names, programs: new Map(names.map((name) => [name, this.startProgram(name)])), display, jumpFlood };
+		if (host) host.prefetch(...displayProgramArgs(display));
+		else this.displayMaterial.prefetchKeywords(display);
+		// The mask SDF (allocateResources) would otherwise link these afterwards, serially.
+		if (jumpFlood) {
+			if (host) for (const [name, src] of Object.entries(JUMP_FLOOD_SOURCES)) host.prefetch(name, S.baseVertexShader, src);
+			else this.startedJumpFlood ??= startJumpFloodPrograms(gl, this.baseVertexShader);
+		}
+		// Send the links to the GPU process now; queued commands otherwise wait
+		// for the end of the task (other engines may still be mounting), and
+		// COMPLETION_STATUS_KHR cannot turn true before they arrive.
+		gl.flush();
+	}
+
+	/** Whether finishPrograms would return without waiting on a link. */
+	private programsLinked(): boolean {
+		const started = this.startedPrograms;
+		if (!started) return true;
+		const host = this.host;
+		if (host) {
+			return (
+				started.names.every((name) => host.ready(...this.hostProgramArgs(name))) &&
+				host.ready(...displayProgramArgs(started.display)) &&
+				(!started.jumpFlood || Object.entries(JUMP_FLOOD_SOURCES).every(([name, src]) => host.ready(name, S.baseVertexShader, src)))
+			);
+		}
+		for (const program of [...started.programs.values(), ...(this.startedJumpFlood ?? [])]) if (program && !linkDone(this.gl, program)) return false;
+		return this.displayMaterial.linked(started.display);
+	}
+
+	/** Wait for the links startPrograms began and assign them. */
+	private finishPrograms(): void {
+		const gl = this.gl;
+		const started = this.startedPrograms!;
+		this.startedPrograms = null;
+		for (const name of started.names) {
+			try { this.assignProgram(name, this.host ? this.cachedProgram(name) : finishProgram(gl, started.programs.get(name)!)); }
 			catch (error) { if (!name.startsWith('tracer')) throw error; this.warnTracers(error); }
 		}
 
@@ -4384,13 +4463,19 @@ export class FluidEngine implements FluidHandle {
 	 * Rebuild a mask's jump-flood SDF into `previous` (reused when same size).
 	 * Returns null on WebGL1, which keeps the coverage-texture edge.
 	 */
+	private takeStartedJumpFlood(): WebGLProgram[] | null {
+		const started = this.startedJumpFlood;
+		this.startedJumpFlood = null;
+		return started;
+	}
+
 	private buildMaskSdf(source: WebGLTexture, w: number, h: number, previous: FBO | null): FBO | null {
 		if (!supportsJumpFlood(this.ext)) return null;
 		const host = this.host;
 		this.jumpFlood ??= new JumpFlood(
 			this.gl,
 			this.ext,
-			host ? (name, fragment) => host.program(name, S.baseVertexShader, fragment) : this.baseVertexShader,
+			host ? (name, fragment) => host.program(name, S.baseVertexShader, fragment) : (this.takeStartedJumpFlood() ?? this.baseVertexShader),
 			this.blit
 		);
 		return this.jumpFlood.build(source, w, h, previous);
@@ -5348,6 +5433,11 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 
 	private update(now?: number): void {
 		if (this.disposed || this.contextLost || this.failed || !this.rafRunning) return;
+		// Deferred construction: skip frames until every link is done, never wait.
+		if (this.initPending) {
+			if (!this.programsLinked()) return;
+			this.ensureReady();
+		}
 		const dt = this.calcDeltaTime();
 		// Manual test/readback drivers have no RAF timestamp: keep their explicit renders ungated.
 		const presentDue = now === undefined || this.presentationGate.shouldSubmit(now, this.config.MAX_FPS);

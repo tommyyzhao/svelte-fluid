@@ -557,6 +557,8 @@
 				canvas: canvasEl,
 				config: cfg,
 				preferSharedContext: stablePreferShared,
+				// Never block mount on cold shader links; frames start once linked.
+				deferInit: true,
 				onFrameError: (cause) => handleFrameError(created, cause)
 			});
 			engine = created;
