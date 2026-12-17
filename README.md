@@ -3,7 +3,7 @@
 [![install size](https://packagephobia.com/badge?p=svelte-fluid)](https://packagephobia.com/result?p=svelte-fluid)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/tommyyzhao/svelte-fluid/blob/main/LICENSE)
 
-# svelte-fluid
+# <img src="static/navier-logo.jpg" width="44" alt="" align="center"> svelte-fluid
 
 WebGL Navier–Stokes fluid simulation for Svelte 5: interactive backgrounds, splash cursors, liquid-glass and metaball buttons, text and shape masks, reveals, image distortion, and flow scenes. Zero runtime dependencies.
 

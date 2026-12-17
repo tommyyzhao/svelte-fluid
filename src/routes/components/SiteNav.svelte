@@ -86,6 +86,7 @@
 		onpointermove={onBrandMove}
 		onpointerleave={() => (lastPt = null)}
 	>
+		<img src="{base}/navier-logo.jpg" alt="" width="32" height="32" style="border-radius: 7px" />
 		<span class="brand-fluid" aria-hidden="true">
 			<FluidText
 				bind:this={brandFluid}
@@ -181,6 +182,7 @@
 	}
 	.brand {
 		display: inline-flex;
+		gap: 6px;
 		align-items: center;
 		text-decoration: none;
 		flex-shrink: 0;

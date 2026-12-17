@@ -133,7 +133,7 @@
 	<aside class="sidebar" class:open={menuOpen} onclick={() => (menuOpen = false)}>
 		<div class="sidebar-header">
 			<a href="{base}/" class="sidebar-brand">
-				<img src="{base}/favicon.svg" alt="" width="18" height="18" />
+				<img src="{base}/navier-logo.jpg" alt="" width="26" height="26" style="border-radius: 5px" />
 				<span class="sidebar-logo">svelte-fluid</span>
 			</a>
 		</div>
