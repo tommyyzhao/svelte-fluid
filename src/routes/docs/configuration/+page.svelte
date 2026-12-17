@@ -90,9 +90,9 @@
 		</tr>
 		<tr>
 			<td><code>dyeAdvection</code></td>
-			<td><code>'semilagrangian' | 'maccormack'</code></td>
+			<td><code>'semilagrangian' | 'maccormack' | 'marbled'</code></td>
 			<td><code>'semilagrangian'</code></td>
-			<td>Ordinary dye advection scheme. <code>'maccormack'</code> applies Selle-limited 2nd-order advection so locked tapestries stay sharp under prolonged stirring.</td>
+			<td>Ordinary dye advection scheme. <code>'maccormack'</code> applies Selle-limited 2nd-order advection so locked tapestries stay sharp under prolonged stirring. <code>'marbled'</code> adds one dye texture to remember the colors at zero decay and gently restore them in motion. Painted strokes gradually fade back into the pattern. Both modes require linear filtering and otherwise use semi-Lagrangian advection.</td>
 		</tr>
 		<tr>
 			<td><code>dyeMixMode</code></td>
@@ -384,6 +384,12 @@
 			<td>0–255 RGB.</td>
 		</tr>
 		<tr>
+			<td><code>initialBackColor</code></td>
+			<td><code>RGB | null</code></td>
+			<td><code>null</code></td>
+			<td>Opening backdrop in 0–255 RGB. Opaque dye uses this color for overexposed highlights even after the backdrop fades and cooling ends. The simulated dye stays unchanged.</td>
+		</tr>
+		<tr>
 			<td><code>transparent</code></td>
 			<td><code>boolean</code></td>
 			<td><code>false</code></td>
@@ -576,10 +582,16 @@
 			<td>Aspect-balanced opening splat density (splats per unit square, clamped 4–64). Overrides <code>initialSplatCount*</code> when positive for uniform coverage across cards and ultrawides.</td>
 		</tr>
 		<tr>
+			<td><code>initialSplatIntensity</code></td>
+			<td><code>number | null</code></td>
+			<td><code>null</code></td>
+			<td>A positive value scales the opening dye brightness and gives each generated opening splat a minimum speed of 200. Construct-only.</td>
+		</tr>
+		<tr>
 			<td><code>initialSplatDistribution</code></td>
 			<td><code>'random' | 'stratified'</code></td>
 			<td><code>'random'</code></td>
-			<td>Opening splat placement. <code>'stratified'</code> uses a 2D golden-ratio R2 low-discrepancy sequence with light jitter for homogeneous edge-to-edge opening coverage.</td>
+			<td>Opening splat placement. In <code>'random'</code> mode, dense bursts with explicit radius, density and intensity ≥ 5 sample hues independently across the full color wheel and direct later splats toward underexposed areas. <code>'stratified'</code> uses a 2D golden-ratio R2 low-discrepancy sequence with light jitter for homogeneous edge-to-edge opening coverage.</td>
 		</tr>
 		<tr>
 			<td><code>seed</code></td>

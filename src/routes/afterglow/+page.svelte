@@ -1,5 +1,7 @@
 <script lang="ts">
+	import Tuner from './Tuner.svelte';
 	import { tick } from 'svelte';
+	import { randomSeed } from '$lib/engine/rng.js';
 	import {
 		Fluid,
 		FluidBackground,
@@ -16,6 +18,7 @@
 	} from '$lib/index.js';
 	import {
 		AFTERGLOW_CONFIG,
+		AFTERGLOW_RANDOM_CONFIG,
 		AFTERGLOW_MARBLING_CONFIG,
 		AFTERGLOW_THERMAL_CONFIG
 	} from '$lib/presets/registry.js';
@@ -54,7 +57,7 @@
 			intensity: 3.1,
 			contrast: 0.48,
 			initialDecay: AFTERGLOW_CONFIG.initialDensityDissipation ?? 0.32,
-			coolDuration: AFTERGLOW_CONFIG.initialDensityDissipationDuration ?? 3.2,
+			coolDuration: AFTERGLOW_CONFIG.initialDensityDissipationDuration ?? 8,
 			decayCurve: AFTERGLOW_CONFIG.initialDensityDissipationCurve ?? 'exp',
 			lockTarget: 0,
 			dragDecay: AFTERGLOW_CONFIG.interactionDensityDissipation ?? 0,
@@ -192,35 +195,59 @@
 	let cardShape = $state<CardShape>('roundedRect');
 	let lookId = $state<LookId>('splats');
 	let pointerMode = $state<PointerMode>(AFTERGLOW_CONFIG.pointerMode ?? 'hybrid');
-	let initialSplatRadius = $state(AFTERGLOW_CONFIG.initialSplatRadius ?? 2.2);
-	let initialSplatDensity = $state(AFTERGLOW_CONFIG.initialSplatDensity ?? 24);
-	let initialSplatIntensity = $state(AFTERGLOW_CONFIG.initialSplatIntensity ?? 12);
+	let bursts = $state({
+		stratified: {
+			radius: AFTERGLOW_CONFIG.initialSplatRadius ?? 2.2,
+			density: AFTERGLOW_CONFIG.initialSplatDensity ?? 24,
+			intensity: AFTERGLOW_CONFIG.initialSplatIntensity ?? 12
+		},
+		random: {
+			radius: AFTERGLOW_RANDOM_CONFIG.initialSplatRadius,
+			density: AFTERGLOW_RANDOM_CONFIG.initialSplatDensity,
+			intensity: AFTERGLOW_RANDOM_CONFIG.initialSplatIntensity
+		}
+	});
+	let openingSeed = $state(randomSeed());
 	let initialBackColorHex = $state('#ffffff');
 	let initialBackColorDuration = $state(AFTERGLOW_CONFIG.initialBackColorDuration ?? 3.5);
 	let useInitialBackColor = $state(AFTERGLOW_CONFIG.initialBackColor != null);
 	let initialSplatDistribution = $state<InitialSplatDistribution>(
-		AFTERGLOW_CONFIG.initialSplatDistribution ?? 'stratified'
+		AFTERGLOW_RANDOM_CONFIG.initialSplatDistribution
 	);
+	const burst = $derived(bursts[initialSplatDistribution]);
 	let fillIntensity = $state(LOOKS.splats.intensity);
 	let fillContrast = $state(LOOKS.splats.contrast);
 	let fillSwirl = $state(22);
 	let hotHex = $state(LOOKS.splats.hotHex);
-	let initialDecay = $state(LOOKS.splats.initialDecay);
-	let coolDuration = $state(LOOKS.splats.coolDuration);
+	let decay = $state({
+		stratified: LOOKS.splats.initialDecay,
+		random: AFTERGLOW_RANDOM_CONFIG.initialDensityDissipation,
+		fill: LOOKS.marbling.initialDecay
+	});
+	const decayKey = $derived(LOOKS[lookId].opening === 'splats' ? initialSplatDistribution : 'fill');
+	const initialDecay = $derived(decay[decayKey]);
+	let durations = $state({
+		stratified: LOOKS.splats.coolDuration,
+		random: AFTERGLOW_RANDOM_CONFIG.initialDensityDissipationDuration,
+		fill: LOOKS.marbling.coolDuration
+	});
+	const coolDuration = $derived(durations[decayKey]);
 	let decayCurve = $state<DissipationCurve>(LOOKS.splats.decayCurve);
 	let dragDecay = $state(LOOKS.splats.dragDecay);
 	let lockTarget = $state(LOOKS.splats.lockTarget);
 	let steadyDecay = $state(0);
 	let velocityDissipation = $state(LOOKS.splats.velocityDissipation);
-	let ambientDrift = $state(0);
+	let ambientDrift = $state(AFTERGLOW_CONFIG.ambientDrift ?? 0);
 	let pointerRadius = $state(AFTERGLOW_CONFIG.splatRadius ?? 0.09);
 	let pointerForce = $state(AFTERGLOW_CONFIG.splatForce ?? 1600);
+	let stirRadius = $state(AFTERGLOW_CONFIG.stirRadius ?? 0.012);
+	let stirForce = $state(AFTERGLOW_CONFIG.stirForce ?? 160);
 	let curl = $state(LOOKS.splats.curl);
 	let shading = $state(LOOKS.splats.shading);
-	let dyeAdvection = $state<DyeAdvection>('maccormack');
+	let dyeAdvection = $state<DyeAdvection>(AFTERGLOW_CONFIG.dyeAdvection ?? 'marbled');
 	let dyeMixMode = $state<DyeMixMode>('additive');
 	let controlsOpen = $state(true);
-	let showOverlayCopy = $state(true);
+	let showOverlayCopy = $state(false);
 	let isLocked = $state(false);
 	let manualLockActive = $state(false);
 	let liveDecay = $state(0);
@@ -282,14 +309,94 @@
 		return stageMode === 'background' ? bgRef?.handle : cardRef?.handle;
 	}
 
+
+	const panels = ['Cooling', 'Opening', 'Motion', 'Stage'] as const;
+	let panel = $state<(typeof panels)[number]>('Cooling');
+
+	// A snapshot includes the seed and the inactive distributions' settings.
+	// Restoring it replays the same opening, independent of subsequent pointer input.
+	function snapshot() {
+		return $state.snapshot({
+			stageMode, cardShape, lookId, pointerMode, bursts,
+			openingSeed, initialBackColorHex, initialBackColorDuration, useInitialBackColor, initialSplatDistribution,
+			fillIntensity, fillContrast, fillSwirl, hotHex, decay,
+			durations, decayCurve, dragDecay, lockTarget, steadyDecay,
+			velocityDissipation, ambientDrift, pointerRadius, pointerForce, stirRadius,
+			stirForce, curl, shading, dyeAdvection, dyeMixMode,
+			showOverlayCopy
+		});
+	}
+	type Settings = ReturnType<typeof snapshot>;
+	const defaults = snapshot();
+	let bank = $state<'A' | 'B'>('A');
+	let alternate = $state.raw<Settings | null>(null);
+	let beforeReset = $state.raw<Settings | null>(null);
+
+	function restore(settings: Settings) {
+		({
+			stageMode, cardShape, lookId, pointerMode, bursts,
+			openingSeed, initialBackColorHex, initialBackColorDuration, useInitialBackColor, initialSplatDistribution,
+			fillIntensity, fillContrast, fillSwirl, hotHex, decay,
+			durations, decayCurve, dragDecay, lockTarget, steadyDecay,
+			velocityDissipation, ambientDrift, pointerRadius, pointerForce, stirRadius,
+			stirForce, curl, shading, dyeAdvection, dyeMixMode,
+			showOverlayCopy
+		} = structuredClone(settings));
+		rebuild();
+	}
+	function compare() {
+		const current = snapshot();
+		const next = alternate ?? current;
+		alternate = current;
+		bank = bank === 'A' ? 'B' : 'A';
+		beforeReset = null;
+		restore(next);
+	}
+
+	function rebuild() {
+		manualLockActive = false;
+		isLocked = false;
+		stageKey++;
+	}
+
+	// Match the solver's scheduled decay, before manual or brightness locks.
+	const reference = $derived.by(() => {
+		if (!alternate) return null;
+		const key = LOOKS[alternate.lookId].opening === 'splats' ? alternate.initialSplatDistribution : 'fill';
+		return {
+			start: alternate.decay[key], end: alternate.steadyDecay,
+			duration: alternate.durations[key], curve: alternate.decayCurve
+		};
+	});
+	const peak = $derived(Math.max(2, initialDecay, steadyDecay, reference?.start ?? 0, reference?.end ?? 0));
+	const seconds = $derived(Math.max(12, coolDuration, reference?.duration ?? 0));
+
+	function plot(start: number, end: number, duration: number, curve: DissipationCurve) {
+		const width = 300 * duration / seconds;
+		const y = (rate: number) => 65 - 60 * rate / peak;
+		if (!duration) return 'M0 ' + y(end) + ' H300';
+		if (curve === 'step') return 'M0 ' + y(start) + ' H' + width + ' V' + y(end) + ' H300';
+		return Array.from({ length: 101 }, (_, i) => {
+			const t = i / 100;
+			const weight = curve === 'linear' ? 1 - t
+				: curve === 'easeOut' ? (1 - t) ** 2
+				: (Math.exp(-4.6 * t) - Math.exp(-4.6)) / (1 - Math.exp(-4.6));
+			return (i ? 'L' : 'M') + width * t + ' ' + y(end + (start - end) * weight);
+		}).join(' ') + ' H300';
+	}
+
 	function selectLook(next: LookId) {
 		lookId = next;
+		ambientDrift = next === 'splats' ? AFTERGLOW_CONFIG.ambientDrift ?? 0 : 0;
+		dyeAdvection = next === 'splats' ? 'marbled' : 'maccormack';
 		const cfg = LOOKS[next];
 		fillIntensity = cfg.intensity;
 		fillContrast = cfg.contrast;
 		hotHex = cfg.hotHex;
-		initialDecay = cfg.initialDecay;
-		coolDuration = cfg.coolDuration;
+		if (cfg.opening !== 'splats') {
+			decay.fill = cfg.initialDecay;
+			durations.fill = cfg.coolDuration;
+		}
 		decayCurve = cfg.decayCurve;
 		dragDecay = cfg.dragDecay;
 		lockTarget = cfg.lockTarget;
@@ -297,7 +404,16 @@
 		curl = cfg.curl;
 		shading = cfg.shading;
 		pointerMode = cfg.opening === 'splats' ? 'hybrid' : 'stir';
+		rebuild();
+	}
+
+	function newOpening() {
+		if (look.opening !== 'splats') return reignite();
+		// A seed is construct-only. Keep it stable when comparing slider changes.
+		openingSeed = randomSeed();
 		stageKey++;
+		manualLockActive = false;
+		isLocked = false;
 	}
 
 	async function reignite() {
@@ -354,14 +470,14 @@
 		{#key stageKey}
 			<FluidBackground
 				bind:this={bgRef}
-				seed={704}
+				seed={look.opening === 'splats' ? openingSeed : 704}
 				maxPixelRatio={1.5}
 				simResolution={128}
 				dyeResolution={512}
 				initialSplatCount={0}
-				initialSplatDensity={look.opening === 'splats' ? initialSplatDensity : null}
-				initialSplatRadius={look.opening === 'splats' ? initialSplatRadius : null}
-				initialSplatIntensity={look.opening === 'splats' ? initialSplatIntensity : null}
+				initialSplatDensity={look.opening === 'splats' ? burst.density : null}
+				initialSplatRadius={look.opening === 'splats' ? burst.radius : null}
+				initialSplatIntensity={look.opening === 'splats' ? burst.intensity : null}
 				{initialSplatDistribution}
 				{initialFill}
 				densityDissipation={steadyDecay}
@@ -384,9 +500,9 @@
 				{pointerMode}
 				splatOnHover={true}
 				splatRadius={pointerRadius}
-				stirRadius={pointerRadius * 0.67}
+				{stirRadius}
 				splatForce={pointerForce}
-				stirForce={pointerForce * 0.8}
+				{stirForce}
 				{shading}
 				specular={shading ? 0.14 : 0}
 				toneMapping={look.toneMapping}
@@ -404,8 +520,7 @@
 					<div class="hero-copy">
 						<h1>Afterglow</h1>
 						<p>
-							Giant stratified splats flood the canvas, cool gently along an asymptotic curve, then lock.
-							Hover to stir; click and drag to paint fine ribbons.
+							 {pointerMode === 'hybrid' ? 'Hover to stir. Drag to paint.' : pointerMode === 'stir' ? 'Move the pointer to stir the colors.' : 'Move the pointer to paint.'}
 						</p>
 					</div>
 				{/if}
@@ -417,14 +532,14 @@
 				{#key stageKey}
 					<Fluid
 						bind:this={cardRef}
-						seed={704}
+						seed={look.opening === 'splats' ? openingSeed : 704}
 						maxPixelRatio={1.5}
 						simResolution={128}
 						dyeResolution={512}
 						initialSplatCount={0}
-						initialSplatDensity={look.opening === 'splats' ? initialSplatDensity : null}
-						initialSplatRadius={look.opening === 'splats' ? initialSplatRadius : null}
-						initialSplatIntensity={look.opening === 'splats' ? initialSplatIntensity : null}
+						initialSplatDensity={look.opening === 'splats' ? burst.density : null}
+						initialSplatRadius={look.opening === 'splats' ? burst.radius : null}
+						initialSplatIntensity={look.opening === 'splats' ? burst.intensity : null}
 						{initialSplatDistribution}
 						{initialFill}
 						densityDissipation={steadyDecay}
@@ -434,6 +549,7 @@
 						interactionDensityDissipation={dragDecay > 0 ? dragDecay : null}
 						densityLockTarget={lockTarget > 0 ? lockTarget : null}
 						{dyeAdvection}
+						{dyeMixMode}
 						{colorRamp}
 						colorRampRange={look.colorRampRange}
 						{velocityDissipation}
@@ -446,9 +562,9 @@
 						{pointerMode}
 						splatOnHover={true}
 						splatRadius={pointerRadius}
-						stirRadius={pointerRadius * 0.67}
+						{stirRadius}
 						splatForce={pointerForce}
-						stirForce={pointerForce * 0.8}
+						{stirForce}
 						{shading}
 						specular={shading ? 0.14 : 0}
 						toneMapping={look.toneMapping}
@@ -470,55 +586,57 @@
 	{/if}
 
 	<div class="hud-anchor" data-fluid-ignore>
-		<div class="hud-bar">
-			<button type="button" class="btn primary" onclick={reignite}>Re-ignite</button>
-			<button
-				type="button"
-				class="btn"
-				class:active={isLocked}
-				disabled={isLocked && !manualLockActive}
-				onclick={toggleLock}
-			>
-				{#if isLocked}
-					{manualLockActive ? 'Manual Lock (Unlock)' : 'Locked (0 decay)'}
-				{:else}
-					Cooling ({liveDecay.toFixed(2)}/s) · Lock
-				{/if}
-			</button>
-			<button type="button" class="btn" onclick={() => (controlsOpen = !controlsOpen)}>
-				{controlsOpen ? 'Hide controls' : 'Controls'}
-			</button>
-		</div>
-
 		{#if controlsOpen}
 			<aside class="drawer" aria-label="Afterglow preview controls">
-				<div class="section">
-					<div class="section-title">Stage</div>
+				<div class="tools">
+					<strong>Afterglow</strong>
+					<div class="seg">
+						{#each ['A','B'] as id}
+							<button aria-pressed={bank === id} class:active={bank === id} onclick={() => { if (bank !== id) compare(); }}>{id}</button>
+						{/each}
+					</div>
+					<button onclick={() => {
+						if (beforeReset) { restore(beforeReset); beforeReset = null; }
+						else { beforeReset = snapshot(); restore({...defaults, openingSeed}); }
+					}}>{beforeReset ? 'Undo reset' : 'Reset'}</button>
+					<button class="hide" aria-label="Hide controls" title="Hide controls" onclick={() => controlsOpen = false}>
+						<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+					</button>
+				</div>
+				<p class="hint">{alternate ? 'Switch A and B to replay each version.' : 'Choose B to copy this setup and try a variation.'}</p>
+				<div class="tabs">
+					{#each panels as item}
+						<button aria-pressed={panel === item} onclick={() => panel = item}>{item}</button>
+					{/each}
+				</div>
+				{#key panel + bank + decayKey + Boolean(beforeReset)}
+				<div class="body">
+				{#if panel === 'Stage'}
 					<div class="seg">
 						<button
 							type="button"
 							class:active={stageMode === 'background'}
 							onclick={() => {
 								stageMode = 'background';
-								stageKey++;
+								rebuild();
 							}}
 						>
-							Full Background
+							Background
 						</button>
 						<button
 							type="button"
 							class:active={stageMode === 'card'}
 							onclick={() => {
 								stageMode = 'card';
-								stageKey++;
+								rebuild();
 							}}
 						>
-							&lt;Fluid&gt; Card
+							Card
 						</button>
 					</div>
 					{#if stageMode === 'card'}
 						<label class="row">
-							<span>shape</span>
+							<span>Shape</span>
 							<select bind:value={cardShape}>
 								<option value="roundedRect">roundedRect</option>
 								<option value="circle">circle</option>
@@ -528,15 +646,13 @@
 					{:else}
 						<label class="check">
 							<input type="checkbox" bind:checked={showOverlayCopy} />
-							<span>Show hero copy</span>
+							<span>Show title and instructions</span>
 						</label>
 					{/if}
-				</div>
 
-				<div class="section">
-					<div class="section-title">Opening</div>
+				{:else if panel === 'Opening'}
 					<label class="row">
-						<span>look</span>
+						<span>Look</span>
 						<select
 							value={lookId}
 							onchange={(e) => selectLook((e.currentTarget as HTMLSelectElement).value as LookId)}
@@ -548,114 +664,95 @@
 					</label>
 					{#if look.opening === 'splats'}
 						<label class="row">
-							<span>splatDist</span>
-							<select bind:value={initialSplatDistribution} onchange={() => stageKey++}>
-								<option value="stratified">stratified (even)</option>
-								<option value="random">random</option>
+							<span>Placement</span>
+							<select bind:value={initialSplatDistribution} onchange={() => rebuild()}>
+								<option value="stratified">Even spacing</option>
+								<option value="random">Random</option>
 							</select>
 						</label>
-						<label class="row">
-							<span>initRadius</span>
-							<input type="range" min="0.5" max="5" step="0.1" bind:value={initialSplatRadius} onchange={() => stageKey++} />
-							<span class="val">{initialSplatRadius.toFixed(1)}</span>
-						</label>
-						<label class="row">
-							<span>initDensity</span>
-							<input type="range" min="6" max="48" step="2" bind:value={initialSplatDensity} onchange={() => stageKey++} />
-							<span class="val">{initialSplatDensity}</span>
-						</label>
-						<label class="row">
-							<span>initIntensity</span>
-							<input type="range" min="1" max="20" step="0.5" bind:value={initialSplatIntensity} onchange={() => stageKey++} />
-							<span class="val">{initialSplatIntensity.toFixed(1)}×</span>
-						</label>
+						<Tuner label="Splat radius" min={0.5} max={5} step={0.01} bind:value={burst.radius} commit={rebuild} />
+						<Tuner label="Density" min={6} max={64} step={1} bind:value={burst.density} commit={rebuild} />
+						<Tuner label="Brightness" min={1} max={20} step={0.01} bind:value={burst.intensity} unit="×" commit={rebuild} />
 					{:else}
 						<label class="row">
-							<span>hotColor</span>
+							<span>Peak color</span>
 							<div class="color-wrap">
 								<input type="color" bind:value={hotHex} onchange={reignite} aria-label="Hottest opening color" />
 								<code>{hotHex}</code>
 							</div>
 						</label>
-						<label class="row">
-							<span>intensity</span>
-							<input type="range" min="1" max="4.5" step="0.1" bind:value={fillIntensity} onchange={reignite} />
-							<span class="val">{fillIntensity.toFixed(1)}</span>
-						</label>
-						<label class="row">
-							<span>contrast</span>
-							<input type="range" min="0.1" max="0.9" step="0.02" bind:value={fillContrast} onchange={reignite} />
-							<span class="val">{fillContrast.toFixed(2)}</span>
-						</label>
-						<label class="row">
-							<span>initial swirl</span>
-							<input type="range" min="0" max="60" step="1" bind:value={fillSwirl} onchange={reignite} />
-							<span class="val">{fillSwirl}</span>
-						</label>
+						<Tuner label="Brightness" min={1} max={4.5} step={0.01} bind:value={fillIntensity} unit="×" commit={reignite} />
+						<Tuner label="Contrast" min={0.1} max={0.9} step={0.001} bind:value={fillContrast} commit={reignite} />
+						<Tuner label="Swirl" min={0} max={60} step={0.01} bind:value={fillSwirl} commit={reignite} />
 					{/if}
-				</div>
 
-				<div class="section">
-					<div class="section-title">Decay → Lock-In</div>
+				{:else if panel === 'Cooling'}
+					<div class="plot">
+						<div>
+							<strong>Decay over time</strong>
+							{#if isLocked && !manualLockActive}
+								<span>Locked</span>
+							{:else}
+								<span>{manualLockActive ? 'Locked' : liveDecay.toFixed(3) + ' /s'}</span>
+								<button class="lock" onclick={toggleLock} title={manualLockActive ? 'Resume scheduled decay' : 'Stop dye decay while motion continues'}>
+									<svg aria-hidden="true" viewBox="0 0 24 24">
+										<rect x="5" y="10" width="14" height="11" rx="2"/>
+										<path d={manualLockActive ? 'M8 10V7a4 4 0 0 1 8 0' : 'M8 10V7a4 4 0 0 1 8 0v3'}/>
+									</svg>
+									{manualLockActive ? 'Unlock' : 'Lock'}
+								</button>
+							{/if}
+						</div>
+						<svg viewBox="0 0 300 70" role="img" aria-label={`Planned decay from ${initialDecay} to ${steadyDecay} over ${coolDuration} seconds`}>
+							<defs><linearGradient id="cool" x2="1" y2="0"><stop stop-color="#ffb979"/><stop offset="1" stop-color="#7de1e9"/></linearGradient></defs>
+							<path d="M0 5H300 M0 35H300 M0 65H300 M75 5V65 M150 5V65 M225 5V65" stroke="#354050" stroke-dasharray="2 4"/>
+							{#if reference}
+								<path d={plot(reference.start, reference.end, reference.duration, reference.curve)} stroke="#a6b7d1" stroke-dasharray="4 4" stroke-width="2" fill="none"/>
+							{/if}
+							<path d={plot(initialDecay, steadyDecay, coolDuration, decayCurve)} fill="none" stroke="url(#cool)" stroke-width="2.5"/>
+						</svg>
+						<div><span>0 s</span>{#if reference}<span>Dashed · {bank === 'A' ? 'B' : 'A'}</span>{/if}<span>{seconds.toFixed(2)} s</span></div>
+					</div>
+					<Tuner label="Initial decay" min={0} max={6} step={0.001} bind:value={decay[decayKey]} unit="/s" commit={reignite} />
+					<Tuner label="Cooling time" min={0} max={20} step={0.01} bind:value={durations[decayKey]} unit="s" commit={reignite} />
 					<label class="row">
-						<span>initialDecay</span>
-						<input type="range" min="0" max="6" step="0.05" bind:value={initialDecay} onchange={reignite} />
-						<span class="val">{initialDecay.toFixed(2)}</span>
-					</label>
-					<label class="row">
-						<span>coolDuration</span>
-						<input type="range" min="0" max="20" step="0.5" bind:value={coolDuration} onchange={reignite} />
-						<span class="val">{coolDuration.toFixed(1)}s</span>
-					</label>
-					<label class="row">
-						<span>curve</span>
+						<span>Curve</span>
 						<select bind:value={decayCurve} onchange={reignite}>
-							<option value="exp">exp (asymptotic)</option>
-							<option value="easeOut">easeOut</option>
-							<option value="linear">linear</option>
-							<option value="step">step</option>
+							<option value="exp">Exponential</option>
+							<option value="easeOut">Ease out</option>
+							<option value="linear">Linear</option>
+							<option value="step">Step</option>
 						</select>
 					</label>
-					<label class="row">
-						<span>dragDecay</span>
-						<input type="range" min="0" max="0.25" step="0.01" bind:value={dragDecay} />
-						<span class="val">{dragDecay > 0 ? dragDecay.toFixed(2) : 'off'}</span>
-					</label>
-					<label class="row">
-						<span>lockTarget</span>
-						<input type="range" min="0" max="2" step="0.05" bind:value={lockTarget} onchange={reignite} />
-						<span class="val">{lockTarget > 0 ? lockTarget.toFixed(2) : 'off'}</span>
-					</label>
+					<details>
+						<summary>Lock and painting</summary>
+					<Tuner label="Decay while painting" min={0} max={0.25} step={0.001} bind:value={dragDecay} unit="/s" />
+					<Tuner label="Lock threshold" min={0} max={2} step={0.001} bind:value={lockTarget} commit={reignite} />
 					{#if lockTarget > 0}
 						<p class="hint">Auto-locks early once peak dye ≤ {lockTarget.toFixed(2)} (overrides coolDuration).</p>
 					{/if}
-					<label class="row">
-						<span>steadyDecay</span>
-						<input type="range" min="0" max="1" step="0.02" bind:value={steadyDecay} />
-						<span class="val">{steadyDecay.toFixed(2)}</span>
-					</label>
-					<label class="row check">
-						<input type="checkbox" bind:checked={useInitialBackColor} onchange={() => stageKey++} />
-						<span>Match initial backdrop (no dark load flash)</span>
+					<Tuner label="Steady decay" min={0} max={1} step={0.001} bind:value={steadyDecay} unit="/s" />
+					</details>
+					<details>
+						<summary>Opening backdrop</summary>
+					<label class="check">
+						<input type="checkbox" bind:checked={useInitialBackColor} onchange={() => rebuild()} />
+						<span>Tint backdrop and bright highlights</span>
 					</label>
 					{#if useInitialBackColor}
 						<label class="row">
-							<span>initBg</span>
+							<span>Color</span>
 							<div class="color-wrap">
-								<input type="color" bind:value={initialBackColorHex} onchange={() => stageKey++} aria-label="Initial backdrop color" />
+								<input type="color" bind:value={initialBackColorHex} onchange={() => rebuild()} aria-label="Backdrop and highlight color" />
 								<code>{initialBackColorHex}</code>
 							</div>
 						</label>
-						<label class="row">
-							<span>bgFade</span>
-							<input type="range" min="0" max="6" step="0.1" bind:value={initialBackColorDuration} onchange={() => stageKey++} />
-							<span class="val">{initialBackColorDuration.toFixed(1)}s</span>
-						</label>
+						<Tuner label="Backdrop fade" min={0} max={6} step={0.01} bind:value={initialBackColorDuration} unit="s" commit={rebuild} />
+						<p class="hint">Only the backdrop fades. Bright highlights keep this color.</p>
 					{/if}
-				</div>
 
-				<div class="section">
-					<div class="section-title">Interaction &amp; Motion</div>
+					</details>
+				{:else if panel === 'Motion'}
 					<div class="seg">
 						<button type="button" class:active={pointerMode === 'hybrid'} onclick={() => (pointerMode = 'hybrid')}>
 							Hybrid
@@ -677,47 +774,51 @@
 							</button>
 						</div>
 					{/if}
-					<label class="row">
-						<span>pointerRadius</span>
-						<input type="range" min="0.02" max="0.4" step="0.01" bind:value={pointerRadius} />
-						<span class="val">{pointerRadius.toFixed(2)}</span>
-					</label>
-					<label class="row">
-						<span>pointerForce</span>
-						<input type="range" min="100" max="4000" step="50" bind:value={pointerForce} />
-						<span class="val">{pointerForce}</span>
-					</label>
-					<label class="row">
-						<span>velDamping</span>
-						<input type="range" min="0.05" max="1.2" step="0.05" bind:value={velocityDissipation} />
-						<span class="val">{velocityDissipation.toFixed(2)}</span>
-					</label>
-					<label class="row">
-						<span>ambientDrift</span>
-						<input type="range" min="0" max="50" step="1" bind:value={ambientDrift} />
-						<span class="val">{ambientDrift > 0 ? ambientDrift : 'idle'}</span>
-					</label>
-					<label class="row">
-						<span>curl</span>
-						<input type="range" min="0" max="50" step="1" bind:value={curl} />
-						<span class="val">{curl}</span>
-					</label>
+					{#if pointerMode !== 'splat'}
+						<Tuner label="Stir radius" min={0.004} max={0.1} step={0.0001} bind:value={stirRadius} />
+						<Tuner label="Stir force" min={0} max={1600} step={1} bind:value={stirForce} />
+					{/if}
+					{#if pointerMode !== 'stir'}
+						<Tuner label="Paint radius" min={0.02} max={0.4} step={0.0001} bind:value={pointerRadius} />
+						<Tuner label="Paint force" min={100} max={4000} step={1} bind:value={pointerForce} />
+					{/if}
+					<Tuner label="Velocity damping" min={0.05} max={1.2} step={0.001} bind:value={velocityDissipation} />
+					<Tuner label="Ambient drift" min={0} max={50} step={0.01} bind:value={ambientDrift} />
+					<Tuner label="Curl" min={0} max={50} step={0.01} bind:value={curl} />
 					<label class="check">
 						<input type="checkbox" bind:checked={shading} />
 						<span>Shading &amp; specular</span>
 					</label>
-					<label class="check">
-						<input
-							type="checkbox"
-							checked={dyeAdvection === 'maccormack'}
-							onchange={(e) => {
-								dyeAdvection = (e.currentTarget as HTMLInputElement).checked ? 'maccormack' : 'semilagrangian';
-							}}
-						/>
-						<span>MacCormack dye</span>
+					<label class="row">
+						<span>Color flow</span>
+						<select bind:value={dyeAdvection}>
+							<option value="marbled">Preserve marbling</option>
+							<option value="maccormack">MacCormack</option>
+							<option value="semilagrangian">Soft blend</option>
+						</select>
 					</label>
+				{/if}
 				</div>
+				{/key}
+				<footer>
+					{#if look.opening === 'splats'}
+						<button class="replay" onclick={reignite} title="Replay with the same seed">
+							<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>
+							Replay
+						</button>
+					{/if}
+					<button class="primary" onclick={newOpening}>
+						{#if look.opening === 'splats'}
+							<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-6q2-3 4-3h2m-3-3 3 3-3 3"/></svg>
+							Re-ignite
+						{:else}
+							Restart
+						{/if}
+					</button>
+				</footer>
 			</aside>
+		{:else}
+			<button class="show" onclick={() => controlsOpen = true}>Show controls</button>
 		{/if}
 	</div>
 </div>
@@ -734,7 +835,8 @@
 		max-width: 34rem;
 		padding: 3.5rem 2.5rem;
 		user-select: none;
-		text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55);
+		background: radial-gradient(ellipse at top left, #08070edb, transparent 75%);
+		text-shadow: 0 1px 6px #000b;
 	}
 	.hero-copy h1 {
 		margin: 0 0 0.65rem;
@@ -765,160 +867,80 @@
 		border: 1px solid rgba(255, 255, 255, 0.14);
 	}
 	.hud-anchor {
-		position: fixed;
-		top: 1.25rem;
-		right: 1.25rem;
-		z-index: 20;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 0.65rem;
-		pointer-events: auto;
+		--ice:#87e0ef;
+		--muted:#b2bfd1;
+		position:fixed;
+		top:16px;
+		right:16px;
+		z-index:20;
+		width:min(362px,calc(100vw - 32px));
+		max-height:calc(100dvh - 32px);
+		display:flex;
+		flex-direction:column;
+		align-items:flex-end;
+		gap:8px;
+		font: 500 13px/1.4 Geist, system-ui, sans-serif;
+		color:#f4f7fc;
+		color-scheme: dark;
 	}
-	.hud-bar {
-		display: flex;
-		gap: 0.45rem;
-		flex-wrap: wrap;
-		justify-content: flex-end;
+	.hud-anchor :global(:focus-visible) { outline:2px solid var(--ice); outline-offset:2px }
+	.show,.drawer { background:#151923fa; border:1px solid #ffffff26; border-radius:16px; box-shadow:0 8px 32px #080e1e33; box-sizing:border-box }
+	footer,.tools,.tabs,.seg,.plot div,.check,.color-wrap { display:flex; align-items:center; gap:6px }
+	footer { padding:12px 16px; border-top:1px solid #323b4b; justify-content:space-between }
+	footer button,.tools .hide,.lock { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:none }
+	button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+	footer button { min-height:40px }
+	footer .primary { padding:0 22px; margin-left:auto }
+	.replay { color:#dbe4f1 }
+	.show { flex:none; padding:0 16px; min-height:42px }
+	.show:hover { background:#273140 }
+	.lock { color:var(--ice); font-size:12px; min-height:30px; border:1px solid #394556; gap:4px }
+	.lock svg { width:14px; height:14px }
+	.plot div:first-child { min-height:30px }
+	.plot strong { margin-right:auto }
+	button,select { font:inherit; color:inherit; background:none; border:0; padding:0 8px; min-height:34px; border-radius:9px; cursor:pointer }
+	button { flex:1; white-space:nowrap }
+	button:hover { background:#ffffff12 }
+	button:disabled { color:var(--muted); cursor:default }
+	.primary { background:var(--ice); color:#10252d; font-weight:650 }
+	.primary:hover { background:#b6eff9 }
+	.drawer { width:100%; min-height:0; display:flex; flex-direction:column; overflow:hidden }
+	.tools { padding:12px 12px 0 16px; gap:6px }
+	.tools strong { font-size:18px; letter-spacing:-.5px; margin-right:auto }
+	.tools button { flex:none; min-width:32px }
+	.tools > button { color:var(--muted); padding:0 4px }
+	.seg { background:#0e1119; padding:3px; border-radius:10px; gap:2px }
+	.seg button { color:var(--muted); padding:0 6px }
+	.seg .active { background:#334050; color:white }
+	.tabs { padding:0 12px; border-bottom:1px solid #323b4b; gap:0 }
+	.tabs button { color:var(--muted); border-bottom:2px solid transparent; border-radius:0; padding:0 4px; min-height:40px }
+	.tabs [aria-pressed=true] { color:var(--ice); border-color:currentColor }
+	.body { overflow:auto; overscroll-behavior:contain; padding:14px 18px; display:grid; gap:10px; scrollbar-width:thin; grid-auto-rows:max-content; grid-template-columns:minmax(0,1fr) }
+	.plot { padding:10px 12px; border-radius:10px; background:#0e1119; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums }
+	.plot div { justify-content:space-between }
+	.plot strong { color:#ffc08b; font-weight:550 }
+	.plot > svg { display:block; width:100%; overflow:visible; margin:4px 0 }
+	.row { display:grid; grid-template-columns:80px minmax(0,1fr); gap:8px; align-items:center }
+	select { min-width:0; width:100%; background:#242c39; border:1px solid #414c5d }
+	.check,summary { cursor:pointer; min-height:34px }
+	.check input { accent-color:var(--ice); width:17px; height:17px }
+	.color-wrap input { border:none; padding:0; width:36px; height:32px }
+	details { border-top:1px solid #323b4b; padding-top:6px }
+	summary { line-height:34px; color:#dbe4f1 }
+	summary::marker { color:var(--ice) }
+	.hint { font-size:12px; color:var(--muted); margin:6px 16px 10px }
+	@media(max-width:700px) {
+		.hud-anchor { top:auto; bottom:max(8px,env(safe-area-inset-bottom)); right:8px; width:calc(100vw - 16px); max-height:62dvh; flex-direction:column-reverse; gap:5px }
+		.tools { padding:6px 8px 0 12px; gap:3px }
+		.tools strong { font-size:16px }
+		footer { padding:7px 12px }
+		.hint { margin:3px 14px }
+		.body { padding:10px 14px }
+		.hero-copy { padding:2rem 1.25rem }
+		.card-stage-wrap { align-items:start; padding:1rem 0 }
 	}
-	.btn {
-		appearance: none;
-		border: 1px solid rgba(255, 255, 255, 0.18);
-		background: rgba(14, 16, 22, 0.9);
-		color: #f6f4ef;
-		font-size: 0.78rem;
-		font-weight: 500;
-		padding: 0.48rem 0.85rem;
-		border-radius: 999px;
-		cursor: pointer;
-		transition: background 140ms ease, border-color 140ms ease;
-	}
-	.btn:hover {
-		background: rgba(26, 30, 40, 0.96);
-		border-color: rgba(255, 255, 255, 0.32);
-	}
-	.btn.primary {
-		background: #f6f4ef;
-		color: #111318;
-		border-color: transparent;
-	}
-	.btn.primary:hover {
-		background: #ffffff;
-	}
-	.btn.active {
-		border-color: rgba(96, 165, 250, 0.7);
-		color: #bfdbfe;
-	}
-	.drawer {
-		width: min(310px, calc(100vw - 2.5rem));
-		max-height: calc(100vh - 5.5rem);
-		overflow-y: auto;
-		padding: 1rem;
-		border-radius: 14px;
-		background: rgba(14, 16, 22, 0.92);
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
-		display: flex;
-		flex-direction: column;
-		gap: 0.9rem;
-		font-size: 0.78rem;
-	}
-	.section {
-		display: flex;
-		flex-direction: column;
-		gap: 0.48rem;
-		padding-bottom: 0.85rem;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-	}
-	.section:last-child {
-		padding-bottom: 0;
-		border-bottom: none;
-	}
-	.section-title {
-		font-size: 0.78rem;
-		color: rgba(246, 244, 239, 0.86);
-		font-weight: 600;
-	}
-	.seg {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.35rem;
-	}
-	.seg button {
-		appearance: none;
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		background: rgba(255, 255, 255, 0.05);
-		color: rgba(246, 244, 239, 0.8);
-		padding: 0.38rem 0.5rem;
-		border-radius: 8px;
-		font-size: 0.74rem;
-		cursor: pointer;
-	}
-	.seg button.active {
-		background: rgba(255, 250, 240, 0.18);
-		border-color: rgba(255, 250, 240, 0.45);
-		color: #fff;
-	}
-	.row {
-		display: grid;
-		grid-template-columns: 5.5rem 1fr auto;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	.row span:first-child {
-		opacity: 0.78;
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		font-size: 0.72rem;
-	}
-	.row input[type='range'] {
-		width: 100%;
-		accent-color: #f6e7cb;
-	}
-	.row select {
-		grid-column: span 2;
-		background: rgba(255, 255, 255, 0.08);
-		color: #f6f4ef;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		border-radius: 7px;
-		padding: 0.3rem 0.45rem;
-		font-size: 0.75rem;
-	}
-	.val {
-		min-width: 2.5rem;
-		text-align: right;
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		font-size: 0.72rem;
-		opacity: 0.85;
-	}
-	.color-wrap {
-		grid-column: span 2;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	.color-wrap input[type='color'] {
-		width: 1.8rem;
-		height: 1.5rem;
-		border: none;
-		background: none;
-		padding: 0;
-		cursor: pointer;
-	}
-	.color-wrap code {
-		font-size: 0.74rem;
-		opacity: 0.85;
-	}
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		cursor: pointer;
-		opacity: 0.9;
-	}
-	.hint {
-		margin: -0.15rem 0 0;
-		font-size: 0.69rem;
-		line-height: 1.35;
-		color: rgba(246, 231, 203, 0.78);
+	@media(max-height:500px) {
+		.hud-anchor { max-height:calc(100dvh - 24px) }
+		.hint { display:none }
 	}
 </style>

@@ -851,7 +851,7 @@ export type AfterglowProps = InteractivePresetProps & {
 	pointerMode?: import('./engine-types.js').PointerMode;
 	/** Whisper density dissipation active only while click-dragging splats (`0.06` default; `null` disables). */
 	interactionDensityDissipation?: number | null;
-	/** Gentle bounded ambient curl drift after lock-in (`0` = settle-on-idle default). */
+	/** Ambient curl drift (default 4 for splats, 0 for other variants). */
 	ambientDrift?: number;
 	/** Opening backdrop colour (0–255 RGB) held briefly before fading to `backColor` to avoid a dark-to-white load flash. */
 	initialBackColor?: RGB | null;

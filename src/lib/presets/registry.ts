@@ -779,9 +779,9 @@ export const AFTERGLOW_CONFIG: PresetConfig = {
 	initialDensityDissipationCurve: 'exp',
 	interactionDensityDissipation: null,
 	densityLockTarget: null,
-	dyeAdvection: 'maccormack',
+	dyeAdvection: 'marbled',
 	velocityDissipation: 0.62,
-	ambientDrift: 0,
+	ambientDrift: 4,
 	curl: 30,
 	vorticityAdaptive: 0.35,
 	pressure: 0.8,
@@ -790,9 +790,9 @@ export const AFTERGLOW_CONFIG: PresetConfig = {
 	pointerMode: 'hybrid',
 	splatOnHover: true,
 	splatRadius: 0.09,
-	stirRadius: 0.06,
+	stirRadius: 0.012,
 	splatForce: 1600,
-	stirForce: 1300,
+	stirForce: 160,
 	shading: true,
 	specular: 0.14,
 	colorful: true,
@@ -810,6 +810,17 @@ export const AFTERGLOW_CONFIG: PresetConfig = {
 	initialBackColor: { r: 255, g: 255, b: 255 },
 	initialBackColorDuration: 3.5
 };
+
+// Unlisted preview defaults for the random Big Bang opening.
+export const AFTERGLOW_RANDOM_CONFIG = {
+	...AFTERGLOW_CONFIG,
+	initialSplatDistribution: 'random',
+	initialSplatDensity: 64,
+	initialSplatRadius: 1.0,
+	initialSplatIntensity: 5.5,
+	initialDensityDissipation: 0.9,
+	initialDensityDissipationDuration: 11
+} satisfies PresetConfig;
 
 /**
  * Macro-still pastel clouds carved with crisp, fractal micro-ruffles and lace
@@ -863,6 +874,8 @@ export const FUZZY_LIQUID_CONFIG: PresetConfig = {
 
 export const AFTERGLOW_MARBLING_CONFIG: PresetConfig = {
 	...AFTERGLOW_CONFIG,
+	dyeAdvection: 'maccormack',
+	ambientDrift: 0,
 	initialSplatDensity: null,
 	initialSplatRadius: null,
 	initialSplatIntensity: null,

@@ -7,6 +7,25 @@ import { AFTERGLOW_CONFIG, AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG }
 import type { FluidConfig, FluidHandle } from '../types.js';
 
 describe('afterglow / lock-in / stir engine capabilities', () => {
+	it('gives every Big Bang spawn a kick even for zero and nearly zero random vectors', () => {
+		const speeds: number[] = [];
+		const draws = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.501, 0.502];
+		const burst = (FluidEngine.prototype as unknown as {
+			multipleSplats(count: number, opening: boolean): void;
+		}).multipleSplats;
+		burst.call({
+			config: resolveConfig({ ...AFTERGLOW_CONFIG, initialSplatDistribution: 'random' }, DEFAULTS),
+			bufferWidth: () => 128,
+			bufferHeight: () => 128,
+			hdrMultiplier: () => 10,
+			rng: () => draws.shift(),
+			splatWithDose: (_x: number, _y: number, dx: number, dy: number) => speeds.push(Math.hypot(dx, dy))
+		}, 2, true);
+		expect(draws).toHaveLength(0);
+		expect(speeds).toHaveLength(2);
+		for (const speed of speeds) expect(speed).toBeCloseTo(200);
+	});
+
 	it('resolves defaults cleanly and clamps/sanitizes all new config fields', () => {
 		expect(DEFAULTS.INITIAL_DENSITY_DISSIPATION_CURVE).toBe('linear');
 		expect(DEFAULTS.INTERACTION_DENSITY_DISSIPATION).toBeNull();
@@ -381,9 +400,9 @@ describe('afterglow / lock-in / stir engine capabilities', () => {
 		expect(AFTERGLOW_CONFIG.vorticityAdaptive).toBe(0.35);
 		expect(AFTERGLOW_CONFIG.curl).toBe(30);
 		expect(AFTERGLOW_CONFIG.viscosity ?? 0).toBe(0);
-		expect(AFTERGLOW_CONFIG.dyeAdvection).toBe('maccormack');
+		expect(AFTERGLOW_CONFIG.dyeAdvection).toBe('marbled');
 		expect(AFTERGLOW_CONFIG.pointerMode).toBe('hybrid');
-		expect(AFTERGLOW_CONFIG.ambientDrift).toBe(0);
+		expect(AFTERGLOW_CONFIG.ambientDrift).toBeGreaterThan(0);
 
 		for (const cfg of [AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG]) {
 			expect(cfg.initialSplatCount).toBe(0);

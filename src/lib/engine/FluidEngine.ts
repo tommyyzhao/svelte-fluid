@@ -23,6 +23,7 @@
  *    context restore reproduce the configured opening scene.
  */
 
+import { openingCoverage } from './opening-coverage.js';
 import type { DoubleFBO, ExtInfo, FBO, ResolvedConfig } from './internal-types.js';
 import { flowDyeAt, flowPulseGain, validateFlowSourceClock } from './flow-source-clock.js';
 import type {
@@ -513,7 +514,7 @@ export function resolveConfig(input: FluidConfig | undefined, base: ResolvedConf
 		out.DENSITY_LOCK_TARGET =
 			input.densityLockTarget === null || !(input.densityLockTarget > 0) ? null : input.densityLockTarget;
 	}
-	if (input.dyeAdvection === 'maccormack' || input.dyeAdvection === 'semilagrangian') {
+	if (input.dyeAdvection === 'marbled' || input.dyeAdvection === 'maccormack' || input.dyeAdvection === 'semilagrangian') {
 		out.DYE_ADVECTION = input.dyeAdvection;
 	}
 	if (input.dyeMixMode === 'additive' || input.dyeMixMode === 'paint') {
@@ -1273,6 +1274,8 @@ export class FluidEngine implements FluidHandle {
 	private scalarDiffusion: DoubleFBO | null = null;
 	private scalarAdvected: FBO | null = null;
 	private dyeAdvected: FBO | null = null;
+	private marbleSource: FBO | null = null;
+	private marbleCaptured = false;
 	private thermalMrtFbo: WebGLFramebuffer | null = null;
 	private pairThermalAdvection = false;
 	private emission: FBO | null = null;
@@ -1894,6 +1897,7 @@ export class FluidEngine implements FluidHandle {
 		const deterministic = this.deterministicMode;
 		this.deterministicMode = true;
 		this.simTime = 0;
+		this.marbleCaptured = false;
 		// When an opening cool-down or backdrop fade is configured, advance past both
 		// ramps so prefers-reduced-motion lands on the cooled tapestry instead of the hot flash.
 		const bgDur = this.config.INITIAL_BACK_COLOR ? this.config.INITIAL_BACK_COLOR_DURATION : 0;
@@ -2433,7 +2437,7 @@ export class FluidEngine implements FluidHandle {
 			concentrationDyeActive(a) !== concentrationDyeActive(b) ||
 			hasThermalFlow(a.FLOW) !== hasThermalFlow(b.FLOW) ||
 			canUseThermalMrt(this.ext, a) !== canUseThermalMrt(this.ext, b) ||
-			this.useMacCormackDye(a) !== this.useMacCormackDye(b);
+			a.DYE_ADVECTION !== b.DYE_ADVECTION;
 		const prescribedChanged = !prescribedFlowEqual(a.FLOW?.prescribed, b.FLOW?.prescribed) || (a.FLOW?.visualization?.scalar ?? a.FLOW?.scalarFields?.[0]?.name) !== (b.FLOW?.visualization?.scalar ?? b.FLOW?.scalarFields?.[0]?.name);
 		const displayChanged = this.displayKeywords(a).join(',') !== this.displayKeywords(b).join(',');
 		const solidDefinitionChanged = shapeChanged || obstructionsChanged || openBoundaryChanged;
@@ -2710,6 +2714,8 @@ export class FluidEngine implements FluidHandle {
 		this.scalarDiffusion = null;
 		this.scalarAdvected = null;
 		this.dyeAdvected = null;
+		this.marbleSource = null;
+		this.marbleCaptured = false;
 		this.thermalMrtFbo = null;
 		this.baseVertexShader300 = null;
 		this.emission = null;
@@ -2754,6 +2760,7 @@ export class FluidEngine implements FluidHandle {
 		this.resetPointerDtOnNextFrame = true;
 		this.engineStartTime = this.lastUpdateTime;
 		this.simTime = 0;
+		this.marbleCaptured = false;
 		this.invalidateRender();
 	}
 
@@ -2839,11 +2846,14 @@ export class FluidEngine implements FluidHandle {
 		disposeFBO(gl, this.scalarRhs ?? undefined);
 		disposeFBO(gl, this.scalarAdvected ?? undefined);
 		disposeFBO(gl, this.dyeAdvected ?? undefined);
+		disposeFBO(gl, this.marbleSource ?? undefined);
 		if (this.thermalMrtFbo) gl.deleteFramebuffer(this.thermalMrtFbo);
 		disposeFBO(gl, this.emission ?? undefined);
 		this.scalarRhs = null;
 		this.scalarAdvected = null;
 		this.dyeAdvected = null;
+		this.marbleSource = null;
+		this.marbleCaptured = false;
 		this.thermalMrtFbo = null;
 		this.emission = null;
 		disposeFBO(gl, this.bloom ?? undefined);
@@ -3178,6 +3188,7 @@ export class FluidEngine implements FluidHandle {
 		addDouble(this.scalarDiffusion, (gl as WebGL2RenderingContext).RED, gl.FLOAT);
 		add(this.scalarAdvected, this.ext.formatRGBA.format, scalarType);
 		add(this.dyeAdvected, this.ext.formatRGBA.format, scalarType);
+		add(this.marbleSource, this.ext.formatRGBA.format);
 		add(this.emission, this.ext.formatRGBA.format);
 		addDouble(this.velocity, this.ext.formatRG.format);
 		add(this.velocitySource, this.ext.formatRG.format);
@@ -3355,7 +3366,7 @@ export class FluidEngine implements FluidHandle {
 			selected.add('sunrays');
 		}
 		if (this.useMacCormack) selected.add('advectionMacCormack');
-		if (config.DYE_ADVECTION === 'maccormack' && this.ext.supportLinearFiltering) selected.add('dyeAdvectionMacCormack');
+		if (config.DYE_ADVECTION !== 'semilagrangian' && this.ext.supportLinearFiltering) selected.add('dyeAdvectionMacCormack');
 		if (config.INITIAL_FILL) selected.add('initialFill');
 		if (config.AMBIENT_DRIFT > 0) selected.add('ambientDrift');
 		if (config.GLASS && config.CONTAINER_SHAPE) selected.add('glass');
@@ -3401,7 +3412,7 @@ export class FluidEngine implements FluidHandle {
 	}
 
 	private useMacCormackDye(config = this.config): boolean {
-		return config.DYE_ADVECTION === 'maccormack' && this.ext.supportLinearFiltering;
+		return config.DYE_ADVECTION !== 'semilagrangian' && this.ext.supportLinearFiltering;
 	}
 
 	private canUseGpuSvgMask(config = this.config): boolean {
@@ -3843,6 +3854,9 @@ export class FluidEngine implements FluidHandle {
 		const needThermalMrtDye = this.useMacCormack && useMrt;
 		const needMacCormackDye = this.useMacCormackDye();
 		this.dyeAdvected = sync(this.dyeAdvected, needThermalMrtDye || needMacCormackDye, needThermalMrtDye);
+		const marble = sync(this.marbleSource, needMacCormackDye && this.config.DYE_ADVECTION === 'marbled', false);
+		if (marble !== this.marbleSource) this.marbleCaptured = false;
+		this.marbleSource = marble;
 		if (!useMrt && this.thermalMrtFbo) {
 			gl.deleteFramebuffer(this.thermalMrtFbo);
 			this.thermalMrtFbo = null;
@@ -6297,7 +6311,19 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		const gl = this.gl;
 		if (this.useMacCormackDye() && this.dyeAdvected && this.dyeAdvectionMacCormackProgram) {
 			const p = this.dyeAdvectionMacCormackProgram;
+			// Capture only after cooling. Sampling an immutable field keeps the
+			// color source from diffusing along with the live dye.
+			const marble = this.isDecayLocked ? this.marbleSource : null;
+			if (marble && !this.marbleCaptured) {
+				this.copyProgram.bind();
+				gl.uniform1i(this.copyProgram.uniforms.uTexture, this.dye.read.attach(0));
+				this.blit(marble);
+				this.marbleCaptured = true;
+			}
 			p.bind();
+			gl.uniform1i(p.uniforms.uMarble, marble ? marble.attach(5) : 1);
+			gl.uniform1f(p.uniforms.uRestore, marble ? -Math.expm1(-0.65 * dt) : 0);
+			gl.uniform1f(p.uniforms.uMarbleTime, this.simTime);
 			this.bindInlineMaskUniforms(p.uniforms, 2, 3);
 			this.bindStickyMask();
 			gl.uniform1i(p.uniforms.uStickyMask, 7);
@@ -7190,6 +7216,15 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		);
 		const bg = this.effectiveBackColor(backgroundColor ?? (clipBg ? this.normalizedBackColor : null));
 		gl.uniform3f(this.displayMaterial.uniforms.uBackColor, bg.r, bg.g, bg.b);
+		// Only the backdrop follows the fade timer. Dye can stay overexposed
+		// indefinitely after decay locks, so let the shader weight tint by brightness.
+		const tint = backgroundColor ? this.normalizedInitialBackColor : null;
+		if (tint && (tint.r !== 1 || tint.g !== 1 || tint.b !== 1)) {
+			gl.uniform4f(this.displayMaterial.uniforms.uOpeningTint, tint.r, tint.g, tint.b, 1);
+		} else {
+			// Shared display programs retain uniforms between engines.
+			gl.uniform4f(this.displayMaterial.uniforms.uOpeningTint, 0, 0, 0, 0);
+		}
 		gl.uniform1i(this.displayMaterial.uniforms.uTexture, (this.emission ?? this.dye.read).attach(0));
 		if (this.colorRampActive()) {
 			const ramp = this.config.COLOR_RAMP!;
@@ -7840,10 +7875,19 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 		// 2D plastic-constant R2 quasi-random sequence for even edge-to-edge coverage.
 		const r2Ox = stratified ? this.rng() : 0;
 		const r2Oy = stratified ? this.rng() : 0;
+		// Reserve more placements for filling gaps when plumes are small.
+		// The seed still controls all colors and velocities.
+		const scatterCount = amount * Math.min(0.5, (radiusOverride ?? 2) / 4);
+		const cover = !stratified && intensityOverride >= 5 && radiusOverride && amount >= 8 &&
+			this.config.INITIAL_SPLAT_DENSITY !== null && !this.config.OBSTRUCTIONS
+			? openingCoverage(aspect, radiusOverride, (x, y) =>
+				!shape || !this.isOutsideContainer(shape, x, y, aspect, this.getMaskCtx()))
+			: null;
 		for (let i = 0; i < amount; i++) {
 			let color: RGB;
 			if (openingSaturation < 1) {
-				color = HSVtoRGB(this.rng(), openingSaturation, 1.0);
+				const hue = this.rng();
+				color = HSVtoRGB(hue, openingSaturation, 1.0);
 				const scale = 0.15 * hdr * intensityOverride;
 				color.r *= scale;
 				color.g *= scale;
@@ -7875,6 +7919,11 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			} else {
 				x = this.rng();
 				y = this.rng();
+				const gap = i >= scatterCount ? cover?.gap() : null;
+				if (gap) {
+					x = gap.x;
+					y = gap.y;
+				}
 			}
 			if (shape || this.config.OBSTRUCTIONS) {
 				const mc = this.getMaskCtx();
@@ -7891,8 +7940,18 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 				}
 				if (attempts === 0) continue;
 			}
-			const dx = 1000 * (this.rng() - 0.5);
-			const dy = 1000 * (this.rng() - 0.5);
+			cover?.add(x, y, Math.min(color.r, color.g, color.b));
+			let dx = 1000 * (this.rng() - 0.5);
+			let dy = 1000 * (this.rng() - 0.5);
+			// Preserve direction and seeded RNG consumption, including the
+			// exact-zero draw. Ordinary bursts retain their original distribution.
+			if (opening && this.config.INITIAL_SPLAT_INTENSITY !== null) {
+				const speed = Math.hypot(dx, dy);
+				if (speed < 200) {
+					dx = speed ? (200 * dx) / speed : 200;
+					dy = speed ? (200 * dy) / speed : 0;
+				}
+			}
 			this.splatWithDose(x, y, dx, dy, color, S.DYE_SPLAT_DOSE, radiusOverride);
 		}
 	}
@@ -8207,6 +8266,14 @@ gl.uniform1i(this.applyMaskProgram.uniforms.uTarget, target.read.attach(0));
 			pointer.pressed = false;
 		}
 
+		// Do not stir behind the controls or connect a stroke across the panel.
+		if (!pointer.pressed && this.config.POINTER_TARGET === 'window' && this.config.SPLAT_ON_HOVER &&
+			(e.target as Element | null)?.closest?.('[data-fluid-ignore]')) {
+			updatePointerUpData(pointer);
+			pointer.sampleCount = 0;
+			pointer.moved = false;
+			return;
+		}
 		let hoverAllowed = this.config.SPLAT_ON_HOVER;
 		if (!pointer.pressed && !hoverAllowed) {
 			const dwellDelay = this.config.HOVER_DWELL_DELAY;

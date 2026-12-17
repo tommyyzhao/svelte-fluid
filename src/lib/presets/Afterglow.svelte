@@ -38,7 +38,7 @@
 		splatOnHover = true,
 		pointerMode,
 		interactionDensityDissipation,
-		ambientDrift = 0,
+		ambientDrift,
 		variant = 'splats',
 		transparent,
 		'aria-label': ariaLabel,
@@ -77,7 +77,7 @@
 	{splatOnHover}
 	pointerMode={pointerMode ?? variantConfig.pointerMode}
 	interactionDensityDissipation={interactionDensityDissipation ?? variantConfig.interactionDensityDissipation}
-	{ambientDrift}
+	ambientDrift={ambientDrift ?? variantConfig.ambientDrift}
 	{transparent}
 	aria-label={ariaLabel}
 	backColor={backColor ?? AFTERGLOW_CONFIG.backColor}

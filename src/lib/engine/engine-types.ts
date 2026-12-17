@@ -15,7 +15,7 @@ export type DissipationCurve = 'linear' | 'easeOut' | 'exp' | 'step';
 export type InitialSplatDistribution = 'random' | 'stratified';
 
 /** Ordinary dye advection scheme. See {@link FluidConfig.dyeAdvection}. */
-export type DyeAdvection = 'semilagrangian' | 'maccormack';
+export type DyeAdvection = 'semilagrangian' | 'maccormack' | 'marbled';
 
 /** How pointer and imperative dye splats combine with existing dye. See {@link FluidConfig.dyeMixMode}. */
 export type DyeMixMode = 'additive' | 'paint';
@@ -575,7 +575,9 @@ export interface FluidConfig {
 	 * ordinary dye, dramatically reducing numerical diffusion so locked-in
 	 * (`densityDissipation: 0`) tapestries stay crisp through minutes of
 	 * stirring. Capability-gated back to `'semilagrangian'` when linear
-	 * filtering is unavailable. Hot-updatable.
+	 * filtering is unavailable. 'marbled' adds one dye-sized texture and
+	 * gradually restores the first zero-decay colors during advection.
+	 * New strokes fade back toward that pattern. Hot-updatable.
 	 */
 	dyeAdvection?: DyeAdvection;
 	/**
@@ -774,13 +776,15 @@ export interface FluidConfig {
 	 * used both for the pre-mount/SSR `<canvas>` CSS background (eliminating any
 	 * dark-to-white flicker on load or re-ignite) and for the WebGL backdrop
 	 * during the opening window before smoothly fading to `backColor` over
-	 * {@link initialBackColorDuration} seconds. Default `null` (disabled).
+	 * {@link initialBackColorDuration} seconds. On opaque canvases this also
+	 * tints overexposed dye highlights for as long as they remain bright.
+	 * Default `null` (disabled).
 	 */
 	initialBackColor?: RGB | null;
 	/**
 	 * Duration in simulation seconds over which `initialBackColor` holds at the
 	 * opening colour (~35% plateau) and then smoothstep-fades to `backColor`.
-	 * Default `0` (uses `initialBackColor` only for pre-mount CSS, or falls back
+	 * Default `0` (skips the backdrop fade without disabling highlight tint, or falls back
 	 * to `initialDensityDissipationDuration` when `initialBackColor` is set and
 	 * `initialBackColorDuration` is omitted).
 	 */
@@ -876,12 +880,15 @@ export interface FluidConfig {
 	 * (e.g. `5–8`) overdrive the opening burst into a homogeneous pure-white
 	 * clipped state (`min(r, g, b) > 1` everywhere) while preserving large
 	 * per-channel chromatic ratios so cooling reveals vivid colored silk ribbons
-	 * straight out of white instead of fading through gray. Construct-only.
+	 * straight out of white instead of fading through gray. An explicit positive
+	 * intensity also gives each random opening splat a minimum speed of 200.
+	 * Construct-only.
 	 */
 	initialSplatIntensity?: number | null;
 	/**
 	 * Spatial distribution for opening splats.
-	 * - `'random'` (default): uniform seeded PRNG placement.
+	 * - `'random'` (default): seeded random placement. Dense white-hot openings
+	 *   steer later splats into gaps. Each hue samples the full color wheel independently.
 	 * - `'stratified'`: 2D golden-ratio R2 low-discrepancy placement with light
 	 *   jitter for homogeneous edge-to-edge opening coverage with zero dark corners.
 	 * Construct-only.

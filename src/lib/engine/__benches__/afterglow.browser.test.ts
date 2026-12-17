@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FluidEngine, _setContextTier } from '../FluidEngine.js';
-import { AFTERGLOW_CONFIG, AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG, FUZZY_LIQUID_CONFIG } from '../../presets/registry.js';
+import { AFTERGLOW_CONFIG, AFTERGLOW_RANDOM_CONFIG, AFTERGLOW_MARBLING_CONFIG, AFTERGLOW_THERMAL_CONFIG, FUZZY_LIQUID_CONFIG } from '../../presets/registry.js';
 import type { FluidConfig } from '../types.js';
 
 const engines: FluidEngine[] = [];
@@ -95,6 +95,32 @@ function maxSpeed(engine: FluidEngine) {
 }
 
 describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () => {
+	it('couples a hover stroke gently to nearby water without adding dye', () => {
+		const { engine, canvas } = createEngine({
+			...AFTERGLOW_CONFIG, initialSplatDensity: null, ambientDrift: 0, pointerTarget: 'canvas'
+		});
+		document.body.appendChild(canvas);
+		try {
+			const rect = canvas.getBoundingClientRect();
+			for (const x of [60, 64]) {
+				canvas.dispatchEvent(new PointerEvent('pointermove', {
+					pointerId: 1, pointerType: 'mouse', clientX: rect.left + x, clientY: rect.top + 64
+				}));
+			}
+			// advance() only runs the solver. Consume queued input as the RAF loop does.
+			(engine as unknown as { applyInputs(dt: number): void }).applyInputs(1 / 60);
+			const peak = maxSpeed(engine);
+			const cursorSpeed = 4 * 60;
+			expect(peak).toBeGreaterThan(0.02 * cursorSpeed);
+			expect(peak).toBeLessThan(0.12 * cursorSpeed);
+			const { data, width } = engine.readField('velocity');
+			expect(Math.abs(data[2 * (69 * width + 62)])).toBeLessThan(0.01 * peak);
+			expect(dyeStats(engine).maxChan).toBe(0);
+		} finally {
+			canvas.remove();
+		}
+	});
+
 	it('default Afterglow stratified giant multi-splats flood the canvas homogeneously, cool gently in ~3.2s, lock, and never fade to black on hover', () => {
 		const { engine, canvas } = createEngine({
 			...AFTERGLOW_CONFIG,
@@ -148,6 +174,7 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 						bubbles: true
 					})
 				);
+				(engine as unknown as { applyInputs(dt: number): void }).applyInputs(1 / 60);
 				engine.advance(2, 1 / 60);
 			}
 			expect(engine.isDecayLocked).toBe(true);
@@ -162,6 +189,23 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 			engine.advance(600, 1 / 60);
 			const after20s = dyeStats(engine);
 			const speed20s = maxSpeed(engine);
+			// A uniformly colored moving field can have high saturation and speed.
+			// Check spatial chroma differences and actual changes to the RGB field.
+			const before = engine.readField('dye').data;
+			engine.advance(60, 1 / 60);
+			const after = engine.readField('dye').data;
+			let delta = 0;
+			let chroma = 0;
+			let chromaSq = 0;
+			const pixels = before.length / 4;
+			for (let i = 0; i < before.length; i += 4) {
+				const rb = before[i] - before[i + 2];
+				chroma += rb;
+				chromaSq += rb * rb;
+				delta += Math.abs(after[i] - before[i]);
+			}
+			expect(Math.sqrt(chromaSq / pixels - (chroma / pixels) ** 2)).toBeGreaterThan(0.05);
+			expect(delta / pixels).toBeGreaterThan(0.001);
 			const statsMsg = JSON.stringify({
 				s0: s0.meanLum.toFixed(4),
 				locked: locked.meanLum.toFixed(4),
@@ -187,6 +231,23 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		} finally {
 			canvas.remove();
 		}
+	});
+
+	it('recovers the cooled colors after a flat wash and forgets them on reseed', () => {
+		const { engine } = createEngine({
+			initialSplatCount: 0, densityDissipation: 0, dyeAdvection: 'marbled',
+			dyeMixMode: 'paint', splatRadius: 10, curl: 0
+		}, true);
+		engine.splat(0.5, 0.5, 0, 0, { r: 1, g: 0, b: 0 });
+		engine.advance(2, 1 / 60);
+		engine.setConfig({ splatRadius: 1000 });
+		for (let i = 0; i < 5; i++) engine.splat(0.5, 0.5, 0, 0, { r: 0.5, g: 0.5, b: 0.5 });
+		expect(dyeStats(engine).meanSat).toBeLessThan(0.02);
+		engine.advance(180, 1 / 60);
+		expect(dyeStats(engine).meanSat).toBeGreaterThan(0.2);
+		engine.reseed();
+		engine.advance(60, 1 / 60);
+		expect(dyeStats(engine).maxChan).toBe(0);
 	});
 
 	it('initialFill (marbling variant) populates the entire canvas homogeneously at t = 0 with zero dark corners', () => {
@@ -341,6 +402,19 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 			expect(engine.isDecayLocked).toBe(true);
 			const rect = canvas.getBoundingClientRect();
 
+			// Hover over the panel must also break the stroke before canvas re-entry.
+			const mouse = (x: number) => new PointerEvent('pointermove', {
+				pointerId: 1, pointerType: 'mouse', clientX: rect.left + x, clientY: rect.top + 40, bubbles: true
+			});
+			const { pointers } = engine as unknown as { pointers: { moved: boolean }[] };
+			canvas.dispatchEvent(mouse(10));
+			canvas.dispatchEvent(mouse(15));
+			expect(pointers[0].moved).toBe(true);
+			btn.dispatchEvent(mouse(45));
+			expect(pointers[0].moved).toBe(false);
+			canvas.dispatchEvent(mouse(80));
+			expect(pointers[0].moved).toBe(false);
+
 			// Right-click must never engage pressed state.
 			window.dispatchEvent(
 				new PointerEvent('pointerdown', {
@@ -431,7 +505,58 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		expect(readCenterR()).toBeLessThan(4);
 	});
 
-	it('renders actual 16:9 screen pixels as 100% overexposed pure white at T+0s and >90% white at T+0.5s before opening into vivid ribbons', () => {
+	it('keeps clipped dye tinted after both backdrop fade and cooling lock', () => {
+		const { engine } = createEngine({
+			...AFTERGLOW_RANDOM_CONFIG, seed: 704,
+			initialBackColor: { r: 255, g: 224, b: 199 }, initialBackColorDuration: 0.5
+		});
+		const renderer = engine as unknown as { gl: WebGL2RenderingContext; renderCore(target: null): void };
+		const read = () => {
+			renderer.renderCore(null);
+			const pixel = new Uint8Array(4);
+			const gl = renderer.gl;
+			gl.readPixels(64, 64, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+			return Array.from(pixel);
+		};
+		for (const steps of [0, 36]) {
+			engine.advance(steps, 1 / 60);
+			const pixel = read();
+			for (const [i, channel] of [255, 224, 199].entries()) {
+				expect(Math.abs(pixel[i] - channel), JSON.stringify(pixel)).toBeLessThanOrEqual(2);
+			}
+		}
+		engine.advance(630, 1 / 60);
+		expect(engine.isDecayLocked).toBe(true);
+		// At the 0.9 default much of the original burst is still clipped.
+		const pixels = new Uint8Array(128 * 128 * 4);
+		renderer.renderCore(null);
+		const { gl } = renderer;
+		gl.readPixels(0, 0, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+		let peach = 0;
+		let white = 0;
+		for (let i = 0; i < pixels.length; i += 4) {
+			if (pixels[i] >= 253 && Math.abs(pixels[i+1] - 224) <= 2 && Math.abs(pixels[i+2] - 199) <= 2) peach++;
+			if (Math.min(pixels[i], pixels[i+1], pixels[i+2]) >= 250) white++;
+		}
+		expect(peach).toBeGreaterThan(128 * 128 * 0.1);
+		expect(white).toBe(0);
+		// Force a clipped highlight independently of the random layout.
+		engine.splat(0.5, 0.5, 0, 0, { r: 10, g: 10, b: 10 });
+		const locked = read();
+		for (const [i, channel] of [255, 224, 199].entries()) {
+			expect(Math.abs(locked[i] - channel), JSON.stringify(locked)).toBeLessThanOrEqual(2);
+		}
+		engine.setConfig({ initialBackColor: null });
+		expect(Math.min(...read())).toBeGreaterThan(250);
+		engine.reseed();
+		expect(Math.min(...read())).toBeGreaterThan(250);
+	});
+
+	it.each([
+		{ distribution: 'stratified', seed: 704 },
+		{ distribution: 'random', seed: 704 },
+		{ distribution: 'random', seed: 42 }
+	] as const)('renders a white 16:9 opening that cools into vivid ribbons ($distribution, seed $seed)', ({ distribution, seed }) => {
 		const canvas = document.createElement('canvas');
 		const w = 256;
 		const h = 144;
@@ -440,7 +565,12 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		const engine = new FluidEngine({
 			canvas,
 			autoStart: false,
-			config: { ...AFTERGLOW_CONFIG, pointerInput: false, seed: 704 }
+			config: {
+				// Keep the higher-decay recipe as a separate check for saturated ribbons.
+				...(distribution === 'random' ? { ...AFTERGLOW_RANDOM_CONFIG, initialDensityDissipation: 1.3 } : AFTERGLOW_CONFIG),
+				pointerInput: false,
+				seed
+			}
 		});
 		engines.push(engine);
 		const harness = engine as unknown as {
@@ -486,11 +616,13 @@ describe('Afterglow / initialFill / decay-lock / stir-only hardware WebGL2', () 
 		expect(t05.nearWhite, JSON.stringify({ t0, t05 })).toBeGreaterThan(0.9);
 		expect(t05.meanSat, JSON.stringify({ t0, t05 })).toBeLessThan(0.06);
 
-		// T+8.0s (locked): rich, vivid colored ribbons (no longer overblown white).
-		engine.advance(465, 1 / 60);
+		// Sample after each opening has completed its cooling ramp.
+		engine.advance(distribution === 'random' ? 645 : 465, 1 / 60);
+		expect(engine.isDecayLocked).toBe(true);
 		const tLocked = screenStats();
 		expect(tLocked.pureWhite, JSON.stringify({ t0, t05, tLocked })).toBeLessThan(0.25);
-		expect(tLocked.meanSat, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.35);
+		// Full-wheel random hues can overlap their complements, unlike the old restricted palette.
+		expect(tLocked.meanSat, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(distribution === 'random' ? 0.25 : 0.35);
 		expect(tLocked.meanLum, JSON.stringify({ t0, t05, tLocked })).toBeGreaterThan(0.3);
 	});
 

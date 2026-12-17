@@ -291,6 +291,7 @@ export const displayShaderSource: string = `
     uniform vec2 ditherScale;
     uniform vec2 texelSize;
     uniform vec3 uBackColor;
+    uniform vec4 uOpeningTint;
     uniform float uCompositeBackground;
     uniform int uContainerShapeType;
     uniform vec2 uContainerCenter;
@@ -885,8 +886,7 @@ ${DYE_GEOMETRY_GLSL}
         // keep dye hue as in 0.8.0.
         float outAlpha = max(display.r, max(display.g, display.b));
         if (uCompositeBackground > 2.5) {
-            // Clamped source-over during initialBackColor fade so HDR overexposure
-            // (>1) stays pure white instead of subtracting backColor via (1 - outAlpha).
+            // HDR dye is opaque. Never subtract background light at alpha > 1.
             display += uBackColor * max(1.0 - outAlpha, 0.0);
             outAlpha = 1.0;
         } else if (uCompositeBackground > 1.5) {
@@ -898,6 +898,13 @@ ${DYE_GEOMETRY_GLSL}
         } else if (uCompositeBackground > 0.5) {
             display += uBackColor * (1.0 - outAlpha);
             outAlpha = 1.0;
+        }
+        // Map only the common white component of overexposed dye. A bright
+        // single channel should retain its hue. Do this after compositing so
+        // clipping cannot erase the tint, but before contrast and dithering.
+        if (uOpeningTint.a > 0.0) {
+            float white = smoothstep(0.7, 1.0, min(c.r, min(c.g, c.b)));
+            display = mix(min(display, vec3(1.0)), uOpeningTint.rgb, white * uOpeningTint.a);
         }
         outAlpha = min(outAlpha, 1.0);
     #endif
@@ -3537,6 +3544,9 @@ export const dyeAdvectionMacCormackShader: string = `
     uniform float dt;
     uniform float dissipation;
     uniform float uCorrection;
+    uniform sampler2D uMarble;
+    uniform float uRestore;
+    uniform float uMarbleTime;
     uniform float uHeightCeiling;
     uniform float uMultiplicative;
     uniform sampler2D uStickyMask;
@@ -3590,6 +3600,14 @@ ${inlineMaskGLSL}
         }
         if (uHeightCeiling > 0.0) {
             result.a = min(result.a, uHeightCeiling);
+        }
+        // Bounded motion of the cooled pattern avoids a stationary ghost.
+        // Restore RGB only, leaving the live height and mask untouched.
+        if (uRestore > 0.0) {
+            vec2 uv = vUv + 0.025 * sin(vUv.yx * vec2(9.0, 7.0) + uMarbleTime * vec2(0.43, -0.37));
+            if (inlineMaskValue(uv) > 0.5) {
+                result.rgb = mix(result.rgb, texture2D(uMarble, uv).rgb, uRestore);
+            }
         }
         gl_FragColor = result * im;
     }
